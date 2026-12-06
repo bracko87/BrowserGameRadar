@@ -8,7 +8,7 @@ Use the [master dependency table](MASTER_PROJECT_PLAN.md#package-dependencies) t
 | NEXUS-001A | Official commercial and internal names recorded and used consistently. |
 | NEXUS-002 | Root instructions, README and 11 linked docs cover scope, dependencies, requirements, budget, runtime compatibility, open decisions and completion status. Git and file validation recorded. |
 | NEXUS-003 | Exact supported tool versions reproduce a local Worker and isolated D1 migration/persistence smoke test. Free-plan settings and source-control workflow verified. |
-| NEXUS-004 | Responsive public templates exercise directory, profile, ranking and navigation states with keyboard access. |
+| NEXUS-004 | Responsive directory and profiles support search, category and language filters, stable sorting, list/grid views and 25-result pages. New games, editorial history, rankings, marketplace, advertising and account information have accessible routes and honest empty states. Shared schema applies without seeding production. Hosted tests verify preview and noindex safeguards. |
 | NEXUS-004A | Approved logo, palette, typography and component guidance pass contrast and legibility checks. |
 | NEXUS-004B | Homepage displays approved featured games, Game of the Day and live discovery and ranking entry points. |
 | NEXUS-004C | Compact local homepage and manual editorial carousel verified. Radar scans clockwise in seven seconds, can be paused and remains static with reduced motion. Search, profiles, viewport layout, and informational promotions pass validation. Public votes, visitor totals, verified releases and reservations remain pending. |

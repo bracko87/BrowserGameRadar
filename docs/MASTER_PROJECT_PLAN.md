@@ -14,7 +14,7 @@ Prerequisites below apply to package acceptance. Drafting, design and independen
 | NEXUS-001A | Official BrowserGameRadar naming | None |
 | NEXUS-002 | Master project design and requirements | NEXUS-001A |
 | NEXUS-003 | Technical infrastructure setup | NEXUS-002 |
-| NEXUS-004 | Website design and public interface | NEXUS-003, NEXUS-004A |
+| NEXUS-004 | Public directory, profiles, rankings, discovery and partnership interfaces | NEXUS-003, NEXUS-004A |
 | NEXUS-004A | Brand identity and visual system | NEXUS-002 |
 | NEXUS-004B | Homepage implementation | NEXUS-004, NEXUS-005, NEXUS-008 |
 | NEXUS-004C | Local homepage refinement, animated radar and promotional previews | NEXUS-004A, NEXUS-004B local scope |

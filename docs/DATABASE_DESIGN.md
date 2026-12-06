@@ -34,3 +34,13 @@ Production `0001_catalog.sql` contains only the shared catalog DDL. Production `
 Production and local histories use distinct migration filenames. Use the commands in [Production D1](../README.md#production-d1) to verify and apply reviewed migrations. Check shared columns, keys and indexes against a disposable migrated local store and verify that `games` and `game_categories` are empty after this initialization.
 
 The initialized production schema was verified with `categories`, `d1_migrations`, `game_categories` and `games`. Migration history records `0001_catalog.sql` followed by `0002_category_taxonomy.sql`. The six taxonomy records match the local schema rehearsal. `games` and `game_categories` have zero rows.
+
+## Public interface schema
+
+Both migration streams include identical `0003_public_catalog.sql` files. They add `public_game_details`, `game_languages`, and `editorial_picks` with foreign keys and publication, release, language and editorial indexes. The migration contains schema only.
+
+A listing is public when its metadata has an effective UTC `published_at` timestamp. Until NEXUS-005 and NEXUS-007 implement verification and approval, there is no public publishing workflow. Official destinations and release dates must be verified before an approved operator adds them to the published metadata. The catalog accepts HTTPS links without embedded credentials. Missing metadata stays unavailable in the interface. Release dates are separate from dates added to the directory.
+
+Directory queries bind keyword, category, language, limit and offset. Results use stable order by title or listing date, read up to 26 rows to detect another page and render 25 per page. The preview catalog joins test fixtures only in the isolated local mode.
+
+Production migration `0003_public_catalog.sql` was applied and verified in region EEUR. The resulting catalog has seven tables, six taxonomy categories and zero games, profiles, language associations or editorial picks. Local preview fixture data stayed in the localhost store.

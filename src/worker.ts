@@ -1,48 +1,67 @@
-import { gameCategories, homepageGames, listCategories, listGames, previewGame } from "./catalog";
+import { catalogFilters, editorialGames, findCategory, getGame, homepageGames, listCategories, listGames, listLanguages, profileDetails, type Scope } from "./catalog";
 import { advertisePage, crossPromotionPage, directory, homepage, info, infoPages, languagePage, newsPage, profile } from "./pages";
+import { categoriesPage, editorialPage, hasPublicInformation, publicInformationPage, rankingsPage } from "./public-pages";
+
+const catalogRoutes = new Map<string, { title: string; scope: Scope }>([
+  ["/games", { title: "Browse Games", scope: "all" }],
+  ["/new-games", { title: "Recently Added Games", scope: "recent" }],
+  ["/new-games/released", { title: "Newly Released Games", scope: "released" }],
+  ["/new-games/upcoming", { title: "Upcoming Games", scope: "upcoming" }],
+]);
 
 export default {
   async fetch(request, env) {
     const { pathname, searchParams } = new URL(request.url);
     const gameRoute = /^\/games\/([a-z0-9-]{1,80})$/.exec(pathname);
+    const categoryRoute = /^\/categories\/([a-z0-9-]{1,80})$/.exec(pathname);
     const placeholder = infoPages.get(pathname);
-    const known = pathname === "/" || pathname === "/health" || pathname === "/games"
-      || pathname === "/news" || pathname === "/language" || pathname === "/cross-promotion"
-      || pathname === "/advertise" || Boolean(gameRoute || placeholder);
+    const catalogRoute = catalogRoutes.get(pathname);
+    const information = hasPublicInformation(pathname);
+    const known = ["/", "/health", "/news", "/language", "/cross-promotion", "/advertise",
+      "/rankings", "/categories", "/game-of-the-day"].includes(pathname)
+      || Boolean(gameRoute || categoryRoute || placeholder || catalogRoute || information);
 
     if (!known) return info("Page not found", "This page could not be found.", 404);
     if (request.method !== "GET") {
       return new Response("Method not allowed", { status: 405, headers: { Allow: "GET" } });
     }
+    if (information) return publicInformationPage(pathname);
     if (placeholder) return info(...placeholder);
-    if (pathname === "/cross-promotion") return crossPromotionPage();
+    if (pathname === "/cross-promotion") return crossPromotionPage(searchParams);
     if (pathname === "/advertise") return advertisePage();
     if (pathname === "/news") return newsPage();
     if (pathname === "/language") return languagePage();
 
     const preview = String(env.PUBLIC_PREVIEW) === "enabled";
-    const query = (searchParams.get("q") ?? "").trim().slice(0, 80);
     try {
       if (pathname === "/health") {
-        const schemaProbe = preview
-          ? "SELECT g.id FROM games g, categories, game_preview_details LIMIT 0"
-          : "SELECT g.id FROM games g, categories LIMIT 0";
-        await env.DB.prepare(schemaProbe).run();
+        await env.DB.prepare(`SELECT g.id FROM games g, categories, public_game_details, game_languages, editorial_picks
+          ${preview ? ", game_preview_details" : ""} LIMIT 0`).run();
         return Response.json({ status: "ok" }, { headers: { "Cache-Control": "no-store" } });
       }
       if (gameRoute) {
-        const game = preview ? await previewGame(env.DB, gameRoute[1]) : null;
+        const game = await getGame(env.DB, preview, gameRoute[1]);
         if (!game) return info("Game not found", "This listing is unavailable.", 404);
-        const { results } = await gameCategories(env.DB, game.slug);
-        return profile(game, results);
+        return profile(game, await profileDetails(env.DB, preview, game));
       }
-      if (pathname === "/games") {
-        const category = (searchParams.get("category") ?? "").slice(0, 80);
-        const [games, categories] = await Promise.all([
-          listGames(env.DB, preview, query, category), listCategories(env.DB),
+      if (catalogRoute || categoryRoute) {
+        const category = categoryRoute ? await findCategory(env.DB, categoryRoute[1]) : null;
+        if (categoryRoute && !category) return info("Category not found", "This category is unavailable.", 404);
+        const scope = catalogRoute?.scope ?? "all";
+        const title = category?.name ?? catalogRoute?.title ?? "Browse Games";
+        const filters = catalogFilters(searchParams, category?.slug);
+        const [games, categories, languages] = await Promise.all([
+          listGames(env.DB, preview, filters, scope), listCategories(env.DB), listLanguages(env.DB, preview),
         ]);
-        return directory(games, categories.results, query, category);
+        return directory(games, categories.results, languages.results, filters, { path: pathname, title, scope, category: category ?? undefined });
       }
+      if (pathname === "/categories") return categoriesPage((await listCategories(env.DB)).results);
+      if (pathname === "/rankings") return rankingsPage((await listCategories(env.DB)).results, searchParams);
+      if (pathname === "/game-of-the-day") {
+        const editorial = await editorialGames(env.DB, preview);
+        return editorialPage(editorial.current, editorial.previous);
+      }
+      const query = catalogFilters(searchParams).query;
       const [categories, games] = await Promise.all([
         listCategories(env.DB), homepageGames(env.DB, preview, query),
       ]);

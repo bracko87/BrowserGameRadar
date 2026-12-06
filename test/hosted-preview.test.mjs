@@ -47,6 +47,14 @@ test("online preview HTTP, assets and isolation", async () => {
   assert.deepEqual(await (await get("/health", 200)).json(), { status: "ok" });
   assert.match(await (await get("/robots.txt", 200)).text(), /^Disallow:\s*$/m);
   assert.match(await (await get("/games", 200)).text(), /No games are available/);
+  for (const [path, text] of [
+    ["/games?view=list&sort=name", "List view"], ["/categories","Game Categories"],
+    ["/categories/strategy","Strategy"], ["/new-games","Recently Added Games"],
+    ["/new-games/released","No verified releases"], ["/new-games/upcoming","No upcoming games"],
+    ["/game-of-the-day","No previous selections"], ["/rankings?period=winners","Previous monthly winners"],
+    ["/rankings?period=category&category=sports","Sports rankings"], ["/cross-promotion?type=banner","No active offers"],
+  ]) assert.ok((await (await get(path, 200)).text()).includes(text), path);
+  await get("/categories/no-such-category", 404);
   assert.match(await (await get("/games?q=tennis&category=sports", 200)).text(), /No games match these filters/);
   assert.match(await (await get("/cross-promotion", 200)).text(), /Cross-Promotion Marketplace/);
   assert.match(await (await get("/advertise", 200)).text(), /Monthly reservations/);

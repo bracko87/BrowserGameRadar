@@ -1,18 +1,13 @@
-import type { Category, Game } from "./catalog";
+import { pageSize, type CatalogFilters, type Category, type Game, type GameLanguage, type Scope } from "./catalog";
 import { radar } from "./radar";
 
 const navigation = [
-  ["Games", "/games"], ["Categories", "/#categories"], ["Rankings", "/#rankings"],
-  ["New Games", "/#new-games"], ["Game of the Day", "/#game-of-the-day"], ["News", "/news"],
+  ["Games", "/games"], ["Categories", "/categories"], ["Rankings", "/rankings"],
+  ["New Games", "/new-games"], ["Game of the Day", "/game-of-the-day"], ["News", "/news"],
   ["Cross-Promotion", "/cross-promotion"], ["Advertise", "/advertise"],
 ] as const;
 
 export const infoPages = new Map<string, readonly [string, string]>([
-  ["/about", ["About", "Browser Game Radar is a directory for discovering games you can play in your browser. Listings link to official game websites."]],
-  ["/contact", ["Contact", "Development placeholder. Public contact details are pending."]],
-  ["/submit", ["Submit Game", "Development placeholder. Game submissions will open when the developer and review workflows are ready."]],
-  ["/login", ["Login", "Development placeholder. Accounts are unavailable in this preview."]],
-  ["/register", ["Register", "Development placeholder. Registration is unavailable in this preview."]],
   ["/privacy", ["Privacy", "Development placeholder. The privacy notice is pending legal review."]],
   ["/impressum", ["Impressum", "Development placeholder. The German legal notice and operator details are pending review."]],
   ["/terms", ["Terms", "Development placeholder. Terms are pending legal review."]],
@@ -108,7 +103,7 @@ export function page(title: string, content: string, status = 200) {
 </html>`, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
-function gameHref(game: Game) {
+export function gameHref(game: Game) {
   return "/games/" + escapeHtml(encodeURIComponent(game.slug));
 }
 
@@ -116,29 +111,45 @@ function categoryHref(category: Category) {
   return "/games?" + escapeHtml(new URLSearchParams({ category: category.slug }).toString());
 }
 
-function image(game: Game, className = "game-art") {
-  return `<img class="${className}" src="${artwork.get(game.artwork) ?? "/brand/hero-radar.svg"}" alt="" width="720" height="320">`;
+function image(game: Game, className = "game-art", key = game.artwork) {
+  return `<img class="${className}" src="${artwork.get(key ?? "") ?? "/brand/hero-radar.svg"}" alt="" width="720" height="320">`;
 }
 
 // The pilot exposes only this source-confirmed official destination. Approval data comes later.
 function playLink(game: Game) {
-  return game.slug === "tennis-legacy" && game.kind === "promotion" && !game.upcoming
-    ? '<a class="button primary" href="https://tennislegacygame.com/" rel="external">Play Now <span aria-hidden="true">&#8599;</span></a>'
+  const official = officialWebsite(game);
+  return official && !game.upcoming
+    ? `<a class="button primary" href="${escapeHtml(official)}" rel="external">Play Now <span aria-hidden="true">&#8599;</span></a>`
     : "";
+}
+
+function officialWebsite(game: Game) {
+  const localOfficial = game.slug === "tennis-legacy" && game.kind === "promotion" ? "https://tennislegacygame.com/" : null;
+  try {
+    const url = new URL(game.official_url ?? localOfficial ?? "");
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
 }
 
 function gameLabel(game: Game) {
   if (game.kind === "sample") return "Fictional example";
-  return game.upcoming ? "Platform promotion &middot; Upcoming" : "Platform promotion";
+  if (game.kind === "promotion") return game.upcoming ? "Platform promotion &middot; Upcoming" : "Platform promotion";
+  return game.upcoming ? "Upcoming" : "";
 }
 
-function gameCard(game: Game) {
+export function gameCard(game: Game, showDetails = false) {
+  const website = showDetails ? officialWebsite(game) : null;
+  const label = gameLabel(game);
   return `<article class="card game-card">
     ${image(game)}
     <div class="card-body">
-      <p class="eyebrow">${gameLabel(game)}</p>
+      ${label ? `<p class="eyebrow">${label}</p>` : ""}
       <h3><a href="${gameHref(game)}">${escapeHtml(game.title)}</a></h3>
       <p>${escapeHtml(game.description)}</p>
+      ${showDetails ? `<div class="game-meta"><span>${escapeHtml(game.business_model ?? "Business model unavailable")}</span>
+        <a href="${gameHref(game)}">View profile</a>${website ? ` <a href="${escapeHtml(website)}" rel="external">Official website</a>` : ""}</div>` : ""}
     </div>
   </article>`;
 }
@@ -233,12 +244,12 @@ export function homepage(categories: Category[], games: { pick: Game | null; fea
           ${editorialCarousel(games.pick, games.featured)}
         </section>
         <section id="rankings">
-          <div class="section-head"><h2>Top Browser Games</h2></div>
+          <div class="section-head"><h2>Top Browser Games</h2><a href="/rankings">All rankings ${arrow}</a></div>
           ${ranking(rankingPreview)}
         </section>
       </div>
       <section id="categories">
-        <div class="section-head"><h2>Browse by Category</h2><a href="/games">All games ${arrow}</a></div>
+        <div class="section-head"><h2>Browse by Category</h2><a href="/categories">All categories ${arrow}</a></div>
         <ul class="category-grid">${categories.map(category => `<li><a href="${categoryHref(category)}">
           <span class="category-icon">${icon(icons.get(category.slug) ?? '<circle cx="12" cy="12" r="7"/>')}</span>
           <span>${escapeHtml(category.name)}</span><span class="category-arrow" aria-hidden="true">&rsaquo;</span>
@@ -246,11 +257,11 @@ export function homepage(categories: Category[], games: { pick: Game | null; fea
       </section>
       <div class="discovery-grid">
         <section id="new-games">
-          <div class="section-head"><h2>Newly Published Games</h2></div>
+          <div class="section-head"><h2>Newly Published Games</h2><a href="/new-games/released">Recent releases ${arrow}</a></div>
           <p class="card empty">Verified game releases will appear here once the release calendar is available.</p>
         </section>
         <section id="recent">
-          <div class="section-head"><h2>Recently Added Games</h2></div>
+          <div class="section-head"><h2>Recently Added Games</h2><a href="/new-games">All recent games ${arrow}</a></div>
           <p class="section-note">By date added to the directory.</p>
           ${games.recent.length ? listingRows(games.recent) : '<p class="card empty">New listings will appear here when the catalog opens.</p>'}
         </section>
@@ -265,7 +276,7 @@ export function homepage(categories: Category[], games: { pick: Game | null; fea
       </section>
       <section id="featured">
         <div class="section-head"><h2>Featured Games</h2><span class="tag">Platform promotions</span></div>
-        ${games.featured.length ? `<div class="featured-grid">${games.featured.map(gameCard).join("")}</div>` : '<p class="card empty">No featured games yet.</p>'}
+        ${games.featured.length ? `<div class="featured-grid">${games.featured.map(game => gameCard(game)).join("")}</div>` : '<p class="card empty">No featured games yet.</p>'}
       </section>
       <aside class="ad-slots" aria-label="Advertising placement previews">
         <div><p class="eyebrow">Advertising preview</p><h3>Premium homepage banner</h3><p>Reserved for future monthly placements.</p></div>
@@ -278,37 +289,122 @@ export function homepage(categories: Category[], games: { pick: Game | null; fea
     </div>`);
 }
 
-export function directory(games: Game[], categories: Category[], query: string, category: string) {
-  return page("Games", `<div class="wrap interior">
-    <h1>Browse Games</h1>
-    <form class="card filter-form" action="/games" role="search" aria-label="Filter games">
+const newGameTabs = [
+  ["Recently Added", "/new-games"], ["Newly Released", "/new-games/released"], ["Upcoming", "/new-games/upcoming"],
+] as const;
+
+export function directory(
+  result: { games: Game[]; hasNext: boolean },
+  categories: Category[],
+  languages: GameLanguage[],
+  filters: CatalogFilters,
+  options: { path: string; title: string; scope: Scope; category?: Category },
+) {
+  const { path, title, scope, category } = options;
+  const { query, language, sort, view } = filters;
+  const filtered = Boolean(query || (!category && filters.category) || language);
+  const scopeCopy = {
+    all: "Browse the browser game catalog.",
+    recent: "Ordered by date added to the directory.",
+    released: "Release dates shown here have been verified.",
+    upcoming: "Upcoming listings may be available before a date is confirmed.",
+  }[scope];
+  const defaultSort = scope === "released" ? "Latest releases" : scope === "upcoming" ? "Release date" : "Newest listed";
+  function link(nextView = view, nextPage = filters.page) {
+    const params = new URLSearchParams();
+    if (query) params.set("q", query);
+    if (!category && filters.category) params.set("category", filters.category);
+    if (language) params.set("language", language);
+    if (sort === "name") params.set("sort", sort);
+    if (nextView === "list") params.set("view", nextView);
+    if (nextPage > 1) params.set("page", String(nextPage));
+    return escapeHtml(path + (params.size ? "?" + params.toString() : ""));
+  }
+
+  return page(title, `<div class="wrap interior">
+    <h1>${escapeHtml(title)}</h1>
+    <p>${scopeCopy}</p>
+    ${scope !== "all" ? `<nav class="tabs" aria-label="New games">${newGameTabs.map(([label, href]) =>
+      `<a href="${href}"${href === path ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>` : ""}
+    <form class="card catalog-filter" action="${escapeHtml(path)}" role="search" aria-label="Filter games">
       ${searchInput(query, "search", "Filter games by keyword")}
-      <label class="sr-only" for="category">Category</label>
-      <select id="category" name="category"><option value="">All categories</option>
-        ${categories.map(item => `<option value="${escapeHtml(item.slug)}"${item.slug === category ? " selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}
+      ${category ? "" : `<label class="sr-only" for="category">Category</label>
+        <select id="category" name="category"><option value="">All categories</option>
+          ${categories.map(item => `<option value="${escapeHtml(item.slug)}"${item.slug === filters.category ? " selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}
+        </select>`}
+      <label class="sr-only" for="language-filter">Supported language</label>
+      <select id="language-filter" name="language"><option value="">All languages</option>
+        ${languages.map(item => `<option value="${escapeHtml(item.code)}"${item.code === language ? " selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}
       </select>
-      <button class="button primary" type="submit">Search</button>
+      <label class="sr-only" for="catalog-sort">Sort by</label>
+      <select id="catalog-sort" name="sort">
+        <option value="newest">${defaultSort}</option>
+        <option value="name"${sort === "name" ? " selected" : ""}>Name, A to Z</option>
+      </select>
+      <input type="hidden" name="view" value="${view}">
+      <button class="button primary" type="submit">Apply filters</button>
     </form>
-    ${query || category ? '<p><a href="/games">Clear filters</a></p>' : ""}
-    ${games.length ? `<div class="recent-grid results-grid">${games.map(gameCard).join("")}</div>`
-      : `<p class="card empty">${query || category ? "No games match these filters." : "No games are available in this catalog yet."}</p>`}
+    <nav class="catalog-tools" aria-label="Directory display">
+      <div class="tabs"><a href="${link("grid")}"${view === "grid" ? ' aria-current="page"' : ""}>Grid view</a>
+      <a href="${link("list")}"${view === "list" ? ' aria-current="page"' : ""}>List view</a></div>
+      ${filtered ? `<a href="${escapeHtml(path)}">Clear filters</a>` : ""}
+    </nav>
+    ${result.games.length ? `<div class="catalog-results ${view}" aria-label="Game results">
+      ${result.games.map(game => `<div>${gameCard(game, true)}<p class="listing-date">${dateText(game, scope)}</p></div>`).join("")}
+    </div>` : `<p class="card empty">${filtered ? "No games match these filters."
+      : filters.page > 1 ? "No games are available on this page."
+      : scope === "released" ? "No verified releases are available yet."
+      : scope === "upcoming" ? "No upcoming games are listed yet."
+      : "No games are available in this catalog yet."}</p>`}
+    ${result.hasNext || filters.page > 1 ? `<nav class="pagination" aria-label="Game result pages">
+      ${filters.page > 1 ? `<a class="button secondary" href="${link(view, filters.page - 1)}">Previous page</a>` : ""}
+      <span>Page ${filters.page} &middot; ${pageSize} games per page</span>
+      ${result.hasNext ? `<a class="button secondary" href="${link(view, filters.page + 1)}">Next page</a>` : ""}
+    </nav>` : ""}
   </div>`);
 }
 
-export function profile(game: Game, categories: Category[]) {
+function dateText(game: Game, scope: Scope) {
+  if (scope === "released" || scope === "upcoming") {
+    const date = game.verified_release_date;
+    return date ? `Verified release date <time datetime="${escapeHtml(date)}">${escapeHtml(date)}</time>` : "Release date to be confirmed";
+  }
+  const date = escapeHtml(game.listing_date.slice(0, 10));
+  return `Listed <time datetime="${date}">${date}</time>`;
+}
+
+export function profile(game: Game, details: { categories: Category[]; languages: GameLanguage[]; related: Game[] }) {
+  const website = officialWebsite(game);
+  const label = gameLabel(game);
   return page(game.title, `<div class="wrap interior profile">
     <p><a href="/games">&larr; Browse games</a></p>
     <article class="card">
       ${image(game, "profile-art")}
       <div class="card-body">
-        <p class="eyebrow">${gameLabel(game)}</p>
-        <h1>${escapeHtml(game.title)}</h1>
+        ${label ? `<p class="eyebrow">${label}</p>` : ""}
+        <div class="profile-heading">${game.logo ? image(game, "profile-logo", game.logo) : '<img class="profile-logo" src="/brand/radar.svg" alt="" width="44" height="44">'}
+        <h1>${escapeHtml(game.title)}</h1></div>
         <p>${escapeHtml(game.description)}</p>
-        <ul class="pills">${categories.map(category => `<li><a href="${categoryHref(category)}">${escapeHtml(category.name)}</a></li>`).join("")}</ul>
+        <dl class="profile-facts">
+          <dt>Developer</dt><dd>${escapeHtml(game.developer ?? "Unavailable")}</dd>
+          <dt>Business model</dt><dd>${escapeHtml(game.business_model ?? "Unavailable")}</dd>
+          <dt>Supported languages</dt><dd>${escapeHtml(details.languages.map(language => language.name).join(", ") || "Unavailable")}</dd>
+          <dt>Release date</dt><dd>${game.verified_release_date ? `<time datetime="${escapeHtml(game.verified_release_date)}">${escapeHtml(game.verified_release_date)}</time> (verified)` : "Awaiting verification"}</dd>
+          <dt>Listing date</dt><dd>${escapeHtml(game.listing_date.slice(0, 10))}</dd>
+          <dt>Official website</dt><dd>${website ? `<a href="${escapeHtml(website)}" rel="external">${escapeHtml(new URL(website).hostname)}</a>` : "Unavailable"}</dd>
+        </dl>
+        <ul class="pills" aria-label="Game categories">${details.categories.map(category => `<li><a href="${categoryHref(category)}">${escapeHtml(category.name)}</a></li>`).join("")}</ul>
         ${playLink(game) || '<p class="muted">No play link is available for this listing.</p>'}
       </div>
     </article>
-    </div>`);
+    <div class="public-panels">
+      <section class="card info-panel"><h2>Voting and rankings</h2><p>Voting is unavailable. Ranking positions will appear when community voting opens.</p><a href="/rankings">Browse rankings</a></section>
+      <section class="card info-panel"><h2>Player reviews</h2><p>Reviews will be available after the review and moderation workflow is ready.</p></section>
+    </div>
+    <section><div class="section-head"><h2>Related games</h2></div>
+      ${details.related.length ? listingRows(details.related) : '<p class="card empty">No related games are listed yet.</p>'}
+    </section>
+  </div>`);
 }
 
 export function info(title: string, description: string, status = 200) {
@@ -320,20 +416,39 @@ export function newsPage() {
   return page("News", `<div class="wrap interior"><h1>News</h1>${news("h2")}</div>`);
 }
 
-export function crossPromotionPage() {
+const offerTypes = new Map([
+  ["banner", "Website banner exchanges"], ["links", "Reciprocal game recommendations"],
+  ["social", "Social media promotion"], ["newsletter", "Newsletter exchange"], ["campaign", "Promotional campaign exchanges"],
+]);
+
+export function crossPromotionPage(params: URLSearchParams) {
+  const type = offerTypes.get(params.get("type") ?? "");
   return page("Cross-Promotion", `<div class="wrap interior info-page">
     <h1>Cross-Promotion Marketplace</h1>
     <p>Planned marketplace for browser-game developers to exchange promotion with other developers. Offers and requests are pending NEXUS-009.</p>
+    <section class="card info-panel">
+      <h2>Find partnership offers</h2>
+      <form class="inline-filter" action="/cross-promotion">
+        <label for="offer-type">Offer type</label>
+        <select id="offer-type" name="type"><option value="">All offer types</option>
+          ${[...offerTypes].map(([key, label]) => `<option value="${key}"${label === type ? " selected" : ""}>${label}</option>`).join("")}
+        </select>
+        <button class="button secondary" type="submit">Filter offers</button>
+      </form>
+      <p>${type ? `No active offers in ${type.toLowerCase()}.` : "There are no active partnership offers yet."}</p>
+    </section>
     <section class="card info-panel">
       <h2>Planned partnership offers</h2>
       <ul>
         <li><strong>Website banner exchanges:</strong> swap a labeled banner on each partner's website.</li>
         <li><strong>Reciprocal game recommendations:</strong> agree where each game will be recommended to the other's audience.</li>
+        <li><strong>Social media promotion:</strong> agree on the channel and timing for reciprocal posts.</li>
+        <li><strong>Newsletter exchange:</strong> feature a partner game in an agreed newsletter issue.</li>
         <li><strong>Promotional campaign exchanges:</strong> coordinate placements and dates around a launch or event.</li>
       </ul>
     </section>
     <section class="card info-panel">
-      <h2>How requests and approval will work</h2>
+      <h2>Direct partnership requests and approval</h2>
       <ol>
         <li>One developer proposes an exchange, its placements and dates.</li>
         <li>The other developer accepts, declines or requests changes.</li>
@@ -349,10 +464,13 @@ export function advertisePage() {
     <h1>Advertise</h1>
     <p>Browser Game Radar is preparing monthly advertising placements. Reservations, pricing and payment are unavailable.</p>
     <section class="card info-panel">
-      <h2>Planned homepage placements</h2>
+      <h2>Planned monthly advertising inventory</h2>
       <ul>
         <li><strong>Premium homepage banner:</strong> a labeled display placement on the homepage.</li>
         <li><strong>Sponsored game placement:</strong> a labeled listing in a dedicated promotional area.</li>
+        <li><strong>Ranking page promotion:</strong> a labeled placement alongside the page, outside community standings.</li>
+        <li><strong>Category sponsorship:</strong> a disclosed placement on a genre page.</li>
+        <li><strong>Game profile advertising:</strong> a labeled space adjacent to a listing profile.</li>
       </ul>
     </section>
     <section class="card info-panel">

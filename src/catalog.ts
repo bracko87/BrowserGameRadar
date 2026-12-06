@@ -1,60 +1,144 @@
 export interface Game {
+  id: string;
   slug: string;
   title: string;
   description: string;
-  artwork: string;
-  kind: "sample" | "promotion";
+  artwork: string | null;
+  logo: string | null;
+  kind: "sample" | "promotion" | null;
   upcoming: number;
+  developer: string | null;
+  business_model: string | null;
+  official_url: string | null;
+  verified_release_date: string | null;
+  listing_date: string;
+  selected_on?: string;
 }
 
-export interface Category {
-  slug: string;
-  name: string;
+export interface Category { slug: string; name: string }
+export interface GameLanguage { code: string; name: string }
+export type Scope = "all" | "recent" | "released" | "upcoming";
+
+export const pageSize = 25;
+const maxPage = 400;
+const slugPattern = /^[a-z0-9-]{1,80}$/;
+
+export function catalogFilters(params: URLSearchParams, category?: string) {
+  const validKey = (key: string) => {
+    const value = params.get(key) ?? "";
+    return slugPattern.test(value) ? value : "";
+  };
+  const page = params.get("page") ?? "";
+  return {
+    query: (params.get("q") ?? "").trim().slice(0, 80),
+    category: category ?? validKey("category"),
+    language: validKey("language"),
+    sort: params.get("sort") === "name" ? "name" as const : "newest" as const,
+    view: params.get("view") === "list" ? "list" as const : "grid" as const,
+    page: /^[1-9]\d{0,2}$/.test(page) ? Math.min(Number(page), maxPage) : 1,
+  };
 }
 
-const previewRows = `SELECT g.slug, g.title, p.description, p.artwork, p.kind, p.upcoming
-  FROM games g JOIN game_preview_details p ON p.game_id = g.id`;
+export type CatalogFilters = ReturnType<typeof catalogFilters>;
+
+const published = "d.published_at IS NOT NULL AND d.published_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+const visible = (preview: boolean) => preview ? `(${published} OR p.game_id IS NOT NULL)` : `(${published})`;
+
+function gameRows(preview: boolean) {
+  return `SELECT g.id, g.slug, g.title, ${preview ? "COALESCE(d.description, p.description)" : "d.description"} AS description,
+    ${preview ? "COALESCE(d.artwork, p.artwork)" : "d.artwork"} AS artwork,
+    d.logo, ${preview ? "p.kind" : "NULL"} AS kind,
+    ${preview ? "COALESCE(d.upcoming, p.upcoming)" : "d.upcoming"} AS upcoming,
+    d.developer, d.business_model, d.official_url, d.verified_release_date,
+    COALESCE(d.published_at, g.created_at) AS listing_date
+    FROM games g LEFT JOIN public_game_details d ON g.id = d.game_id
+    ${preview ? "LEFT JOIN game_preview_details p ON g.id = p.game_id" : ""}`;
+}
 
 export function listCategories(db: D1Database) {
   return db.prepare(`SELECT slug, name FROM categories
     ORDER BY CASE slug
       WHEN 'sports' THEN 1 WHEN 'management' THEN 2 WHEN 'strategy' THEN 3
       WHEN 'simulation' THEN 4 WHEN 'rpg' THEN 5 WHEN 'multiplayer' THEN 6
-      ELSE 7 END, name LIMIT 24`).all<Category>();
+      ELSE 7 END, name LIMIT 100`).all<Category>();
 }
 
-const matchesKeyword = `(?1 = '' OR instr(lower(g.title), lower(?1)) > 0
-  OR instr(lower(p.description), lower(?1)) > 0)`;
+export function findCategory(db: D1Database, slug: string) {
+  return db.prepare("SELECT slug, name FROM categories WHERE slug = ?").bind(slug).first<Category>();
+}
 
-export async function listGames(db: D1Database, preview: boolean, query: string, category: string) {
-  if (!preview) return [];
-  const { results } = await db.prepare(`${previewRows}
-    WHERE ${matchesKeyword}
+const matchesKeyword = (description: string) => `(?1 = '' OR instr(lower(g.title), lower(?1)) > 0
+  OR instr(lower(${description}), lower(?1)) > 0)`;
+
+export async function listGames(db: D1Database, preview: boolean, filters: CatalogFilters, scope: Scope) {
+  const description = preview ? "COALESCE(d.description, p.description)" : "d.description";
+  const upcoming = preview ? "COALESCE(d.upcoming, p.upcoming)" : "d.upcoming";
+  const scopeFilter = {
+    all: "1",
+    recent: "1",
+    released: `${upcoming} = 0 AND d.verified_release_date <= date('now')`,
+    upcoming: `${upcoming} = 1`,
+  }[scope];
+  const order = filters.sort === "name" ? "g.title COLLATE NOCASE, g.slug"
+    : scope === "released" ? "d.verified_release_date DESC, g.slug"
+    : scope === "upcoming" ? "d.verified_release_date IS NULL, d.verified_release_date, g.slug"
+    : "listing_date DESC, g.slug";
+  const { results } = await db.prepare(`${gameRows(preview)}
+    WHERE ${visible(preview)} AND ${scopeFilter}
+    AND ${matchesKeyword(description)}
     AND (?2 = '' OR EXISTS (
       SELECT 1 FROM game_categories gc JOIN categories c ON c.id = gc.category_id
       WHERE gc.game_id = g.id AND c.slug = ?2
     ))
-    ORDER BY g.created_at DESC, g.slug LIMIT 24`).bind(query, category).all<Game>();
-  return results;
+    AND (?3 = '' OR EXISTS (
+      SELECT 1 FROM game_languages gl WHERE gl.game_id = g.id AND gl.code = ?3
+    ))
+    ORDER BY ${order} LIMIT ?4 OFFSET ?5`)
+    .bind(filters.query, filters.category, filters.language, pageSize + 1, (filters.page - 1) * pageSize).all<Game>();
+  return { games: results.slice(0, pageSize), hasNext: filters.page < maxPage && results.length > pageSize };
 }
 
-export function previewGame(db: D1Database, slug: string) {
-  return db.prepare(`${previewRows} WHERE g.slug = ?`).bind(slug).first<Game>();
+export function listLanguages(db: D1Database, preview: boolean) {
+  return db.prepare(`SELECT gl.code, MIN(gl.name) AS name FROM game_languages gl
+    JOIN games g ON g.id = gl.game_id LEFT JOIN public_game_details d ON d.game_id = g.id
+    ${preview ? "LEFT JOIN game_preview_details p ON p.game_id = g.id" : ""}
+    WHERE ${visible(preview)} GROUP BY gl.code ORDER BY name LIMIT 100`).all<GameLanguage>();
 }
 
-export function gameCategories(db: D1Database, slug: string) {
-  return db.prepare(`SELECT c.slug, c.name FROM categories c
-    JOIN game_categories gc ON c.id = gc.category_id JOIN games g ON g.id = gc.game_id
-    WHERE g.slug = ? ORDER BY c.name`).bind(slug).all<Category>();
+export function getGame(db: D1Database, preview: boolean, slug: string) {
+  return db.prepare(`${gameRows(preview)} WHERE g.slug = ? AND ${visible(preview)}`).bind(slug).first<Game>();
+}
+
+export async function profileDetails(db: D1Database, preview: boolean, game: Game) {
+  const [categories, languages, related] = await db.batch<Category | GameLanguage | Game>([
+    db.prepare(`SELECT c.slug, c.name FROM categories c JOIN game_categories gc ON c.id = gc.category_id
+      WHERE gc.game_id = ? ORDER BY c.name`).bind(game.id),
+    db.prepare("SELECT code, name FROM game_languages WHERE game_id = ? ORDER BY name").bind(game.id),
+    db.prepare(`${gameRows(preview)} WHERE ${visible(preview)} AND g.id <> ?1 AND EXISTS (
+      SELECT 1 FROM game_categories gc JOIN game_categories target ON target.category_id = gc.category_id
+      WHERE gc.game_id = g.id AND target.game_id = ?1
+    ) ORDER BY g.title COLLATE NOCASE, g.slug LIMIT 4`).bind(game.id),
+  ]);
+  return { categories: categories.results as Category[], languages: languages.results as GameLanguage[], related: related.results as Game[] };
+}
+
+export async function editorialGames(db: D1Database, preview: boolean) {
+  const rows = gameRows(preview).replace("SELECT g.id", "SELECT e.selected_on, g.id");
+  const { results } = await db.prepare(`${rows} JOIN editorial_picks e ON e.game_id = g.id
+    WHERE ${visible(preview)} AND e.selected_on <= date('now') ORDER BY e.selected_on DESC LIMIT 12`).all<Game>();
+  const current = results.find(game => game.selected_on === new Date().toISOString().slice(0, 10));
+  const fallback = preview && !current ? await db.prepare(`${gameRows(true)} WHERE p.editorial_pick = 1`).first<Game>() : null;
+  return { current: current ?? fallback, previous: results.filter(game => game !== current) };
 }
 
 export async function homepageGames(db: D1Database, preview: boolean, query: string) {
-  if (!preview) return { pick: null, featured: [], recent: [], directory: [] };
-  const [picked, featured, recent, directory] = await db.batch<Game>([
-    db.prepare(`${previewRows} WHERE p.editorial_pick = 1`),
-    db.prepare(`${previewRows} WHERE p.kind = 'promotion' ORDER BY p.editorial_pick DESC, g.slug LIMIT 6`),
-    db.prepare(`${previewRows} WHERE p.upcoming = 0 ORDER BY g.created_at DESC, g.slug LIMIT 3`),
-    db.prepare(`${previewRows} WHERE ${matchesKeyword} ORDER BY g.title COLLATE NOCASE, g.slug LIMIT 6`).bind(query),
+  const rows = gameRows(preview);
+  const description = preview ? "COALESCE(d.description, p.description)" : "d.description";
+  const [editorial, featured, recent, directory] = await Promise.all([
+    editorialGames(db, preview),
+    preview ? db.prepare(`${rows} WHERE p.kind = 'promotion' ORDER BY p.editorial_pick DESC, g.slug LIMIT 6`).all<Game>() : null,
+    db.prepare(`${rows} WHERE ${visible(preview)} AND ${preview ? "COALESCE(d.upcoming, p.upcoming)" : "d.upcoming"} = 0 ORDER BY listing_date DESC, g.slug LIMIT 3`).all<Game>(),
+    db.prepare(`${rows} WHERE ${visible(preview)} AND ${matchesKeyword(description)} ORDER BY g.title COLLATE NOCASE, g.slug LIMIT 6`).bind(query).all<Game>(),
   ]);
-  return { pick: picked.results[0] ?? null, featured: featured.results, recent: recent.results, directory: directory.results };
+  return { pick: editorial.current, featured: featured?.results ?? [], recent: recent.results, directory: directory.results };
 }

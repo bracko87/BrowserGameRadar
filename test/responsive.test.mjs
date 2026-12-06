@@ -165,7 +165,9 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
               assert.ok(await summary.evaluate(el => el.matches(":focus-visible")));
               await page.keyboard.press("Enter");
               await mobileNav.getByRole("link", { name: "Categories", exact: true }).click();
-              assert.equal(new URL(page.url()).hash, "#categories");
+              assert.equal(new URL(page.url()).pathname, "/categories");
+              assert.ok(await page.getByRole("heading", { name: "Game Categories" }).isVisible());
+              await page.goto(origin);
               assert.equal(await menu.evaluate(el => el.open), false);
             } else {
               assert.ok(await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Games", exact: true }).isVisible());
@@ -202,6 +204,23 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
             await page.getByRole("link", { name: "Strategy", exact: true }).click();
             assert.equal(new URL(page.url()).searchParams.get("category"), "strategy");
             assert.ok(await page.getByRole("link", { name: "Citadel Skies", exact: true }).isVisible());
+            await page.getByRole("link", { name: "List view", exact: true }).click();
+            assert.ok(await page.locator(".catalog-results.list").isVisible());
+            await page.getByRole("link", { name: "Grid view", exact: true }).click();
+            await page.goto(origin + "/games");
+            assert.ok(await page.getByLabel("Supported language", { exact: true }).isVisible());
+            assert.ok(await page.getByLabel("Sort by", { exact: true }).isVisible());
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+            if (width === 1920 || width === 390) {
+              await page.screenshot({ path: resolve(screenshots, width === 1920 ? "directory-desktop.png" : "directory-mobile.png"), fullPage: true });
+            }
+            await page.getByRole("link", { name: "Citadel Skies", exact: true }).click();
+            assert.ok(await page.getByRole("heading", { name: "Citadel Skies", level: 1 }).isVisible());
+            assert.ok(await page.getByRole("heading", { name: "Voting and rankings" }).isVisible());
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+            if (width === 1920 || width === 390) {
+              await page.screenshot({ path: resolve(screenshots, width === 1920 ? "profile-desktop.png" : "profile-mobile.png"), fullPage: true });
+            }
           } finally {
             await page.close();
           }

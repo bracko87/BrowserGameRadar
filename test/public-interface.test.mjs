@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { localWorker } from "./support/local-worker.mjs";
+
+test("public catalog interface and publication isolation", { timeout: 90000 }, async (t) => {
+  const pilot = await localWorker(t);
+  assert.match(pilot.migrate(), /0003_public_catalog/);
+  pilot.seedPreview();
+  await pilot.withDatabase(async db => {
+    const ids = Array.from({ length: 28 }, (_, i) => String(i + 1).padStart(2, "0"));
+    await db.batch(ids.map(id => db.prepare("INSERT INTO games (id, slug, title) VALUES (?, ?, ?)")
+      .bind("test-" + id, "catalog-test-" + id, "Orbit Test " + id)));
+    await db.batch(ids.map(id => db.prepare(`INSERT INTO public_game_details
+      (game_id, description, developer, business_model, artwork, logo, official_url, verified_release_date, upcoming, published_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(
+        "test-" + id, 'Strategy and exploration <example>', 'Studio & Lab', 'Free to play', "citadel", "citadel",
+        id === "03" ? "javascript:alert(1)" : "https://example.invalid/play?q=1&a=2",
+        id === "01" ? "2025-01-03" : null, id === "02" ? 1 : 0,
+        id === "28" ? null : "2025-01-" + id + "T00:00:00Z",
+      )));
+    await db.batch(["01", "02"].map(id => db.prepare("INSERT INTO game_categories VALUES (?, ?)")
+      .bind("test-" + id, "category-strategy")));
+    await db.prepare("INSERT INTO game_languages VALUES (?, ?, ?)").bind("test-01", "en", "English").run();
+    await db.prepare("INSERT INTO game_languages VALUES (?, ?, ?)").bind("test-02", "de", "German").run();
+    await db.prepare("INSERT INTO editorial_picks VALUES (?, ?)").bind("2025-01-05", "test-01").run();
+  });
+  const worker = await pilot.startWorker();
+  try {
+    async function html(route, status = 200) {
+      const result = await worker.fetch(route);
+      assert.equal(result.status, status, route);
+      return result.text();
+    }
+    const newest = await html("/games?q=Orbit");
+    assert.equal((newest.match(/class="card game-card"/g) ?? []).length, 25);
+    assert.ok(newest.indexOf("Orbit Test 27") < newest.indexOf("Orbit Test 26"));
+    assert.doesNotMatch(newest, /Orbit Test 28|Orbit Test 01|Tennis Legacy/);
+    assert.match(newest, /\/games\?q=Orbit&amp;page=2/);
+    const pageTwo = await html("/games?q=Orbit&page=2");
+    assert.match(pageTwo, /Orbit Test 02[\s\S]*Orbit Test 01/);
+    assert.doesNotMatch(pageTwo, /Next page|Orbit Test 03/);
+    const alphabetical = await html("/games?q=Orbit&sort=name&view=list");
+    assert.match(alphabetical, /catalog-results list/);
+    assert.ok(alphabetical.indexOf("Orbit Test 01") < alphabetical.indexOf("Orbit Test 02"));
+    assert.match(alphabetical, /q=Orbit&amp;sort=name&amp;view=list&amp;page=2/);
+
+    const filter = await html("/games?q=exploration&category=strategy&language=de");
+    assert.match(filter, /Orbit Test 02/);
+    assert.doesNotMatch(filter, /Orbit Test 01|Citadel Skies/);
+    assert.match(await html("/games?language=fr"), /No games match these filters/);
+    assert.match(await html("/categories"), /href="\/categories\/strategy"/);
+    assert.match(await html("/categories/strategy?language=en"), /Orbit Test 01/);
+    await html("/categories/unknown", 404);
+
+    const profile = await html("/games/catalog-test-01");
+    for (const value of ["Orbit Test 01", "Studio &amp; Lab", "&lt;example&gt;", "English", "Free to play",
+      "2025-01-03", "Play Now", "Voting and rankings", "Player reviews", "Orbit Test 02"]) assert.ok(profile.includes(value), value);
+    assert.match(profile, /https:\/\/example\.invalid\/play\?q=1&amp;a=2/);
+    assert.doesNotMatch(await html("/games/catalog-test-03"), /javascript:|Play Now/);
+    await html("/games/catalog-test-28", 404);
+    await html("/games/tennis-legacy", 404);
+    const released = await html("/new-games/released");
+    assert.match(released, /Verified release date[\s\S]*2025-01-03/);
+    assert.doesNotMatch(released, /Orbit Test 02/);
+    assert.match(await html("/new-games/upcoming"), /Orbit Test 02[\s\S]*Release date to be confirmed/);
+    assert.match(await html("/new-games"), /Ordered by date added to the directory/);
+    assert.match(await html("/game-of-the-day"), /Previous editorial selections[\s\S]*Orbit Test 01/);
+
+    for (const [period, heading] of [["weekly", "Weekly rankings"], ["monthly", "Monthly rankings"],
+      ["all-time", "All-time rankings"], ["category&category=strategy", "Strategy rankings"], ["winners", "Previous monthly winners"]]) {
+      assert.ok((await html("/rankings?period=" + period)).includes(heading));
+    }
+    assert.match(await html("/cross-promotion?type=newsletter"), /No active offers in newsletter exchange/);
+    assert.match(await html("/advertise"), /Ranking page promotion[\s\S]*Category sponsorship[\s\S]*Game profile advertising/);
+    for (const path of ["/news", "/submit", "/about", "/contact", "/login", "/register", "/privacy", "/impressum", "/terms"]) {
+      await html(path);
+    }
+    assert.deepEqual(await (await worker.fetch("/health")).json(), { status: "ok" });
+  } finally { await worker.stop(); }
+});
