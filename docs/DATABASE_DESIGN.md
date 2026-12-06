@@ -1,6 +1,6 @@
 # Database design
 
-Use D1 with versioned SQL migrations and foreign keys. Store UTC timestamps, stable opaque record IDs and unique public slugs. Keep production and synthetic schemas equivalent across separate database bindings.
+Use D1 with versioned SQL migrations and foreign keys. Store UTC timestamps, stable opaque record IDs and unique public slugs. Keep shared catalog tables equivalent across separate database bindings. Keep preview and infrastructure-test tables in the local stream.
 
 | Entities | Purpose and constraints |
 | --- | --- |
@@ -24,3 +24,13 @@ Use bounded indexed lookups, cursor pagination where useful and execution-plan m
 `migrations/0001_local_pilot.sql` defines `games`, `categories`, `game_categories` and `infrastructure_test_records`. Game and category slugs are unique. The junction table has a composite primary key, cascading foreign keys and a category-first index. The test table stores synthetic restart markers only. The pilot has no votes, traffic or published listing data.
 
 Run `npm run db:migrate` before local development. The command applies versioned migrations to `.wrangler/local`. `npm test` applies migrations to disposable state and verifies duplicate rejection, both foreign keys, cascading deletion and persistence across Wrangler sessions.
+
+## Production migration review
+
+The accepted local files remain intact. `0001_local_pilot.sql` includes the shared catalog and an infrastructure test table. `0002_catalog_preview.sql` includes a preview table, its editorial index and six real category definitions. Both original files stay local to preserve migration history and existing state.
+
+Production `0001_catalog.sql` contains only the shared catalog DDL. Production `0002_category_taxonomy.sql` contains the six category definitions. The three shared tables are `games`, `categories` and `game_categories`. Preserve the primary keys, unique slugs, composite junction key, cascading foreign keys and category-first index in both streams when adding shared schema changes. The fixture file is seed data for the local preview store.
+
+Production and local histories use distinct migration filenames. Use the commands in [Production D1](../README.md#production-d1) to verify and apply reviewed migrations. Check shared columns, keys and indexes against a disposable migrated local store and verify that `games` and `game_categories` are empty after this initialization.
+
+The initialized production schema was verified with `categories`, `d1_migrations`, `game_categories` and `games`. Migration history records `0001_catalog.sql` followed by `0002_category_taxonomy.sql`. The six taxonomy records match the local schema rehearsal. `games` and `game_categories` have zero rows.

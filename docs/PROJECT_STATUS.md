@@ -11,6 +11,9 @@ Updated 2026-12-06.
 | NEXUS-003C | Complete locally | Node.js 24.23.0, npm 11.21.3, Wrangler 4.171.0 and TypeScript 7.0.2 verified. Type-check and dry-run build passed. |
 | NEXUS-003D | Complete locally | Migration, idempotent rerun, bound CRUD, unique constraints, foreign keys and cascading deletion passed. |
 | NEXUS-003E | Complete locally | Homepage, static CSS and D1-backed readiness passed over loopback. Restart recovered the original synthetic marker in isolated state. Credential-free execution verified. |
+| NEXUS-003H | Complete | Verified the accepted baseline on GitHub main, Wrangler OAuth, EU D1 target and default Workers Free with no account subscriptions. Isolated the two DB environments. |
+| NEXUS-003I | Complete | Applied catalog and taxonomy migrations to the existing EU D1. Read-only verification matched shared schema, columns, keys, indexes and taxonomy. Production contains zero games and relationships, with no preview or test tables. |
+| NEXUS-003J | Complete | Local and remote SQL passed. The production entry point ignored a forced preview flag in a local simulation. Type-check, both dry-run builds, six HTTP/infrastructure checks and eight Edge browser checks passed. Worker deployment remains pending. |
 | NEXUS-004A | Complete locally | Original SVG brand assets and visual tokens verified. Playwright 1.65.2 with Edge 158.0.4370.45 passed at 1920, 1366, 1024, 768, 390 and 360px. |
 | NEXUS-004B | Complete locally | Type-check, dry-run build, infrastructure and homepage tests passed. Local D1 search, profiles and placeholder destinations verified. Published catalog and live rankings remain integration gates. |
 | NEXUS-004C | Complete locally | Compact homepage, animated and reduced-motion radar, editorial carousel, thumbnail catalog preview, unavailable visitor count and informational partnership and advertising pages. |

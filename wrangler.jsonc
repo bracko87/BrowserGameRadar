@@ -18,5 +18,22 @@
       "remote": false,
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "env": {
+    "production": {
+      "name": "browser-game-radar",
+      "main": "src/production.ts",
+      "vars": { "PUBLIC_PREVIEW": "disabled" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "browser-game-radar-prod",
+          "database_id": "d9b42730-9625-438a-b2cc-ad034c32076c",
+          "jurisdiction": "eu",
+          "remote": false,
+          "migrations_dir": "migrations-production"
+        }
+      ]
+    }
+  }
 }

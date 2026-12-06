@@ -46,3 +46,11 @@ NEXUS-003 local acceptance covers configuration and local execution. Account-lev
 - NEXUS-004A delivers the local SVG logo, favicon, radar artwork, color tokens and responsive component conventions. Playwright checks text contrast and keyboard navigation at 1920, 1366, 1024, 768, 390 and 360px.
 - The NEXUS-004B local scope delivers the homepage, an editorial pick, disclosed promotions, an empty rankings table, preview catalog search, categories and initial game profiles. The ranking integration and verified catalog prerequisites in the master plan still apply to public acceptance.
 - The preview seed is separate from migrations and standard local state. Profile lookup and search use bound values. Tests check missing listings, escaped HTML, valid internal destinations and fixture isolation. The news section contains a development update. Account, contact, submissions and legal routes use explicit placeholders.
+
+## Production database configuration and synchronization
+
+| Package | Exit evidence |
+| --- | --- |
+| NEXUS-003H | Verify baseline and GitHub main, Wrangler OAuth, EU D1 UUID, Workers Free and D1 Free. Keep local and production bindings isolated and prevent preview activation in production. |
+| NEXUS-003I | Review migrations, apply only the production-safe catalog and taxonomy files, match shared schema and constraints and confirm pilot and synthetic data are absent. |
+| NEXUS-003J | Verify independent local and remote connectivity, production preview guard and local regressions. Confirm local test writes are isolated. Record evidence and synchronize GitHub main after all checks pass. |

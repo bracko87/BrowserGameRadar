@@ -18,3 +18,7 @@ Model daily usage as dynamic requests plus scheduled jobs, indexed read cost tim
 ## Pilot cost
 
 NEXUS-003C through NEXUS-003E incurred zero additional monthly expense. Wrangler used local workerd, local D1 and local static assets. Git commits were local. No Cloudflare account, hosted database, GitHub repository, paid service or domain was provisioned during the pilot. Verify account-level free-plan settings if hosted infrastructure is authorized later.
+
+## Production database plan verification
+
+The authenticated read-only Cloudflare account subscriptions API returned a complete empty list on 2026-12-06. Workers Free is the documented default and D1 uses the account's Workers plan. The existing EU D1 database is within the Free tier. This package authorizes EUR 0 in additional monthly expense. Billing settings, subscriptions and paid features require no changes for this migration. Recheck account plan and quota headroom before subsequent remote work. [Account subscriptions API](https://developers.cloudflare.com/api/resources/accounts/subresources/subscriptions/methods/get/) ? [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) ? [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/)

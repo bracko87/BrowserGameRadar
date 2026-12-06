@@ -14,6 +14,12 @@ Wrangler binds 127.0.0.1:8787 and runs `src/worker.ts` in workerd with compatibi
 
 The npm lockfile pins the dependency tree. Generated runtime declarations, bundles and D1 state are excluded from Git. See [local commands](../README.md#local-development).
 
+## Database environment isolation
+
+The top-level environment uses local `DB` and the accepted local UUID. Development and fixture scripts use `--local` with separate persisted paths. Tests use disposable state and disable remote bindings. The explicit `production` environment uses the existing EU D1 database and the reviewed `migrations-production/` directory. Both bindings set `remote: false` for Wrangler development. Explicit D1 `--remote` operations and a future deployed Worker binding use the target online database.
+
+The production entry point always disables preview behavior. The same application health route checks schema readiness and returns a generic status. Pilot data is only in the local migration stream. OAuth connectivity and GitHub `origin/main` were verified for this package. Deployment remains separately authorized and requires a hosting origin, production routing and a release smoke test.
+
 ## Proposed application
 
 - Use TypeScript, standards-based Request/Response handlers and server-rendered HTML with progressive enhancement. Begin without an application framework or adapter. Use Wrangler for local Worker emulation and D1 migrations. Use npm with a committed lockfile once dependencies are selected.
