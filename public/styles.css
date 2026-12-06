@@ -1,0 +1,22 @@
+:root {
+  background: #f5f7fa;
+  color: #101d32;
+  font: 1rem/1.6 system-ui, sans-serif;
+}
+
+body { margin: 0; }
+
+header {
+  background: #101d32;
+  color: white;
+  font-weight: 700;
+  padding: 1rem clamp(1rem, 5vw, 4rem);
+}
+
+main {
+  border-top: 4px solid #17643e;
+  max-width: 46rem;
+  padding: clamp(1rem, 5vw, 4rem);
+}
+
+h1 { line-height: 1.15; }

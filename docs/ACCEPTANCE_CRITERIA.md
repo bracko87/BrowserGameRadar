@@ -29,3 +29,13 @@ Use the [master dependency table](MASTER_PROJECT_PLAN.md#package-dependencies) t
 | NEXUS-020 | Functional and regional runs document persistence, isolation, destination safety and actual vantage points. |
 | NEXUS-021 | Current and selected prior browser versions plus desktop, tablet and mobile coverage recorded and launch blockers resolved. |
 | NEXUS-022 | Administrator settings and reports show environment, coverage, failure evidence, quota controls and retention. |
+
+## Local infrastructure pilot evidence
+
+| Package | Exit evidence |
+| --- | --- |
+| NEXUS-003C | Package 002 revalidated and checkpointed. Node 24, exact dev dependencies, lockfile, type-check, dry-run build and loopback Worker with static assets verified. |
+| NEXUS-003D | Local D1 migration applied and rerun idempotently. Parameterized CRUD, duplicate rejection, foreign keys and cascading deletion verified using fictional test data. |
+| NEXUS-003E | HTTP and D1 readiness passed without account credentials. Exact persisted marker recovered after Wrangler restart. State and dependencies excluded from Git. |
+
+NEXUS-003 local acceptance covers configuration and local execution. Account-level free-plan settings remain a gate for any future hosted setup.

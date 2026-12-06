@@ -18,3 +18,9 @@ Use D1 with versioned SQL migrations and foreign keys. Store UTC timestamps, sta
 Apply vote insertion, ranking increment and eligible outbox insertion atomically. Use a database-enforced unique key and a transaction or equivalent atomic batch whose side effects are conditional on insertion. Duplicate requests leave totals and rewards unchanged. Prove concurrent behavior in D1 before release. Define reconciliation and correction paths before purging pseudonymous vote keys.
 
 Use bounded indexed lookups, cursor pagination where useful and execution-plan measurements at 100 and 500 games. Separate public fields from private evidence. Test migration and restore against isolated data. Retention and deletion rules require owner approval.
+
+## Local pilot migration
+
+`migrations/0001_local_pilot.sql` defines `games`, `categories`, `game_categories` and `infrastructure_test_records`. Game and category slugs are unique. The junction table has a composite primary key, cascading foreign keys and a category-first index. The test table stores synthetic restart markers only. The pilot has no votes, traffic or published listing data.
+
+Run `npm run db:migrate` before local development. The command applies versioned migrations to `.wrangler/local`. `npm test` applies migrations to disposable state and verifies duplicate rejection, both foreign keys, cascading deletion and persistence across Wrangler sessions.

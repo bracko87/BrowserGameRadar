@@ -5,7 +5,7 @@ Use gate-based planning. Dates depend on owner availability, toolchain validatio
 | Phase | Packages | Exit gate |
 | --- | --- | --- |
 | Foundation | NEXUS-002 complete, NEXUS-001 pending verification | Foundation accepted. Competition and domain findings recorded before catalog acceptance. |
-| Local infrastructure and design | NEXUS-003, NEXUS-004A, NEXUS-004 | Supported local build, free-tier smoke path, responsive visual system and public templates. |
+| Local infrastructure and design | NEXUS-003A through NEXUS-003E complete, NEXUS-004A and NEXUS-004 pending | Local build and isolated Worker/D1 smoke path verified. Brand identity and responsive public templates follow. |
 | Catalog and community | NEXUS-005 through NEXUS-008, then NEXUS-004B | Listings, approvals, reviews, votes and homepage operate together. |
 | Partnerships and operations | NEXUS-009, NEXUS-010, NEXUS-011, NEXUS-012, NEXUS-018 | Partner flows, analytics, editorial content, indexing and monitoring ready for testing. |
 | Catalog and outreach | NEXUS-013, NEXUS-014 | Parallel intake and partner outreach after respective prerequisites. Verify 100 distinct listings before launch. |

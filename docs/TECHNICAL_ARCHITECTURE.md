@@ -4,7 +4,15 @@
 
 Checked on 2026-12-06. Windows x64 build 26300, PowerShell 5.1.26100.9711, Git 2.51.0.windows.1 and ripgrep are available. The repository is on an unborn main branch with no configured remotes. NVM for Windows reports active Node 20.20.0 and installed Node 22.19.0. npm 10.8.2 was confirmed through an escalated read-only check after the sandbox blocked path resolution. No runtime was switched or installed.
 
-Node 20 is end-of-life. Wrangler supports supported Current and LTS Node releases, and Playwright lists the latest releases in Node 22, 24 and 26. Propose the latest patched Node 24 LTS for local development and CI. Package 003 must verify the exact Node, npm, TypeScript, Wrangler and Playwright pins together before locking them. The production Worker runs in workerd. [Node.js releases](https://nodejs.org/en/about/previous-releases) · [Wrangler requirements](https://developers.cloudflare.com/workers/wrangler/install-and-update/) · [Playwright requirements](https://playwright.dev/docs/intro)
+Node 20 is end-of-life. Wrangler supports supported Current and LTS Node releases, and Playwright lists the latest releases in Node 22, 24 and 26. Propose the latest patched Node 24 LTS for local development and CI. The pilot verifies the Node, npm, TypeScript and Wrangler pins below. The production Worker runs in workerd. [Node.js releases](https://nodejs.org/en/about/previous-releases) · [Wrangler requirements](https://developers.cloudflare.com/workers/wrangler/install-and-update/) · [Playwright requirements](https://playwright.dev/docs/intro)
+
+## Local pilot
+
+NEXUS-003C through NEXUS-003E verified Node.js 24.23.0, npm 11.21.3, Wrangler 4.171.0 and TypeScript 7.0.2. Wrangler 4.171.0 was the registry's stable release at validation and requires Node 22.12.0 or later. Playwright remains deferred to the browser-testing work.
+
+Wrangler binds 127.0.0.1:8787 and runs `src/worker.ts` in workerd with compatibility date 2026-12-06. It serves `public/` as static assets and renders the placeholder at `/`. The `DB` binding explicitly disables remote connectivity. Its database name and placeholder UUID identify local D1 configuration. `/health` verifies schema access and returns only generic readiness. Database test operations run through an isolated binding, outside HTTP handlers.
+
+The npm lockfile pins the dependency tree. Generated runtime declarations, bundles and D1 state are excluded from Git. See [local commands](../README.md#local-development).
 
 ## Proposed application
 
