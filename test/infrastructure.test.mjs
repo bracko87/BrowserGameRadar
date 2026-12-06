@@ -1,64 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtemp, mkdir, rm } from "node:fs/promises";
-import { join, resolve } from "node:path";
 import { test } from "node:test";
-
-const stateRoot = resolve(".wrangler");
-await mkdir(stateRoot, { recursive: true });
-const runRoot = await mkdtemp(join(stateRoot, "pilot-test-"));
-const persistTo = join(runRoot, "state");
-const config = resolve("wrangler.jsonc");
-
-for (const name of Object.keys(process.env)) {
-  if (/^(CLOUDFLARE_|CF_|WRANGLER_)/i.test(name)) delete process.env[name];
-}
-process.env.XDG_CONFIG_HOME = join(runRoot, "config");
-process.env.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV = "false";
-process.env.WRANGLER_SEND_METRICS = "false";
-
-const { getPlatformProxy, unstable_dev } = await import("wrangler");
-
-function startWorker() {
-  return unstable_dev("src/worker.ts", {
-    config,
-    ip: "127.0.0.1",
-    port: 0,
-    local: true,
-    persistTo,
-    inspect: false,
-    envFiles: [],
-    experimental: {
-      disableDevRegistry: true,
-      disableExperimentalWarning: true,
-      watch: false,
-    },
-  });
-}
-
-async function withDatabase(check) {
-  const proxy = await getPlatformProxy({
-    configPath: config,
-    // Wrangler dev and the D1 CLI append v3. The platform proxy takes that path directly.
-    persist: { path: join(persistTo, "v3") },
-    remoteBindings: false,
-    envFiles: [],
-  });
-  try {
-    await check(proxy.env.DB);
-  } finally {
-    await proxy.dispose();
-  }
-}
+import { localWorker } from "./support/local-worker.mjs";
 
 test("local Worker and D1 pilot without Cloudflare credentials", async (t) => {
-  t.after(() => rm(runRoot, { recursive: true, force: true }));
-
-  const migrate = () => execFileSync(process.execPath, [
-    resolve("node_modules/wrangler/bin/wrangler.js"),
-    "d1", "migrations", "apply", "DB", "--config", config,
-    "--local", "--persist-to", persistTo,
-  ], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: 45_000 });
+  const { migrate, startWorker, withDatabase } = await localWorker(t);
 
   await t.test("apply the versioned migration and reapply idempotently", async () => {
     assert.match(migrate(), /0001_local_pilot\.sql/);

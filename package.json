@@ -3,16 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": "24.x" },
+  "engines": {
+    "node": "24.x"
+  },
   "packageManager": "npm@11.21.3",
   "scripts": {
     "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to .wrangler/local",
     "db:migrate": "wrangler d1 migrations apply DB --local --persist-to .wrangler/local",
     "typecheck": "wrangler types worker-configuration.d.ts && tsc --noEmit",
     "build": "wrangler deploy --dry-run --outdir dist",
-    "test": "node --test test/infrastructure.test.mjs"
+    "test": "node --test test/infrastructure.test.mjs test/homepage.test.mjs",
+    "db:preview": "wrangler d1 migrations apply DB --local --persist-to .wrangler/preview && wrangler d1 execute DB --local --persist-to .wrangler/preview --file fixtures/catalog-preview.sql",
+    "dev:preview": "wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to .wrangler/preview --var PUBLIC_PREVIEW:enabled",
+    "test:browser": "node --test test/responsive.test.mjs"
   },
   "devDependencies": {
+    "playwright": "1.65.2",
     "typescript": "7.0.2",
     "wrangler": "4.171.0"
   }

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300">
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#44606a" stroke-opacity=".36"/></pattern>
+    <radialGradient id="fade" cx=".62" cy=".52" r=".58"><stop offset=".35" stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient>
+    <mask id="grid-fade"><rect width="560" height="300" fill="url(#fade)"/></mask>
+  </defs>
+  <rect x="34" y="12" width="526" height="276" fill="url(#grid)" mask="url(#grid-fade)"/>
+  <g transform="translate(330 150)">
+    <path d="M-138 0h276M0-138v276" stroke="#4b776f" stroke-opacity=".65"/>
+    <g fill="none" stroke="#537e77">
+      <circle r="124"/><circle r="94"/><circle r="64"/><circle r="34"/>
+      <circle r="136" stroke-opacity=".62" stroke-dasharray="1 9"/>
+    </g>
+    <path d="M0 0V-124a124 124 0 0 1 94 43z" fill="#43a877" opacity=".2"/>
+    <path d="m0 0 94-81" stroke="#80cf9e" stroke-width="1.6"/>
+    <g fill="#8fdfa9"><circle r="3.5"/><circle cx="48" cy="-66" r="4"/><circle cx="-61" cy="-44" r="3"/><circle cx="62" cy="62" r="3.5"/></g>
+    <g fill="none" stroke="#7ab692" stroke-opacity=".7"><circle cx="48" cy="-66" r="9"/><circle cx="-61" cy="-44" r="7"/><circle cx="62" cy="62" r="8"/></g>
+    <path d="M-124-5v10m248-10v10M-5-124H5M-5 124H5" stroke="#87aa9e"/>
+  </g>
+</svg>

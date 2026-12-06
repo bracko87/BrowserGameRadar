@@ -1,11 +1,23 @@
 # Design guidelines
 
-Use dark navy for header and hero, white and light grey for content, and green for actions and status accents. Proposed starting palette is navy #101D32, off-white #F5F7FA, white #FFFFFF and action green #17643E. Check contrast for each state before finalizing colors. Use a simple radar mark and a legible BrowserGameRadar wordmark. Favor restrained borders, moderate corner radii and purposeful imagery. Avoid neon, heavy gradients and ornamental animation.
+Use BrowserGameRadar as the official commercial name and Browser Game Radar in the visible wordmark. The original radar logo uses concentric rings, a sweep line and a small marker. The favicon uses the same mark on navy. The decorative hero artwork and listing illustrations are local SVGs.
 
-- Prioritize search, categories, featured titles and rankings on the homepage. Make the official game link the primary profile action and label votes separately.
-- Use compact lists for rankings and dashboards. Give listings consistent art ratios, visible titles, category labels and readable metadata.
-- Stack content on phones, use two-column layouts when space permits and keep dense tables scrollable with labeled controls. Test long translated strings and narrow screens.
-- Support keyboard navigation, visible focus, clear errors and reduced motion. Target WCAG 2.2 AA and verify with keyboard and assistive technology checks. Communicate states with text as well as color.
-- Use licensed art with provenance. Provide missing-image, empty, loading and error states. Preserve readable layouts when scripts or images fail.
+| CSS token | Value | Use |
+| --- | --- | --- |
+| `--nav` | #101E2B | Header and footer |
+| `--hero` | #122936 | Hero and artwork fallback |
+| `--accent` | #199C50 | Radar accents and hero rule |
+| `--action` | #13743E | Readable green links and primary controls |
+| `--action-hover` | #0E5E33 | Hover state for primary controls |
+| `--page` | #F5F6F7 | Page canvas |
+| `--surface` | #FFFFFF | Cards, fields and ranking surface |
+| `--text` | #172633 | Main copy |
+| `--muted` | #465866 | Secondary copy and empty states |
+| `--border` | #DCE3E6 | Separators and card borders |
+| `--radius` | 6px | Cards, buttons and inputs |
 
-NEXUS-004A delivers final tokens and brand assets. NEXUS-004 applies them to public templates. NEXUS-004B assembles the homepage.
+Use the system UI font stack with a 16px base. Keep sections aligned to the same content width. Cards use a single border and consistent artwork proportions. Keep editorial labels, ownership disclosures and community rankings visually distinct. Use compact tables, descriptive links and text for unavailable states.
+
+The shared header switches from inline navigation to a native disclosure at smaller widths. It supports keyboard activation and Escape. Use visible focus, a skip link, semantic headings, table headers and labeled fields. Stack the two-column spotlight on phones and reflow category tiles. Core navigation and search work with server-rendered HTML.
+
+The pilot uses original artwork as a placeholder for game media. Verify rights before publishing third-party art. Test contrast, long translated text, empty states and keyboard access when adding new templates.

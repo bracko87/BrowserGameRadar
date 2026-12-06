@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { localWorker } from "./support/local-worker.mjs";
+
+test("homepage, navigation and local catalog", async (t) => {
+  const pilot = await localWorker(t);
+  assert.match(pilot.migrate(), /0002_catalog_preview/);
+  pilot.seedPreview();
+  pilot.seedPreview();
+  await pilot.withDatabase(async (db) => {
+    await db.prepare("INSERT INTO games (id, slug, title) VALUES (?, ?, ?)")
+      .bind("escape-test", "escape-test", '<Test & "game">').run();
+    await db.prepare("INSERT INTO game_preview_details (game_id, description, artwork, kind) VALUES (?, ?, ?, ?)")
+      .bind("escape-test", "<script>fixture</script>", '"><img src=x>', "sample").run();
+  });
+
+  const defaultWorker = await pilot.startWorker();
+  try {
+    const home = await defaultWorker.fetch("/");
+    assert.equal(home.status, 200);
+    assert.doesNotMatch(await home.text(), /Tennis Legacy/);
+    assert.equal((await defaultWorker.fetch("/games/tennis-legacy")).status, 404);
+  } finally {
+    await defaultWorker.stop();
+  }
+
+  const worker = await pilot.startWorker(true);
+  try {
+    const home = await worker.fetch("/");
+    assert.equal(home.status, 200);
+    const html = await home.text();
+    for (const heading of ["Game of the Day", "Top Browser Games", "Browse by Category",
+      "Featured Games", "Recently Added Games", "Latest News"]) assert.ok(html.includes(heading));
+    for (const category of ["sports", "management", "strategy", "simulation", "rpg", "multiplayer"]) {
+      assert.ok(html.includes("/games?category=" + category));
+    }
+    assert.match(html, /No rankings yet/);
+    assert.match(html, /Editorial selection/);
+    assert.ok(html.includes('href="https://tennislegacygame.com/" rel="external">Play Now'));
+    assert.match(html, /ProPeloton Manager/);
+
+    const internalLinks = new Set([...html.matchAll(/href="(\/(?!\/)[^"]*)"/g)].map(([, href]) => href));
+    for (const href of internalLinks) {
+      const url = new URL(href.replaceAll("&amp;", "&"), "http://localhost");
+      if (url.hash) assert.ok(html.includes('id="' + url.hash.slice(1) + '"'), href);
+      assert.equal((await worker.fetch(url.pathname + url.search)).status, 200, href);
+    }
+    for (const path of ["/login", "/register", "/privacy", "/impressum", "/terms", "/submit", "/contact"]) {
+      assert.match(await (await worker.fetch(path)).text(), /Development placeholder/);
+    }
+
+    const searched = await (await worker.fetch("/games?q=TRAIN+YOUR+PLAYER")).text();
+    assert.match(searched, /Tennis Legacy/);
+    assert.doesNotMatch(searched, /ProPeloton Manager/);
+    const filtered = await (await worker.fetch("/games?category=multiplayer&q=CYCLING")).text();
+    assert.match(filtered, /ProPeloton Manager/);
+    assert.doesNotMatch(filtered, /Tennis Legacy/);
+    for (const url of ["/games?category=rpg", "/games?q=%25", "/games?q=%27+OR+1%3D1"]) {
+      assert.match(await (await worker.fetch(url)).text(), /No games match these filters/);
+    }
+
+    const profile = await worker.fetch("/games/tennis-legacy");
+    assert.equal(profile.status, 200);
+    assert.match(await profile.text(), /<h1>Tennis Legacy<\/h1>[\s\S]*category=management/);
+    const missing = await worker.fetch("/games/not-a-game");
+    assert.equal(missing.status, 404);
+    assert.match(await missing.text(), /Game not found/);
+    const escaped = await (await worker.fetch("/games/escape-test")).text();
+    assert.match(escaped, /&lt;Test &amp; &quot;game&quot;&gt;/);
+    assert.match(escaped, /&lt;script&gt;fixture&lt;\/script&gt;/);
+    assert.doesNotMatch(escaped, /<script>fixture|<img src=x/);
+    assert.equal((await worker.fetch("/login", { method: "POST" })).status, 405);
+    assert.deepEqual(await (await worker.fetch("/health")).json(), { status: "ok" });
+  } finally {
+    await worker.stop();
+  }
+});

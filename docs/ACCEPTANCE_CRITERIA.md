@@ -39,3 +39,9 @@ Use the [master dependency table](MASTER_PROJECT_PLAN.md#package-dependencies) t
 | NEXUS-003E | HTTP and D1 readiness passed without account credentials. Exact persisted marker recovered after Wrangler restart. State and dependencies excluded from Git. |
 
 NEXUS-003 local acceptance covers configuration and local execution. Account-level free-plan settings remain a gate for any future hosted setup.
+
+## Brand and homepage preview evidence
+
+- NEXUS-004A delivers the local SVG logo, favicon, radar artwork, color tokens and responsive component conventions. Playwright checks text contrast and keyboard navigation at 1920, 1366, 1024, 768, 390 and 360px.
+- The NEXUS-004B local scope delivers the homepage, an editorial pick, disclosed promotions, an empty rankings table, preview catalog search, categories and initial game profiles. The ranking integration and verified catalog prerequisites in the master plan still apply to public acceptance.
+- The preview seed is separate from migrations and standard local state. Profile lookup and search use bound values. Tests check missing listings, escaped HTML, valid internal destinations and fixture isolation. The news section contains a development update. Account, contact, submissions and legal routes use explicit placeholders.

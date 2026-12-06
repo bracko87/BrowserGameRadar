@@ -2,7 +2,7 @@
 
 BrowserGameRadar is an international browser-game directory for discovery, community voting and developer cross-promotion. Players visit verified official game websites to play. Project Nexus is the internal project name.
 
-The local infrastructure pilot serves a placeholder page through Cloudflare Workers and uses local D1. The launch target is 100 verified games, with expansion to 500+.
+The local homepage includes editorial picks, platform promotions, search, categories and game profiles. The launch target is 100 verified games, with expansion to 500+.
 
 ## Local development
 
@@ -10,19 +10,20 @@ Use Node.js 24 LTS. The pilot was verified with Node.js 24.23.0, npm 11.21.3, Wr
 
 ```powershell
 npm ci
-npm run db:migrate
-npm run dev
+npm run db:preview
+npm run dev:preview
 ```
 
-Open http://127.0.0.1:8787/ for the homepage and http://127.0.0.1:8787/health for readiness. Wrangler persists local D1 under `.wrangler/local`. The health route returns 503 when the local schema is unavailable.
+Open http://127.0.0.1:8787/ for the homepage and http://127.0.0.1:8787/health for readiness. The preview loads promotional entries and marked fictional examples into `.wrangler/preview`. It enables those entries only in the preview command. To use the standard unseeded local store, run `npm run db:migrate` and `npm run dev` instead. Standard local D1 state lives under `.wrangler/local`.
 
 ```powershell
 npm run typecheck
 npm run build
 npm test
+npm run test:browser
 ```
 
-The build produces a local bundle in `dist/` using Wrangler dry-run. Tests apply the migration to disposable state, exercise D1 through prepared statements, and restart the Worker. Cloudflare account credentials are unnecessary for these commands.
+The build produces a local bundle in `dist/` using Wrangler dry-run. Tests use disposable D1 state and verify Worker health, migration, persistence, search, filtering, profile routing and HTML escaping. The browser suite uses pinned Playwright 1.65.2 with installed Microsoft Edge. Set `BROWSER_CHANNEL=chrome` in the environment to use installed Chrome. Full-page screenshots are written to `.wrangler/screenshots/homepage-desktop.png` and `.wrangler/screenshots/homepage-mobile.png`. Cloudflare account credentials are unnecessary for these commands.
 
 ## Documentation
 

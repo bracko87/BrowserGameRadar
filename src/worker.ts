@@ -1,51 +1,54 @@
-const homepage = `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex">
-  <title>BrowserGameRadar</title>
-  <link rel="stylesheet" href="/styles.css">
-</head>
-<body>
-  <header>BrowserGameRadar</header>
-  <main>
-    <h1>Discover browser games</h1>
-    <p>BrowserGameRadar is in development. The directory will link to games on their official websites.</p>
-  </main>
-</body>
-</html>`;
+import { gameCategories, homepageGames, listCategories, listGames, previewGame } from "./catalog";
+import { directory, homepage, info, infoPages, languagePage, newsPage, profile } from "./pages";
 
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    if (pathname !== "/" && pathname !== "/health") {
-      return new Response("Not found", { status: 404 });
-    }
+    const { pathname, searchParams } = new URL(request.url);
+    const gameRoute = /^\/games\/([a-z0-9-]{1,80})$/.exec(pathname);
+    const placeholder = infoPages.get(pathname);
+    const known = pathname === "/" || pathname === "/health" || pathname === "/games"
+      || pathname === "/news" || pathname === "/language" || Boolean(gameRoute || placeholder);
 
+    if (!known) return info("Page not found", "This page could not be found.", 404);
     if (request.method !== "GET") {
-      return new Response("Method not allowed", {
-        status: 405,
-        headers: { Allow: "GET" },
-      });
+      return new Response("Method not allowed", { status: 405, headers: { Allow: "GET" } });
     }
+    if (placeholder) return info(...placeholder);
+    if (pathname === "/news") return newsPage();
+    if (pathname === "/language") return languagePage();
 
-    if (pathname === "/") {
-      return new Response(homepage, {
-        headers: { "Content-Type": "text/html; charset=utf-8" },
-      });
-    }
-
+    const preview = String(env.PUBLIC_PREVIEW) === "enabled";
     try {
-      await env.DB.prepare("SELECT id FROM games LIMIT 0").run();
-      return Response.json({ status: "ok" }, {
-        headers: { "Cache-Control": "no-store" },
-      });
+      if (pathname === "/health") {
+        const schemaProbe = preview
+          ? "SELECT g.id FROM games g, categories, game_preview_details LIMIT 0"
+          : "SELECT g.id FROM games g, categories LIMIT 0";
+        await env.DB.prepare(schemaProbe).run();
+        return Response.json({ status: "ok" }, { headers: { "Cache-Control": "no-store" } });
+      }
+      if (gameRoute) {
+        const game = preview ? await previewGame(env.DB, gameRoute[1]) : null;
+        if (!game) return info("Game not found", "This listing is unavailable.", 404);
+        const { results } = await gameCategories(env.DB, game.slug);
+        return profile(game, results);
+      }
+      if (pathname === "/games") {
+        const query = (searchParams.get("q") ?? "").trim().slice(0, 80);
+        const category = (searchParams.get("category") ?? "").slice(0, 80);
+        const [games, categories] = await Promise.all([
+          listGames(env.DB, preview, query, category), listCategories(env.DB),
+        ]);
+        return directory(games, categories.results, query, category);
+      }
+      const [categories, games] = await Promise.all([
+        listCategories(env.DB), homepageGames(env.DB, preview),
+      ]);
+      return homepage(categories.results, games, preview);
     } catch {
-      return Response.json({ status: "unavailable" }, {
-        status: 503,
-        headers: { "Cache-Control": "no-store" },
-      });
+      if (pathname === "/health") {
+        return Response.json({ status: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+      }
+      return info("Directory unavailable", "The catalog is temporarily unavailable.", 503);
     }
   },
 } satisfies ExportedHandler<Env>;
