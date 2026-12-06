@@ -1,0 +1,30 @@
+# Technical architecture
+
+## Local inspection and runtime selection
+
+Checked on 2026-12-06. Windows x64 build 26300, PowerShell 5.1.26100.9711, Git 2.51.0.windows.1 and ripgrep are available. The repository is on an unborn main branch with no configured remotes. NVM for Windows reports active Node 20.20.0 and installed Node 22.19.0. npm 10.8.2 was confirmed through an escalated read-only check after the sandbox blocked path resolution. No runtime was switched or installed.
+
+Node 20 is end-of-life. Wrangler supports supported Current and LTS Node releases, and Playwright lists the latest releases in Node 22, 24 and 26. Propose the latest patched Node 24 LTS for local development and CI. Package 003 must verify the exact Node, npm, TypeScript, Wrangler and Playwright pins together before locking them. The production Worker runs in workerd. [Node.js releases](https://nodejs.org/en/about/previous-releases) · [Wrangler requirements](https://developers.cloudflare.com/workers/wrangler/install-and-update/) · [Playwright requirements](https://playwright.dev/docs/intro)
+
+## Proposed application
+
+- Use TypeScript, standards-based Request/Response handlers and server-rendered HTML with progressive enhancement. Begin without an application framework or adapter. Use Wrangler for local Worker emulation and D1 migrations. Use npm with a committed lockfile once dependencies are selected.
+- Serve CSS, scripts and licensed listing art through Workers Static Assets. Keep eligible asset requests on the asset-first path. Serve public HTML through the Worker with short, bounded cache lifetimes and versioned invalidation for publication changes. Leave private, personalized and write responses uncached. [Static Assets billing and limitations](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)
+- Bind D1 separately for production and synthetic testing. Use local D1 for development and CI. Production bindings and secrets are absent from tests. Use indexed queries and bounded pagination for discovery, materialized scores for ranking reads, and daily aggregates for traffic. See [Database design](DATABASE_DESIGN.md).
+- Resolve outbound links by published listing ID and server-side approved destination. Let clicks continue to an approved URL when analytics writes fail. Return a clear failure for votes when durable acceptance cannot be confirmed.
+- Use a scheduled Worker handler with indexed due-time queues for availability checks and callback retries. Cap batch sizes, network timeouts, redirects and concurrency. Keep work recoverable through persisted due times and retry state. [Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
+- Use GitHub for tracked source and budget-limited CI when authorized. Keep release and migration execution owner-controlled. A Cloudflare-assigned hostname is the proposed launch origin if the owner accepts it.
+
+## Decision register
+
+| Decision | Resolve by | Required evidence |
+| --- | --- | --- |
+| Toolchain pins, hosting hostname and Worker/D1 smoke path | NEXUS-003 | Supported versions, reproducible local run and free-plan settings. Owner confirms public hostname by launch. |
+| Public assets and cache invalidation | NEXUS-005 | Rights provenance, asset limits and withdrawal behavior that promptly removes unsafe listings. |
+| Authentication, recovery, administrator MFA and review eligibility | NEXUS-006 | Validate a free identity path and account recovery with supported providers or an explicit owner-approved process. Decide player identity and review limits. |
+| Official destination ownership and redirect trust | NEXUS-007 | Define acceptable verification evidence, approved host boundaries, revocation and re-verification. |
+| Voter identity, vote window and anti-abuse rules | NEXUS-008 | Agree eligibility, duplicate key, UTC boundary semantics, dispute handling and privacy impact. |
+| Reward endpoint contract and analytics accuracy | NEXUS-010 | Confirm partner handshake, signing and retry rules, aggregation semantics and expected undercount under load. |
+| German legal content, retention, processing basis and transfers | NEXUS-015 | Owner review of operator details, tracking choices, provider terms and applicable obligations. Start before identity design. |
+| Monitoring cadence and safe outbound fetching | NEXUS-018 | Prove network restrictions and budget at 100 and 500 listings. |
+| Regional access and previous browser matrix | NEXUS-020 / NEXUS-021 | Confirm actual regional vantage points, available binaries/devices and documented coverage gaps. |

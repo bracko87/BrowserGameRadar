@@ -1,0 +1,31 @@
+# Acceptance criteria
+
+Use the [master dependency table](MASTER_PROJECT_PLAN.md#package-dependencies) to check prerequisites. Record the evidence and any launch-blocking gaps in [Project status](PROJECT_STATUS.md).
+
+| Package | Exit evidence |
+| --- | --- |
+| NEXUS-001 | Dated competitor comparison and domain availability evidence with no purchase. |
+| NEXUS-001A | Official commercial and internal names recorded and used consistently. |
+| NEXUS-002 | Root instructions, README and 11 linked docs cover scope, dependencies, requirements, budget, runtime compatibility, open decisions and completion status. Git and file validation recorded. |
+| NEXUS-003 | Exact supported tool versions reproduce a local Worker and isolated D1 migration/persistence smoke test. Free-plan settings and source-control workflow verified. |
+| NEXUS-004 | Responsive public templates exercise directory, profile, ranking and navigation states with keyboard access. |
+| NEXUS-004A | Approved logo, palette, typography and component guidance pass contrast and legibility checks. |
+| NEXUS-004B | Homepage displays approved featured games, Game of the Day and live discovery and ranking entry points. |
+| NEXUS-005 | Migrations reproduce the catalog, search/filter queries are bounded, and profiles use approved destinations. |
+| NEXUS-006 | Verified developer sign-in and recovery, role-safe submissions and review intake work end to end. |
+| NEXUS-007 | Administrators verify destinations and rights, approve revisions, moderate reviews and suspend listings with an audit trail. |
+| NEXUS-008 | Concurrent duplicate votes are rejected atomically, ranking scopes reconcile with accepted votes, and UTC boundaries are tested. |
+| NEXUS-009 | Opt-in placements are approved, attributable and revocable, with public disclosure. |
+| NEXUS-010 | Owner-scoped aggregate traffic and signed reward callbacks pass replay, retry, idempotency and synthetic isolation tests. |
+| NEXUS-011 | Published news and release calendar handle dates, edits and changed release status. |
+| NEXUS-012 | Public HTML has verified canonical URLs, crawlable links, sitemap and locale handling. Private and test routes are excluded. |
+| NEXUS-013 | Inventory contains at least 100 distinct published games with current verification, rights and working official links. |
+| NEXUS-014 | Owner approves outreach material and partnership onboarding records demonstrate the opt-in workflow. |
+| NEXUS-015 | Owner approves hostname, legal pages, launch evidence, free-plan settings and rollback. Release smoke checks pass. |
+| NEXUS-016 | At least 500 verified listings with acceptable query, availability-check and quota measurements. |
+| NEXUS-017 | Owner approves optional scope and terms before any monetization is enabled. |
+| NEXUS-018 | Bounded scheduled checks record results, flag repeated failures or redirect changes and demonstrate safe quota operation. |
+| NEXUS-019 | Organic traffic work has an indexed-content baseline, a measured outcome and a documented iteration plan. |
+| NEXUS-020 | Functional and regional runs document persistence, isolation, destination safety and actual vantage points. |
+| NEXUS-021 | Current and selected prior browser versions plus desktop, tablet and mobile coverage recorded and launch blockers resolved. |
+| NEXUS-022 | Administrator settings and reports show environment, coverage, failure evidence, quota controls and retention. |
