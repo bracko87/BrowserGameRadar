@@ -13,6 +13,7 @@ Updated 2026-12-06.
 | NEXUS-003E | Complete locally | Homepage, static CSS and D1-backed readiness passed over loopback. Restart recovered the original synthetic marker in isolated state. Credential-free execution verified. |
 | NEXUS-004A | Complete locally | Original SVG brand assets and visual tokens verified. Playwright 1.65.2 with Edge 158.0.4370.45 passed at 1920, 1366, 1024, 768, 390 and 360px. |
 | NEXUS-004B | Complete locally | Type-check, dry-run build, infrastructure and homepage tests passed. Local D1 search, profiles and placeholder destinations verified. Published catalog and live rankings remain integration gates. |
-| NEXUS-004 and later packages | Pending | Broader public templates, verified catalog workflows, voting, news publishing and launch remain separate work. Hosted configuration remains pending owner authorization. |
+| NEXUS-004C | Complete locally | Compact homepage, animated and reduced-motion radar, editorial carousel, thumbnail catalog preview, unavailable visitor count and informational partnership and advertising pages. |
+| NEXUS-004 and later packages | Pending | Broader public templates, verified catalog workflows, voting, news publishing and launch remain separate work. Hosted configuration remains pending owner authorization. NEXUS-008 owns live voting, NEXUS-009 owns marketplace workflows, NEXUS-010 owns visitor analytics, NEXUS-011 owns verified release data and NEXUS-017 owns reservations and payment decisions. |
 
 Recommended next package is NEXUS-004 for the broader public interface. See [Technical architecture](TECHNICAL_ARCHITECTURE.md) and [Development timeline](DEVELOPMENT_TIMELINE.md).

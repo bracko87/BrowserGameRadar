@@ -11,6 +11,7 @@ Use the [master dependency table](MASTER_PROJECT_PLAN.md#package-dependencies) t
 | NEXUS-004 | Responsive public templates exercise directory, profile, ranking and navigation states with keyboard access. |
 | NEXUS-004A | Approved logo, palette, typography and component guidance pass contrast and legibility checks. |
 | NEXUS-004B | Homepage displays approved featured games, Game of the Day and live discovery and ranking entry points. |
+| NEXUS-004C | Compact local homepage and manual editorial carousel verified. Radar scans clockwise in seven seconds, can be paused and remains static with reduced motion. Search, profiles, viewport layout, and informational promotions pass validation. Public votes, visitor totals, verified releases and reservations remain pending. |
 | NEXUS-005 | Migrations reproduce the catalog, search/filter queries are bounded, and profiles use approved destinations. |
 | NEXUS-006 | Verified developer sign-in and recovery, role-safe submissions and review intake work end to end. |
 | NEXUS-007 | Administrators verify destinations and rights, approve revisions, moderate reviews and suspend listings with an audit trail. |

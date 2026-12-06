@@ -5,11 +5,11 @@ Use gate-based planning. Dates depend on owner availability, toolchain validatio
 | Phase | Packages | Exit gate |
 | --- | --- | --- |
 | Foundation | NEXUS-002 complete, NEXUS-001 pending verification | Foundation accepted. Competition and domain findings recorded before catalog acceptance. |
-| Local infrastructure and design | NEXUS-003A through NEXUS-003E, NEXUS-004A and the NEXUS-004B local homepage | Local Worker/D1, brand assets and preview homepage verified. Broader public templates remain in NEXUS-004. |
+| Local infrastructure and design | NEXUS-003A through NEXUS-003E, NEXUS-004A, NEXUS-004B local homepage and NEXUS-004C | Local Worker/D1, brand assets and refined homepage with animated radar and informational promotional pages verified. Broader public templates remain in NEXUS-004. |
 | Catalog and community | NEXUS-005 through NEXUS-008, then homepage integration | Connect the homepage to approved listings, reviews and live rankings after the master prerequisites are met. |
-| Partnerships and operations | NEXUS-009, NEXUS-010, NEXUS-011, NEXUS-012, NEXUS-018 | Partner flows, analytics, editorial content, indexing and monitoring ready for testing. |
+| Partnerships and operations | NEXUS-009, NEXUS-010, NEXUS-011, NEXUS-012, NEXUS-018 | Partner request and approval workflow, genuine visitor aggregates, release calendar, indexing and monitoring ready for testing. |
 | Catalog and outreach | NEXUS-013, NEXUS-014 | Parallel intake and partner outreach after respective prerequisites. Verify 100 distinct listings before launch. |
 | Release assurance | NEXUS-020, NEXUS-021, NEXUS-022 | Functional, geographic, browser and device evidence and administrator reporting. |
-| Launch and expansion | NEXUS-015, NEXUS-016, NEXUS-019, optional NEXUS-017 | Owner release approval, sustained free-tier operation and measured expansion. |
+| Launch and expansion | NEXUS-015, NEXUS-016, NEXUS-019, optional NEXUS-017 | Owner release approval, sustained free-tier operation and measured expansion. Monthly advertising reservations require owner opt-in. |
 
 See the [dependency table](MASTER_PROJECT_PLAN.md#package-dependencies) for acceptance ordering and [package exit criteria](ACCEPTANCE_CRITERIA.md) for evidence.

@@ -23,11 +23,13 @@ export function listCategories(db: D1Database) {
       ELSE 7 END, name LIMIT 24`).all<Category>();
 }
 
+const matchesKeyword = `(?1 = '' OR instr(lower(g.title), lower(?1)) > 0
+  OR instr(lower(p.description), lower(?1)) > 0)`;
+
 export async function listGames(db: D1Database, preview: boolean, query: string, category: string) {
   if (!preview) return [];
   const { results } = await db.prepare(`${previewRows}
-    WHERE (?1 = '' OR instr(lower(g.title), lower(?1)) > 0
-      OR instr(lower(p.description), lower(?1)) > 0)
+    WHERE ${matchesKeyword}
     AND (?2 = '' OR EXISTS (
       SELECT 1 FROM game_categories gc JOIN categories c ON c.id = gc.category_id
       WHERE gc.game_id = g.id AND c.slug = ?2
@@ -46,12 +48,13 @@ export function gameCategories(db: D1Database, slug: string) {
     WHERE g.slug = ? ORDER BY c.name`).bind(slug).all<Category>();
 }
 
-export async function homepageGames(db: D1Database, preview: boolean) {
-  if (!preview) return { pick: null, featured: [], recent: [] };
-  const [picked, featured, recent] = await db.batch<Game>([
+export async function homepageGames(db: D1Database, preview: boolean, query: string) {
+  if (!preview) return { pick: null, featured: [], recent: [], directory: [] };
+  const [picked, featured, recent, directory] = await db.batch<Game>([
     db.prepare(`${previewRows} WHERE p.editorial_pick = 1`),
     db.prepare(`${previewRows} WHERE p.kind = 'promotion' ORDER BY p.editorial_pick DESC, g.slug LIMIT 6`),
     db.prepare(`${previewRows} WHERE p.upcoming = 0 ORDER BY g.created_at DESC, g.slug LIMIT 3`),
+    db.prepare(`${previewRows} WHERE ${matchesKeyword} ORDER BY g.title COLLATE NOCASE, g.slug LIMIT 6`).bind(query),
   ]);
-  return { pick: picked.results[0] ?? null, featured: featured.results, recent: recent.results };
+  return { pick: picked.results[0] ?? null, featured: featured.results, recent: recent.results, directory: directory.results };
 }

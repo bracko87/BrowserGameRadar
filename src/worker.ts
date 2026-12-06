@@ -1,5 +1,5 @@
 import { gameCategories, homepageGames, listCategories, listGames, previewGame } from "./catalog";
-import { directory, homepage, info, infoPages, languagePage, newsPage, profile } from "./pages";
+import { advertisePage, crossPromotionPage, directory, homepage, info, infoPages, languagePage, newsPage, profile } from "./pages";
 
 export default {
   async fetch(request, env) {
@@ -7,17 +7,21 @@ export default {
     const gameRoute = /^\/games\/([a-z0-9-]{1,80})$/.exec(pathname);
     const placeholder = infoPages.get(pathname);
     const known = pathname === "/" || pathname === "/health" || pathname === "/games"
-      || pathname === "/news" || pathname === "/language" || Boolean(gameRoute || placeholder);
+      || pathname === "/news" || pathname === "/language" || pathname === "/cross-promotion"
+      || pathname === "/advertise" || Boolean(gameRoute || placeholder);
 
     if (!known) return info("Page not found", "This page could not be found.", 404);
     if (request.method !== "GET") {
       return new Response("Method not allowed", { status: 405, headers: { Allow: "GET" } });
     }
     if (placeholder) return info(...placeholder);
+    if (pathname === "/cross-promotion") return crossPromotionPage();
+    if (pathname === "/advertise") return advertisePage();
     if (pathname === "/news") return newsPage();
     if (pathname === "/language") return languagePage();
 
     const preview = String(env.PUBLIC_PREVIEW) === "enabled";
+    const query = (searchParams.get("q") ?? "").trim().slice(0, 80);
     try {
       if (pathname === "/health") {
         const schemaProbe = preview
@@ -33,7 +37,6 @@ export default {
         return profile(game, results);
       }
       if (pathname === "/games") {
-        const query = (searchParams.get("q") ?? "").trim().slice(0, 80);
         const category = (searchParams.get("category") ?? "").slice(0, 80);
         const [games, categories] = await Promise.all([
           listGames(env.DB, preview, query, category), listCategories(env.DB),
@@ -41,9 +44,9 @@ export default {
         return directory(games, categories.results, query, category);
       }
       const [categories, games] = await Promise.all([
-        listCategories(env.DB), homepageGames(env.DB, preview),
+        listCategories(env.DB), homepageGames(env.DB, preview, query),
       ]);
-      return homepage(categories.results, games, preview);
+      return homepage(categories.results, games, query);
     } catch {
       if (pathname === "/health") {
         return Response.json({ status: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });

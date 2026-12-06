@@ -1,8 +1,10 @@
 import type { Category, Game } from "./catalog";
+import { radar } from "./radar";
 
 const navigation = [
   ["Games", "/games"], ["Categories", "/#categories"], ["Rankings", "/#rankings"],
-  ["New Games", "/#recent"], ["Game of the Day", "/#game-of-the-day"], ["News", "/news"],
+  ["New Games", "/#new-games"], ["Game of the Day", "/#game-of-the-day"], ["News", "/news"],
+  ["Cross-Promotion", "/cross-promotion"], ["Advertise", "/advertise"],
 ] as const;
 
 export const infoPages = new Map<string, readonly [string, string]>([
@@ -82,21 +84,24 @@ export function page(title: string, content: string, status = 200) {
   <header class="site-header">
     <div class="wrap header-inner">
       ${wordmark()}
-      <nav class="desktop-nav" aria-label="Main navigation">${navLinks()}</nav>
-      <div class="desktop-account">${accountLinks()}</div>
-      <a class="search-link" href="/#search" aria-label="Search games">${icon(searchIcon)}</a>
       <details class="mobile-menu">
         <summary>Menu ${icon('<path d="M4 7h16M4 12h16M4 17h16"/>')}</summary>
         <nav aria-label="Mobile navigation">${navLinks()}${accountLinks()}</nav>
       </details>
+      <form class="header-search" role="search" aria-label="Site search" action="/games">
+        ${searchInput("", "site-search", "Search games")}
+        <button class="button primary" type="submit">Search</button>
+      </form>
+      <div class="desktop-account">${accountLinks()}</div>
     </div>
+    <div class="desktop-links"><nav class="wrap desktop-nav" aria-label="Main navigation">${navLinks()}</nav></div>
   </header>
   <main id="main" tabindex="-1">${content}</main>
   <footer class="site-footer">
     <div class="wrap footer-inner">
       ${wordmark()}
       <nav aria-label="Footer"><a href="/about">About</a><a href="/contact">Contact</a><a href="/submit">Submit Game</a><a href="/privacy">Privacy</a><a href="/impressum">Impressum</a><a href="/terms">Terms</a></nav>
-      <a class="language" href="/language">Language <strong>${english.label}</strong></a>
+      <div class="footer-meta">${visitorCounter(null)}<a class="language" href="/language">Language <strong>${english.label}</strong></a></div>
     </div>
   </footer>
 </body>
@@ -138,71 +143,98 @@ function gameCard(game: Game) {
   </article>`;
 }
 
-function searchInput(query: string) {
-  return `<label class="sr-only" for="search">Search games</label>
+function searchInput(query: string, id: "site-search" | "search" | "preview-search", label: string) {
+  return `<label class="sr-only" for="${id}">${label}</label>
     <div class="search-field">${icon(searchIcon)}
-      <input id="search" name="q" type="search" maxlength="80" placeholder="Search by game name or keyword" value="${escapeHtml(query)}">
+      <input id="${id}" name="q" type="search" maxlength="80" placeholder="Search browser games" value="${escapeHtml(query)}">
     </div>`;
 }
 
-function ranking() {
+function visitorCounter(aggregate: number | null) {
+  return `<p class="visitor-counter">Visitors Today <strong>${aggregate === null ? "Unavailable" : new Intl.NumberFormat(english.tag).format(aggregate)}</strong></p>`;
+}
+
+function ranking(games: Game[]) {
   return `<div class="card ranking-card">
-    <table>
-      <caption class="sr-only">Community browser game rankings</caption>
+    <div class="rank-status"><strong>No rankings yet</strong>
+      <p>Voting opens in a future release.${games.length ? " The rows below are unranked catalog examples." : ""}</p>
+    </div>
+    ${games.length ? `<table>
+      <caption class="sr-only">Unranked catalog examples</caption>
       <thead><tr><th scope="col">Rank</th><th scope="col">Game</th><th scope="col">Votes</th><th scope="col">Action</th></tr></thead>
-      <tbody><tr><td colspan="4">
-        <div class="rank-empty">
-          <div class="rank-icon">${icon('<path d="M8 20h8m-4 0v-4M7 4h10v6a5 5 0 0 1-10 0zM7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/>')}</div>
-          <strong>No rankings yet</strong>
-          <p>Community rankings will appear when voting opens.</p>
-        </div>
-      </td></tr></tbody>
-    </table>
+      <tbody>${games.map(game => `<tr>
+        <td aria-label="Unranked">&mdash;</td>
+        <th scope="row"><div class="rank-game">${image(game, "rank-thumb")}<span>${escapeHtml(game.title)}</span></div></th>
+        <td aria-label="Unavailable">&mdash;</td>
+        <td><div class="rank-actions"><a href="${gameHref(game)}" aria-label="View ${escapeHtml(game.title)}">View Game</a><span>Vote unavailable</span></div></td>
+      </tr>`).join("")}</tbody>
+    </table>` : ""}
     <div class="rank-footer"><a href="/games">Explore the game directory ${arrow}</a></div>
   </div>`;
+}
+
+function editorialCarousel(pick: Game | null, featured: Game[]) {
+  if (!pick) return '<p class="card empty">An editorial pick will appear here once a game is selected.</p>';
+  const slides = [pick, ...featured.filter(game => game.slug !== pick.slug)];
+  return `<div class="card carousel" data-carousel role="region" aria-label="Game of the Day and featured games" aria-roledescription="carousel">
+    <div>${slides.map((game, index) => `<article class="pick-card" data-slide${index === 0 ? "" : " hidden"}>
+      ${image(game, "pick-art")}
+      <div class="card-body">
+        <p class="eyebrow">${gameLabel(game)}</p>
+        <h3>${escapeHtml(game.title)}</h3>
+        <p>${escapeHtml(game.description)}</p>
+        <div class="actions">${playLink(game)}<a class="button secondary" href="${gameHref(game)}">View Game ${arrow}</a></div>
+      </div>
+    </article>`).join("")}</div>
+    ${slides.length > 1 ? `<div class="carousel-controls" hidden>
+      <button class="carousel-arrow" type="button" data-prev aria-label="Previous featured game">&larr;</button>
+      <p class="carousel-position" data-position aria-live="polite">1 of ${slides.length}</p>
+      <button class="carousel-arrow" type="button" data-next aria-label="Next featured game">&rarr;</button>
+    </div>` : ""}
+  </div>`;
+}
+
+function listingRows(games: Game[]) {
+  return `<ul class="card listing-rows">${games.map(game => `<li>
+    ${image(game, "listing-thumb")}
+    <span><a href="${gameHref(game)}">${escapeHtml(game.title)}</a><small>${gameLabel(game)}</small></span>
+  </li>`).join("")}</ul>`;
 }
 
 function news(heading: "h2" | "h3") {
   return `<article class="card news-entry">
   <p class="eyebrow">Development update</p>
-  <${heading}>Browser Game Radar preview</${heading}>
-  <p>Search the preview catalog, browse categories and explore the first game profiles.</p>
+  <${heading}>The game directory preview has been refreshed</${heading}>
+  <p>Browse the updated editorial carousel, use search from the header and explore the partnership and advertising previews.</p>
 </article>`;
 }
 
-export function homepage(categories: Category[], games: { pick: Game | null; featured: Game[]; recent: Game[] }, preview: boolean) {
-  const pick = games.pick;
+export function homepage(categories: Category[], games: { pick: Game | null; featured: Game[]; recent: Game[]; directory: Game[] }, query: string) {
+  const rankingPreview = games.recent.filter(game => game.kind === "sample");
   return page("", `
     <section class="hero">
       <div class="wrap hero-inner">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="status-dot"></span> Browser game directory${preview ? " &middot; Local preview" : ""}</p>
-          <h1>Discover the best<br class="hero-break"> browser games.</h1>
-          <p>Find your next browser game. Browse by category, explore editorial picks and play on the official game websites.</p>
-          <form class="hero-search" role="search" aria-label="Game directory" action="/games">
-            ${searchInput("")}<button class="button primary" type="submit">Search</button>
-          </form>
+          <h1>Discover the best browser games.</h1>
+          <p>Find games by genre, explore editorial picks and play on the official game websites.</p>
+          <nav class="hero-links" aria-label="Explore Browser Game Radar">
+            <a href="/#directory">${icon(searchIcon)} Discover</a>
+            <a href="/#rankings">${icon('<path d="M8 20h8m-4 0v-4M7 4h10v6a5 5 0 0 1-10 0zM7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/>')} Vote</a>
+            <a href="/#game-of-the-day">${icon('<path d="m8 5 12 7-12 7z"/>')} Play</a>
+          </nav>
         </div>
-        <img class="hero-radar" src="/brand/hero-radar.svg" alt="" width="560" height="300">
+        ${radar}
       </div>
     </section>
     <div class="wrap home-content">
       <div class="spotlight">
         <section id="game-of-the-day">
           <div class="section-head"><h2>Game of the Day</h2><span class="tag">Editorial selection</span></div>
-          ${pick ? `<article class="card pick-card">
-            ${image(pick, "pick-art")}
-            <div class="card-body">
-              <p class="eyebrow">${gameLabel(pick)}</p>
-              <h3>${escapeHtml(pick.title)}</h3>
-              <p>${escapeHtml(pick.description)}</p>
-              <div class="actions">${playLink(pick)}<a class="button secondary" href="${gameHref(pick)}">View Game ${arrow}</a></div>
-            </div>
-          </article>` : '<p class="card empty">An editorial pick will appear here once a game is selected.</p>'}
+          ${editorialCarousel(games.pick, games.featured)}
         </section>
         <section id="rankings">
           <div class="section-head"><h2>Top Browser Games</h2></div>
-          ${ranking()}
+          ${ranking(rankingPreview)}
         </section>
       </div>
       <section id="categories">
@@ -212,16 +244,35 @@ export function homepage(categories: Category[], games: { pick: Game | null; fea
           <span>${escapeHtml(category.name)}</span><span class="category-arrow" aria-hidden="true">&rsaquo;</span>
         </a></li>`).join("")}</ul>
       </section>
+      <div class="discovery-grid">
+        <section id="new-games">
+          <div class="section-head"><h2>Newly Published Games</h2></div>
+          <p class="card empty">Verified game releases will appear here once the release calendar is available.</p>
+        </section>
+        <section id="recent">
+          <div class="section-head"><h2>Recently Added Games</h2></div>
+          <p class="section-note">By date added to the directory.</p>
+          ${games.recent.length ? listingRows(games.recent) : '<p class="card empty">New listings will appear here when the catalog opens.</p>'}
+        </section>
+      </div>
+      <section id="directory">
+        <div class="section-head"><h2>Game Directory</h2><a href="/games">Browse all ${arrow}</a></div>
+        <form class="preview-search" role="search" aria-label="Directory preview" action="/#directory">
+          ${searchInput(query, "preview-search", "Filter the directory preview")}
+          <button class="button secondary" type="submit">Filter games</button>
+        </form>
+        ${games.directory.length ? listingRows(games.directory) : `<p class="card empty">${query ? "No games match this search." : "The game directory has no listings yet."}</p>`}
+      </section>
       <section id="featured">
         <div class="section-head"><h2>Featured Games</h2><span class="tag">Platform promotions</span></div>
         ${games.featured.length ? `<div class="featured-grid">${games.featured.map(gameCard).join("")}</div>` : '<p class="card empty">No featured games yet.</p>'}
       </section>
-      <section id="recent">
-        <div class="section-head"><h2>Recently Added Games</h2><a href="/games">Browse games ${arrow}</a></div>
-        ${games.recent.length ? `<div class="recent-grid">${games.recent.map(gameCard).join("")}</div>` : '<p class="card empty">New listings will appear here when the catalog opens.</p>'}
-      </section>
+      <aside class="ad-slots" aria-label="Advertising placement previews">
+        <div><p class="eyebrow">Advertising preview</p><h3>Premium homepage banner</h3><p>Reserved for future monthly placements.</p></div>
+        <div><p class="eyebrow">Advertising preview</p><h3>Sponsored game placement</h3><p><a href="/advertise">Advertising information ${arrow}</a></p></div>
+      </aside>
       <section id="news">
-        <div class="section-head"><h2>Latest News</h2><a href="/news">All news ${arrow}</a></div>
+        <div class="section-head"><h2>Latest Game News</h2><a href="/news">All news ${arrow}</a></div>
         ${news("h3")}
       </section>
     </div>`);
@@ -231,7 +282,7 @@ export function directory(games: Game[], categories: Category[], query: string, 
   return page("Games", `<div class="wrap interior">
     <h1>Browse Games</h1>
     <form class="card filter-form" action="/games" role="search" aria-label="Filter games">
-      ${searchInput(query)}
+      ${searchInput(query, "search", "Filter games by keyword")}
       <label class="sr-only" for="category">Category</label>
       <select id="category" name="category"><option value="">All categories</option>
         ${categories.map(item => `<option value="${escapeHtml(item.slug)}"${item.slug === category ? " selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}
@@ -267,6 +318,48 @@ export function info(title: string, description: string, status = 200) {
 
 export function newsPage() {
   return page("News", `<div class="wrap interior"><h1>News</h1>${news("h2")}</div>`);
+}
+
+export function crossPromotionPage() {
+  return page("Cross-Promotion", `<div class="wrap interior info-page">
+    <h1>Cross-Promotion Marketplace</h1>
+    <p>Planned marketplace for browser-game developers to exchange promotion with other developers. Offers and requests are pending NEXUS-009.</p>
+    <section class="card info-panel">
+      <h2>Planned partnership offers</h2>
+      <ul>
+        <li><strong>Website banner exchanges:</strong> swap a labeled banner on each partner's website.</li>
+        <li><strong>Reciprocal game recommendations:</strong> agree where each game will be recommended to the other's audience.</li>
+        <li><strong>Promotional campaign exchanges:</strong> coordinate placements and dates around a launch or event.</li>
+      </ul>
+    </section>
+    <section class="card info-panel">
+      <h2>How requests and approval will work</h2>
+      <ol>
+        <li>One developer proposes an exchange, its placements and dates.</li>
+        <li>The other developer accepts, declines or requests changes.</li>
+        <li>An administrator reviews disclosure and placement details before activation.</li>
+        <li>Either partner can request a pause or end the placement.</li>
+      </ol>
+    </section>
+  </div>`);
+}
+
+export function advertisePage() {
+  return page("Advertise", `<div class="wrap interior info-page">
+    <h1>Advertise</h1>
+    <p>Browser Game Radar is preparing monthly advertising placements. Reservations, pricing and payment are unavailable.</p>
+    <section class="card info-panel">
+      <h2>Planned homepage placements</h2>
+      <ul>
+        <li><strong>Premium homepage banner:</strong> a labeled display placement on the homepage.</li>
+        <li><strong>Sponsored game placement:</strong> a labeled listing in a dedicated promotional area.</li>
+      </ul>
+    </section>
+    <section class="card info-panel">
+      <h2>Monthly reservations</h2>
+      <p>The proposed workflow reserves a placement for a calendar month after availability, artwork and destination review. Any future paid placement will remain separate from organic rankings and votes.</p>
+    </section>
+  </div>`);
 }
 
 export function languagePage() {

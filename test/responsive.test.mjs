@@ -23,6 +23,54 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
       const screenshots = resolve(".wrangler/screenshots");
       await mkdir(screenshots, { recursive: true });
 
+      await t.test("radar scans clockwise, pulses, pauses and respects reduced motion", async () => {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "no-preference" });
+        try {
+          const externalRequests = [];
+          page.on("request", request => {
+            if (new URL(request.url()).origin !== origin) externalRequests.push(request.url());
+          });
+          await page.goto(origin);
+          const beam = page.locator(".radar-sweep");
+          await beam.evaluate(el => el.getAnimations()[0].ready);
+          const behavior = await beam.evaluate(el => {
+            const animation = el.getAnimations()[0];
+            const timing = animation.effect.getComputedTiming();
+            animation.currentTime = 1750;
+            const quarter = new DOMMatrix(getComputedStyle(el).transform);
+            animation.currentTime = 6990;
+            const full = new DOMMatrix(getComputedStyle(el).transform);
+            return { duration: timing.duration, infinite: timing.iterations === Infinity,
+              clockwiseQuarter: quarter.b > .99 && Math.abs(quarter.a) < .02,
+              completeTurn: full.a > .99 && full.b < 0 && full.b > -.03 };
+          });
+          assert.deepEqual(behavior, { duration: 7000, infinite: true, clockwiseQuarter: true, completeTurn: true });
+          assert.equal(await page.locator(".radar-pulse").count(), 3);
+          const pulse = await page.locator(".radar-pulse").first().evaluate(el => {
+            const animation = el.getAnimations()[0];
+            animation.currentTime = 900;
+            const lit = Number(getComputedStyle(el).opacity);
+            animation.currentTime = 5000;
+            return { lit, faded: Number(getComputedStyle(el).opacity) };
+          });
+          assert.ok(pulse.lit > .3 && pulse.faded < .01);
+          const pause = page.getByRole("button", { name: "Pause radar" });
+          await pause.click();
+          assert.equal(await pause.getAttribute("aria-pressed"), "true");
+          assert.equal(await beam.evaluate(el => getComputedStyle(el).animationPlayState), "paused");
+          await pause.click();
+          assert.equal(await beam.evaluate(el => getComputedStyle(el).animationPlayState), "running");
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          assert.equal(await beam.evaluate(el => el.getAnimations().length), 0);
+          assert.equal(await page.locator(".radar-pulse").first().evaluate(el => el.getAnimations().length), 0);
+          assert.equal(await pause.isVisible(), false);
+          assert.ok(await page.locator(".hero-radar").isVisible());
+          assert.deepEqual(externalRequests, []);
+        } finally {
+          await page.close();
+        }
+      });
+
       for (const [width, height] of viewports) {
         await t.test(width + "px viewport", async () => {
           const page = await browser.newPage({ viewport: { width, height } });
@@ -40,7 +88,7 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
                 const bounds = el.getBoundingClientRect();
                 if (bounds.left < -1 || bounds.right > screenWidth + 1) found.push(el.textContent.trim());
               }
-              for (const row of document.querySelectorAll(".header-inner,.hero-search,.actions,.section-head")) {
+              for (const row of document.querySelectorAll(".header-inner,.header-search,.preview-search,.desktop-nav,.actions,.section-head,.carousel-controls,.hero-links")) {
                 const controls = [...row.children].filter(visible).map(el => el.getBoundingClientRect());
                 controls.forEach((rect, i) => {
                   for (const other of controls.slice(i + 1)) {
@@ -65,9 +113,9 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
               }
               return [
                 [".hero h1", ".hero"], [".hero-copy > p:not(.eyebrow)", ".hero"],
-                [".hero .eyebrow", ".hero"], [".hero-search button", ".hero-search button"],
+                [".hero-links a", ".hero"], [".header-search button", ".header-search button"],
                 [".site-header .wordmark", ".site-header"], [".wordmark strong", ".site-header"],
-                [".card-body p:not(.eyebrow)", ".pick-card"], [".rank-empty p", ".ranking-card"],
+                [".card-body p:not(.eyebrow)", ".carousel"], [".rank-status p", ".ranking-card"],
               ].map(([fg, bg]) => {
                 const a = luminance(getComputedStyle(document.querySelector(fg)).color);
                 const b = luminance(getComputedStyle(document.querySelector(bg)).backgroundColor);
@@ -75,10 +123,27 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
               });
             });
             for (const { selector, ratio } of contrasts) assert.ok(ratio >= 4.5, selector + " contrast " + ratio);
-            assert.equal(await page.locator(".ranking-card th").count(), 4);
+            assert.equal(await page.locator(".ranking-card thead th").count(), 4);
             assert.ok(await page.getByText("No rankings yet").isVisible());
 
+            if (width >= 1366) {
+              const hero = await page.locator(".hero").boundingBox();
+              assert.ok(hero.height >= 260 && hero.height <= 290);
+              assert.equal(await page.locator(".hero h1").evaluate(el => {
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                return range.getClientRects().length;
+              }), 1);
+            }
+            assert.ok(await page.locator(".hero-radar").isVisible());
+            assert.ok(await page.locator(".rank-thumb").first().isVisible());
+
             if (width === 1920 || width === 390) {
+              await page.locator(".radar-sweep").evaluate(el => {
+                const animation = el.getAnimations()[0];
+                animation.pause();
+                animation.currentTime = 1080;
+              });
               await page.screenshot({ path: resolve(screenshots, width === 1920 ? "homepage-desktop.png" : "homepage-mobile.png"), fullPage: true });
             }
             await page.keyboard.press("Tab");
@@ -92,7 +157,9 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
               await summary.focus();
               await page.keyboard.press("Enter");
               const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
-              assert.ok(await mobileNav.getByRole("link", { name: "Games", exact: true }).isVisible());
+              for (const name of ["Games", "Cross-Promotion", "Advertise"]) {
+                assert.ok(await mobileNav.getByRole("link", { name, exact: true }).isVisible());
+              }
               await page.keyboard.press("Escape");
               assert.equal(await menu.evaluate(el => el.open), false);
               assert.ok(await summary.evaluate(el => el.matches(":focus-visible")));
@@ -103,6 +170,25 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
             } else {
               assert.ok(await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Games", exact: true }).isVisible());
             }
+
+            const carousel = page.getByRole("region", { name: "Game of the Day and featured games" });
+            assert.ok(await carousel.getByRole("heading", { name: "Tennis Legacy" }).isVisible());
+            const next = carousel.getByRole("button", { name: "Next featured game" });
+            await next.focus();
+            await page.keyboard.press("Enter");
+            assert.ok(await carousel.getByRole("heading", { name: "ProPeloton Manager" }).isVisible());
+            assert.ok(await carousel.getByRole("link", { name: "View Game" }).isVisible());
+            await carousel.getByRole("button", { name: "Previous featured game" }).click();
+            assert.ok(await carousel.getByRole("heading", { name: "Tennis Legacy" }).isVisible());
+
+            await page.getByRole("searchbox", { name: "Filter the directory preview" }).fill("cycling");
+            await Promise.all([
+              page.waitForURL(/\/?\?q=cycling#directory$/),
+              page.getByRole("button", { name: "Filter games", exact: true }).click(),
+            ]);
+            const previewDirectory = page.locator("#directory");
+            assert.ok(await previewDirectory.getByRole("link", { name: "ProPeloton Manager" }).isVisible());
+            assert.equal(await previewDirectory.getByRole("link", { name: "Tennis Legacy" }).count(), 0);
 
             await page.getByRole("searchbox", { name: "Search games" }).fill("Tennis");
             await Promise.all([

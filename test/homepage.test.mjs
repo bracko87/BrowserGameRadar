@@ -30,7 +30,7 @@ test("homepage, navigation and local catalog", async (t) => {
     assert.equal(home.status, 200);
     const html = await home.text();
     for (const heading of ["Game of the Day", "Top Browser Games", "Browse by Category",
-      "Featured Games", "Recently Added Games", "Latest News"]) assert.ok(html.includes(heading));
+      "Featured Games", "Recently Added Games", "Newly Published Games", "Game Directory", "Latest Game News"]) assert.ok(html.includes(heading));
     for (const category of ["sports", "management", "strategy", "simulation", "rpg", "multiplayer"]) {
       assert.ok(html.includes("/games?category=" + category));
     }
@@ -38,6 +38,20 @@ test("homepage, navigation and local catalog", async (t) => {
     assert.match(html, /Editorial selection/);
     assert.ok(html.includes('href="https://tennislegacygame.com/" rel="external">Play Now'));
     assert.match(html, /ProPeloton Manager/);
+    assert.match(html, /Visitors Today <strong>Unavailable<\/strong>/);
+    assert.match(html, /Verified game releases will appear here/);
+    assert.match(html, /By date added to the directory/);
+    const rankings = html.slice(html.indexOf('<section id="rankings">'), html.indexOf('<section id="categories">'));
+    assert.match(rankings, /Unranked catalog examples/);
+    assert.match(rankings, /class="rank-thumb"/);
+    assert.match(rankings, /Vote unavailable/);
+    assert.doesNotMatch(rankings, /Tennis Legacy|ProPeloton Manager|<button/);
+    const marketplace = await worker.fetch("/cross-promotion");
+    assert.equal(marketplace.status, 200);
+    assert.match(await marketplace.text(), /Website banner exchanges[\s\S]*Reciprocal game recommendations[\s\S]*Promotional campaign exchanges[\s\S]*administrator reviews/);
+    const advertising = await worker.fetch("/advertise");
+    assert.equal(advertising.status, 200);
+    assert.match(await advertising.text(), /Premium homepage banner[\s\S]*Sponsored game placement[\s\S]*separate from organic rankings/);
 
     const internalLinks = new Set([...html.matchAll(/href="(\/(?!\/)[^"]*)"/g)].map(([, href]) => href));
     for (const href of internalLinks) {
