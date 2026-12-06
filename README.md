@@ -40,6 +40,26 @@ npm exec -- wrangler d1 migrations apply DB --env production --remote
 
 The migration list command can initialize the migration history table. Use it only after confirming the plan and target. Apply reviewed pending files only. Verify schema, migration history and table contents with read-only queries after applying. Production migration commands are independent of Worker deployment.
 
+## Hosted technical preview
+
+[Open BrowserGameRadar](https://www.browsergameradar.com/). The first accepted deployment serves version `897f0651-6810-4581-889d-46744209f185` at 100% on Cloudflare. The certificate presented on both hostnames validated on 2026-12-06 and covered `browsergameradar.com` and `*.browsergameradar.com`.
+
+The `production` environment targets the Worker `browser-game-radar` and two Cloudflare Custom Domains. The canonical address is `https://www.browsergameradar.com`. The apex is configured to redirect to the canonical HTTPS address with status 308 and preserve the path and query string. The preview notice and `noindex` directives stay active until the official launch.
+
+Confirm the Free plan, active Cloudflare zone and existing EU D1 UUID before deploying. In Cloudflare DNS, verify and remove only the obsolete apex A record pointing to `162.255.119.98` and the `www` CNAME pointing to `parkingpage.namecheap.com`, if present. Preserve MX, TXT and all unrelated records. For the first preview, the owner removed the two confirmed Namecheap parking records. Cloudflare provisioned the two Custom Domains. Public DNS verified both proxied hosts, five MX records and the TXT record. Cloudflare manages the web DNS records and certificates.
+
+```powershell
+npm run typecheck
+npm test
+npm run test:browser
+npm exec -- wrangler deploy --env production --dry-run --outdir .wrangler/production-dry-run
+npm exec -- wrangler deploy --env production
+```
+
+Run `node --test test/hosted-preview.test.mjs` with installed Edge. This suite checks HTTPS on both hostnames, canonical redirects, assets, preview safeguards, and desktop and mobile layouts using read-only requests.
+
+Roll back to an earlier deployable Worker version with `npm exec -- wrangler rollback VERSION_ID --env production`. Worker rollback leaves D1 data and migrations in place. If the first deployment has no prior version, remove only the two Custom Domains under Workers & Pages, browser-game-radar, Settings, Domains & Routes. Keep any removed routes out of the production config before the next deployment. Confirm the outcome with HTTPS and DNS checks. [Workers rollback documentation](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
+
 ## Documentation
 
 | Document | Scope |

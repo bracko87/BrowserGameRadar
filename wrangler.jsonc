@@ -23,6 +23,17 @@
     "production": {
       "name": "browser-game-radar",
       "main": "src/production.ts",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [
+        { "pattern": "browsergameradar.com", "custom_domain": true, "zone_id": "2fa476fbbc7f915c4be1576eef3e1e7e" },
+        { "pattern": "www.browsergameradar.com", "custom_domain": true, "zone_id": "2fa476fbbc7f915c4be1576eef3e1e7e" }
+      ],
+      "assets": {
+        "directory": "./public",
+        "binding": "ASSETS",
+        "run_worker_first": true
+      },
       "vars": { "PUBLIC_PREVIEW": "disabled" },
       "d1_databases": [
         {

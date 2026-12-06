@@ -54,3 +54,10 @@ NEXUS-003 local acceptance covers configuration and local execution. Account-lev
 | NEXUS-003H | Verify baseline and GitHub main, Wrangler OAuth, EU D1 UUID, Workers Free and D1 Free. Keep local and production bindings isolated and prevent preview activation in production. |
 | NEXUS-003I | Review migrations, apply only the production-safe catalog and taxonomy files, match shared schema and constraints and confirm pilot and synthetic data are absent. |
 | NEXUS-003J | Verify independent local and remote connectivity, production preview guard and local regressions. Confirm local test writes are isolated. Record evidence and synchronize GitHub main after all checks pass. |
+
+## First online infrastructure preview
+
+| Package | Exit evidence |
+| --- | --- |
+| NEXUS-003K | Free zone and parking record cutover verified. Production dry run passes and the approved Worker deploys against the existing EU D1 on both custom hostnames. |
+| NEXUS-003L | Hosted HTTP and desktop/mobile tests pass, preview indexing and fixture isolation are verified, post-deployment plan and D1 counts confirmed, and deployment evidence pushed to main. |

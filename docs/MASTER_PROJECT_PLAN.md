@@ -2,7 +2,7 @@
 
 Build a professional international platform for browser-game discovery, voting and developer partnerships. Publish 100 verified listings at launch and plan capacity for 500+. English is the initial product language. German legal pages are a launch requirement. Games run at their official destinations.
 
-Keep additional monthly operating costs at zero. Use GitHub for source control, Cloudflare Workers Free for hosting and D1 Free as the proposed database. Paid Supabase, subscriptions and automatic upgrades are out of scope. Paid infrastructure requires explicit owner approval. Domain purchase is deferred.
+Keep additional monthly operating costs at zero. Use GitHub for source control, Cloudflare Workers Free for hosting and D1 Free as the proposed database. Paid Supabase, subscriptions and automatic upgrades are out of scope. Paid infrastructure requires explicit owner approval. The owner registered browsergameradar.com. Use the existing Free zone and the canonical HTTPS www origin for the hosted preview.
 
 ## Package dependencies
 

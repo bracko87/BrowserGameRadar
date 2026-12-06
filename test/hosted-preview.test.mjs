@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { chromium } from "playwright";
+
+const url = new URL(process.env.BGR_PREVIEW_URL ?? "https://www.browsergameradar.com");
+assert.equal(url.origin, "https://www.browsergameradar.com");
+const origin = url.origin;
+
+test("HTTPS apex redirects to the canonical host, preserving paths and queries", async () => {
+  for (const path of ["/", "/games?q=tennis%20legacy&category=sports", "/styles.css?v=1"]) {
+    const apex = await fetch("https://browsergameradar.com" + path, { redirect: "manual", signal: AbortSignal.timeout(15000) });
+    assert.equal(apex.status, 308);
+    assert.equal(apex.headers.get("location"), origin + path);
+    assert.match(apex.headers.get("x-robots-tag") ?? "", /\bnoindex\b/i);
+    assert.equal((await fetch(apex.headers.get("location"), { redirect: "error", signal: AbortSignal.timeout(15000) })).status, 200);
+  }
+});
+
+test("online preview HTTP, assets and isolation", async () => {
+  async function get(path, status) {
+    const response = await fetch(origin + path, { redirect: "error", signal: AbortSignal.timeout(15000) });
+    assert.equal(response.status, status, path);
+    assert.match(response.headers.get("x-robots-tag") ?? "", /\bnoindex\b/i, path);
+    return response;
+  }
+
+  const home = await (await get("/", 200)).text();
+  assert.match(home, /Technical preview/);
+  assert.match(home, /<meta name="robots" content="noindex">/);
+  assert.match(home, /No rankings yet/);
+  assert.match(home, /Visitors Today <strong>Unavailable<\/strong>/);
+  assert.match(home, /The game directory has no listings yet/);
+  assert.doesNotMatch(home, /Tennis Legacy|ProPeloton Manager|Citadel Skies|Copper Valley/);
+  for (const slug of ["sports", "management", "strategy", "simulation", "rpg", "multiplayer"]) {
+    assert.ok(home.includes("/games?category=" + slug), slug);
+  }
+
+  for (const [path, contentType] of [
+    ["/styles.css", /text\/css/], ["/navigation.js", /javascript/],
+    ["/brand/radar.svg", /image\/svg\+xml/], ["/brand/favicon.svg", /image\/svg\+xml/],
+  ]) {
+    const asset = await get(path, 200);
+    assert.match(asset.headers.get("content-type") ?? "", contentType);
+    assert.ok((await asset.arrayBuffer()).byteLength > 0);
+  }
+
+  assert.deepEqual(await (await get("/health", 200)).json(), { status: "ok" });
+  assert.match(await (await get("/robots.txt", 200)).text(), /^Disallow:\s*$/m);
+  assert.match(await (await get("/games", 200)).text(), /No games are available/);
+  assert.match(await (await get("/games?q=tennis&category=sports", 200)).text(), /No games match these filters/);
+  assert.match(await (await get("/cross-promotion", 200)).text(), /Cross-Promotion Marketplace/);
+  assert.match(await (await get("/advertise", 200)).text(), /Monthly reservations/);
+  assert.match(await (await get("/impressum", 200)).text(), /pending review/);
+  assert.match(await (await get("/privacy", 200)).text(), /pending legal review/);
+  for (const path of ["/games/tennis-legacy", "/games/no-such-game", "/__db_test",
+    "/.env", "/.dev.vars", "/wrangler.jsonc", "/fixtures/catalog-preview.sql"]) {
+    const body = await (await get(path, 404)).text();
+    assert.doesNotMatch(body, /browser-game-radar-prod|PUBLIC_PREVIEW|CLOUDFLARE_API_TOKEN/);
+  }
+});
+
+test("online desktop and mobile browsers", { timeout: 90000 }, async (t) => {
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "msedge" });
+  try {
+    t.diagnostic("Browser " + browser.version());
+    for (const [width, height] of [[1366, 900], [390, 844]]) {
+      await t.test(width + "px", async () => {
+        const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "no-preference" });
+        try {
+          const errors = [];
+          page.on("pageerror", error => errors.push(error.message));
+          assert.equal((await page.goto(origin)).status(), 200);
+          assert.ok(await page.getByText(/^Technical preview/).isVisible());
+          assert.equal(await page.locator(".category-grid li").count(), 6);
+          assert.ok(await page.getByText("No rankings yet").isVisible());
+          assert.ok(await page.locator(".hero-radar").isVisible());
+          const sweep = page.locator(".radar-sweep");
+          await sweep.evaluate(el => el.getAnimations()[0].ready);
+          assert.equal(await sweep.evaluate(el => el.getAnimations()[0].effect.getComputedTiming().duration), 7000);
+          await page.getByRole("button", { name: "Pause radar" }).click();
+          assert.equal(await sweep.evaluate(el => getComputedStyle(el).animationPlayState), "paused");
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          assert.equal(await sweep.evaluate(el => el.getAnimations().length), 0);
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+
+          if (width === 390) {
+            await page.locator(".mobile-menu summary").click();
+            assert.ok(await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("link", { name: "Advertise" }).isVisible());
+            await page.keyboard.press("Escape");
+            assert.equal(await page.locator(".mobile-menu").evaluate(el => el.open), false);
+          }
+          await page.getByRole("searchbox", { name: "Search games" }).fill("tennis");
+          await Promise.all([
+            page.waitForURL(/\/games\?q=tennis$/),
+            page.getByRole("button", { name: "Search", exact: true }).click(),
+          ]);
+          assert.ok(await page.getByText("No games match these filters").isVisible());
+          assert.deepEqual(errors, []);
+        } finally {
+          await page.close();
+        }
+      });
+    }
+  } finally {
+    await browser.close();
+  }
+});

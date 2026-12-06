@@ -1,0 +1,3 @@
+# Crawlers can read the preview's noindex directives.
+User-agent: *
+Disallow:

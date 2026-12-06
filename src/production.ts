@@ -1,7 +1,39 @@
 import worker from "./worker";
 
+const apexHost = "browsergameradar.com";
+const canonicalHost = "www.browsergameradar.com";
+const indexingDirective = "noindex, nofollow";
+
 export default {
-  fetch(request, env) {
-    return worker.fetch(request, { DB: env.DB, PUBLIC_PREVIEW: "disabled" });
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.hostname === apexHost || (url.hostname === canonicalHost && url.protocol === "http:")) {
+      url.hostname = canonicalHost;
+      url.protocol = "https:";
+      url.port = "";
+      return new Response(null, {
+        status: 308,
+        headers: { Location: url.href, "X-Robots-Tag": indexingDirective },
+      });
+    }
+
+    // Worker-first routing makes the canonical redirect apply to assets as well as pages.
+    if (request.method === "GET" || request.method === "HEAD") {
+      const asset = await env.ASSETS.fetch(request);
+      if (asset.status !== 404) return asset;
+    }
+
+    const response = await worker.fetch(request, { DB: env.DB, PUBLIC_PREVIEW: "disabled" });
+    const headers = new Headers(response.headers);
+    headers.set("X-Robots-Tag", indexingDirective);
+    const preview = new Response(response.body, { status: response.status, headers });
+
+    if (!headers.get("Content-Type")?.startsWith("text/html")) return preview;
+
+    return new HTMLRewriter().on("main", {
+      element(main) {
+        main.prepend('<p class="preview-notice"><span class="wrap">Technical preview. The game directory is being prepared for launch.</span></p>', { html: true });
+      },
+    }).transform(preview);
   },
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<Cloudflare.ProductionEnv>;

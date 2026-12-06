@@ -1,6 +1,6 @@
 # Infrastructure budget
 
-Target additional monthly operating cost is zero. Use Cloudflare Workers Free, Static Assets, D1 Free and GitHub source control. Paid Supabase, subscriptions and automatic upgrades are prohibited. Defer the custom domain. Any future paid infrastructure needs explicit owner approval.
+Target additional monthly operating cost is zero. Use Cloudflare Workers Free, Static Assets, D1 Free and GitHub source control. Paid Supabase, subscriptions and automatic upgrades are prohibited. The owner registered browsergameradar.com with Namecheap for a reported registration subtotal of EUR 11.37, valid through December 6, 2027. This registration cost is separate from the EUR 0 additional monthly hosting subscription budget. Any future paid infrastructure needs explicit owner approval.
 
 | Resource | Published free limits checked 2026-12-06 |
 | --- | --- |
@@ -22,3 +22,7 @@ NEXUS-003C through NEXUS-003E incurred zero additional monthly expense. Wrangler
 ## Production database plan verification
 
 The authenticated read-only Cloudflare account subscriptions API returned a complete empty list on 2026-12-06. Workers Free is the documented default and D1 uses the account's Workers plan. The existing EU D1 database is within the Free tier. This package authorizes EUR 0 in additional monthly expense. Billing settings, subscriptions and paid features require no changes for this migration. Recheck account plan and quota headroom before subsequent remote work. [Account subscriptions API](https://developers.cloudflare.com/api/resources/accounts/subresources/subscriptions/methods/get/) ? [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) ? [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/)
+
+## Hosted preview Free tier
+
+Custom-domain preflight confirmed the account had only a zero-priced Free Website plan and that the EU D1 target was the existing Free-compatible database. The active zone uses april.ns.cloudflare.com and kirk.ns.cloudflare.com. The owner-reported registrar subtotal is separate from Cloudflare subscriptions. The account had one D1 database. After hosted acceptance, the production database reported 61,440 bytes, 93 rows read and 41 rows written in its preceding 24 hours, including prior migration activity. This package used read-only SQL. Apply the quotas above to the technical preview. Production assets pass through the Worker for canonical routing, so their requests count toward the Workers Free invocation allowance. The post-deployment subscription API still showed only the zero-priced Free Website plan. Workers and D1 remain on Free. Additional monthly subscription cost is EUR 0.
