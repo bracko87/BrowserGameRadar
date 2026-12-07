@@ -14,3 +14,10 @@
   for = "/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+# Canonical public hostname after the DNS cutover. Also covers static assets.
+[[redirects]]
+  from = "https://browsergameradar.netlify.app/*"
+  to = "https://www.browsergameradar.com/:splat"
+  status = 301
+  force = true

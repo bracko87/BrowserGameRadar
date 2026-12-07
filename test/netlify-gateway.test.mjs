@@ -53,3 +53,16 @@ test("legacy hosting retains its assets binding while Netlify backend stays asse
  assert.equal(config.env.netlify_backend.assets,undefined);
  assert.equal(config.env.production.d1_databases[0].database_id,config.env.netlify_backend.d1_databases[0].database_id);
 });
+
+test("canonical-only gateway redirects known aliases without calling backend or forwarding POST",async()=>{
+ let calls=0;
+ const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password},async()=>{calls++;return new Response("backend");});
+ for(const host of ["https://browsergameradar.netlify.app","https://browsergameradar.com"]){
+  const response=await gateway(req("/games?q=tennis",{},host));
+  assert.equal(response.status,301);assert.equal(response.headers.get("location"),origin+"/games?q=tennis");
+  assert.equal((await gateway(req("/submit",{method:"HEAD"},host))).status,301);
+  assert.equal((await gateway(post("/submit",{title:"guest"},"",host))).status,405);
+ }
+ assert.equal(calls,0);
+ assert.equal((await gateway(req("/games"))).status,200);assert.equal(calls,1);
+});

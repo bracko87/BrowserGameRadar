@@ -54,7 +54,15 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   // protected beta before DNS cutover. No arbitrary deploy-preview origins.
   const allowed=[CANONICAL];
   if(env.BGR_PREVIEW_ORIGIN&&/^https:\/\/[a-z0-9-]+\.netlify\.app$/.test(env.BGR_PREVIEW_ORIGIN))allowed.push(env.BGR_PREVIEW_ORIGIN);
-  if(!allowed.includes(url.origin))return secure(message("Use the configured BrowserGameRadar website.",421));
+  if(!allowed.includes(url.origin)){
+   if(["https://browsergameradar.netlify.app","https://browsergameradar.com"].includes(url.origin)){
+    if(!["GET","HEAD"].includes(request.method))return secure(message("Open the official website before submitting.",405));
+    const destination=new URL(CANONICAL);
+    destination.pathname=url.pathname;destination.search=url.search;
+    return secure(new Response(null,{status:301,headers:{Location:destination.href}}));
+   }
+   return secure(message("Use the configured BrowserGameRadar website.",421));
+  }
   if(!["GET","HEAD","POST"].includes(request.method))return secure(message("Method not allowed",405));
   if(request.method==="POST"&&request.headers.get("origin")!==url.origin)return secure(message("Request blocked.",403));
   const gatewayKey=env.BGR_GATEWAY_KEY, password=env.BGR_OWNER_PASSWORD;
@@ -109,5 +117,6 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   }catch{return secure(message("Website backend temporarily unavailable.",503));}
  };
 }
-export default createGateway();
+// Production serves only the canonical hostname, even if an old staging variable remains.
+export default createGateway({...process.env,BGR_PREVIEW_ORIGIN:undefined});
 export const config={path:"/*",preferStatic:true};
