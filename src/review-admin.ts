@@ -21,20 +21,35 @@ function decisionForm(r:Row,approved:boolean) {
 function actionForm(id:string,action:string,label:string) {
  return '<form method="post" action="/review-admin"><input type="hidden" name="id" value="'+escapeHtml(id)+'"><button class="button secondary" name="action" value="'+action+'">'+label+'</button></form>';
 }
-async function queue(db:D1Database,hosted=false) {
- const {results}=await db.prepare("SELECT "+rowColumns+" FROM game_submissions s LEFT JOIN submission_publications p ON p.submission_id=s.id WHERE s.intake_kind=? ORDER BY s.created_at DESC LIMIT 100").bind(hosted?"owner_beta":"local_test").all<Row>();
- const pending=results.filter(r=>!r.published_game&&["pending_email","pending_review"].includes(r.status)).length;
- const summary=hosted?'<div class="admin-review-summary"><div class="card info-panel"><strong>'+pending+'</strong><p>Awaiting review</p></div><div class="card info-panel"><strong>'+results.filter(r=>r.published_game).length+'</strong><p>Published</p></div><div class="card info-panel"><strong>'+results.filter(r=>r.status==="rejected").length+'</strong><p>Rejected</p></div></div><p class="muted">Latest 100 submissions.</p>':"";
- const cards=await Promise.all(results.map(async r=>{
+async function queue(db:D1Database,hosted=false,request?:Request) {
+ const query=request?new URL(request.url).searchParams:new URLSearchParams();
+ const kind=hosted?"owner_beta":"local_test";
+ const filter=query.get("status")??"all";
+ const filters:Record<string,string>={all:"1=1",pending:"p.game_id IS NULL AND s.status IN ('pending_email','pending_review')",published:"p.game_id IS NOT NULL",rejected:"s.status='rejected'"};
+ const selected=Object.hasOwn(filters,filter)?filter:"all";
+ const pageSize=hosted?20:100;
+ const requested=Number(query.get("page")??"1");
+ const from=" FROM game_submissions s LEFT JOIN submission_publications p ON p.submission_id=s.id WHERE s.intake_kind=?";
+ const counts=await db.prepare("SELECT COUNT(*) AS total,COALESCE(SUM(CASE WHEN p.game_id IS NULL AND s.status IN ('pending_email','pending_review') THEN 1 ELSE 0 END),0) AS pending,COALESCE(SUM(CASE WHEN p.game_id IS NOT NULL THEN 1 ELSE 0 END),0) AS published,COALESCE(SUM(CASE WHEN s.status='rejected' THEN 1 ELSE 0 END),0) AS rejected"+from).bind(kind).first<{total:number;pending:number;published:number;rejected:number}>();
+ const count=selected==="all"?counts?.total??0:selected==="pending"?counts?.pending??0:selected==="published"?counts?.published??0:counts?.rejected??0;
+ const pages=Math.max(1,Math.ceil(count/pageSize));
+ const current=Math.min(pages,Math.max(1,Number.isSafeInteger(requested)?requested:1));
+ const {results}=await db.prepare("SELECT "+rowColumns+from+" AND "+filters[selected]+" ORDER BY CASE WHEN p.game_id IS NULL AND s.status IN ('pending_email','pending_review') THEN 0 ELSE 1 END,s.created_at DESC,s.id LIMIT ? OFFSET ?").bind(kind,pageSize,(current-1)*pageSize).all<Row>();
+ // One bounded media metadata query avoids a Worker subrequest per card.
+ const media=hosted&&results.length?(await db.prepare("SELECT id,slot,submission_id FROM submission_media WHERE submission_id IN ("+results.map(()=>"?").join(",")+") ORDER BY slot").bind(...results.map(r=>r.id)).all<{id:string;slot:string;submission_id:string}>()).results:[];
+ const tab=(status:string,label:string)=>'<a class="button secondary" href="/review-admin?status='+status+'"'+(selected===status?' aria-current="page"':'')+'>'+label+'</a>';
+ const paging=hosted?'<p>'+ (current>1?'<a href="/review-admin?status='+selected+'&amp;page='+(current-1)+'">Previous</a> · ':'')+'Page '+current+' of '+pages+(current<pages?' · <a href="/review-admin?status='+selected+'&amp;page='+(current+1)+'">Next</a>':'')+'</p>':"";
+ const summary=hosted?'<div class="admin-review-summary"><div class="card info-panel"><strong>'+(counts?.pending??0)+'</strong><p>Awaiting review</p></div><div class="card info-panel"><strong>'+(counts?.published??0)+'</strong><p>Published</p></div><div class="card info-panel"><strong>'+(counts?.rejected??0)+'</strong><p>Rejected</p></div></div><p>'+tab("all","All submissions")+' '+tab("pending","Awaiting review")+' '+tab("published","Published")+' '+tab("rejected","Rejected")+'</p>'+paging:"";
+ const cards=results.map(r=>{
  const open=!r.published_game&&["pending_email","pending_review"].includes(r.status);
  const label=r.published_game?"Published":r.status==="rejected"?"Rejected":open?"Awaiting administrator review":r.status;
  const d=JSON.parse(r.details_json) as Details;
- const media=hosted?await db.prepare("SELECT id,slot FROM submission_media WHERE submission_id=? ORDER BY slot").bind(r.id).all<{id:string;slot:string}>():null;
- const preview=media?.results.length?'<div class="admin-review-media">'+media.results.map(m=>'<a href="/admin-media/'+escapeHtml(m.id)+'" target="_blank" rel="noopener"><img loading="lazy" src="/admin-media/'+escapeHtml(m.id)+'" alt="'+escapeHtml(m.slot)+'"><span>'+escapeHtml(m.slot.replaceAll("_"," "))+'</span></a>').join("")+'</div>':"";
+ const images=media.filter(m=>m.submission_id===r.id);
+ const preview=images.length?'<div class="admin-review-media">'+images.map(m=>'<a href="/admin-media/'+escapeHtml(m.id)+'" target="_blank" rel="noopener"><img loading="lazy" src="/admin-media/'+escapeHtml(m.id)+'" alt="'+escapeHtml(m.slot)+'"><span>'+escapeHtml(m.slot.replaceAll("_"," "))+'</span></a>').join("")+'</div>':"";
  const details=hosted?'<dl class="admin-review-details">'+Object.entries(d).filter(([k])=>k!=="permission").map(([k,v])=>'<dt>'+escapeHtml(k.replace(/([A-Z])/g," $1"))+'</dt><dd>'+escapeHtml(Array.isArray(v)?v.join(", "):String(v??""))+'</dd>').join("")+'</dl>': '<pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(JSON.stringify(d,null,2))+'</pre>';
  return '<section class="card info-panel admin-review-item"><h2>'+escapeHtml(r.title)+'</h2><p><strong>'+escapeHtml(label)+'</strong> · '+escapeHtml(r.developer)+(hosted?'<br>Contact: '+escapeHtml(r.contact_email)+' · '+(r.submitted_by_account_id?'Registered developer':r.public_guest?'Guest (contact unverified)':'Owner submission'):'')+'</p><details '+(hosted&&open?'open':'')+'><summary>Review submitted information</summary>'+details+preview+'</details>'+(hosted&&open&&!r.admin_notice_sent_at&&r.public_guest?actionForm(r.id,"retry-notice","Send administrator notification"):"")+(open?(hosted?'<details><summary>Approve and reply</summary>'+decisionForm(r,true)+'</details><details><summary>Reject and reply</summary>'+decisionForm(r,false)+'</details>':form(r.id,false)):"")+(hosted&&r.decision_body?'<details><summary>Decision email — '+(r.decision_sent_at?'sent to provider':'not sent')+'</summary><p>'+escapeHtml(r.decision_subject??"")+'</p><pre style="white-space:pre-wrap">'+escapeHtml(r.decision_body)+'</pre>'+(!r.decision_sent_at?actionForm(r.id,"retry-decision","Retry decision email"):"")+'</details>':"")+'</section>';
- }));
- return screen('<p><a href="/review-admin">Refresh queue</a> · <a href="/games">View catalogue</a></p>'+summary+(cards.join("")||'<p>No submissions yet.</p>'),200,hosted);
+ });
+ return screen('<p><a href="/review-admin">Refresh queue</a> · <a href="/games">View catalogue</a></p>'+summary+(cards.join("")||'<p>No submissions yet.</p>')+paging,200,hosted);
 }
 function categorySlug(name:string){return name==="Idle & Incremental"?"idle-incremental":name.toLowerCase();}
 async function publish(db:D1Database,id:string,hosted=false,decision?:{subject:string;body:string},config?:GuestConfig){
@@ -90,7 +105,7 @@ export async function localReviewAdmin(request:Request,db:D1Database,key:string)
 }
 export async function hostedReviewAdmin(request:Request,db:D1Database,config?:GuestConfig){
  try {
-  if(request.method==="GET")return await queue(db,true);
+  if(request.method==="GET")return await queue(db,true,request);
   if(request.method!=="POST")return screen("<p>Method not allowed.</p>",405,true);
   if(request.headers.get("origin")!==new URL(request.url).origin)return screen("<p>Request blocked.</p>",403,true);
   const f=await readForm(request),id=f.get("id")??"",action=f.get("action")??"";

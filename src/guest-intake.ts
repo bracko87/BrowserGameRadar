@@ -1,5 +1,5 @@
 import { escapeHtml, page } from "./pages";
-import { receiptDigest, readForm } from "./submissions";
+import { receiptDigest } from "./submissions";
 export type GuestEnv={BGR_RESEND_API_KEY?:string;BGR_MAIL_FROM?:string;BGR_ADMIN_EMAIL?:string;BGR_PUBLIC_INTAKE?:string};
 export type GuestConfig={mailKey:string;from:string;admin:string;origin:string;signingKey:string;send:typeof fetch};
 const canonical="https://www.browsergameradar.com";
@@ -39,20 +39,24 @@ export async function mail(config:GuestConfig,to:string,subject:string,body:stri
 }
 // The submitter's address is unverified. Only the configured administrator receives intake mail.
 export async function notifyAdministrator(db:D1Database,config:GuestConfig,id:string) {
+ try {
  const row=await db.prepare("SELECT title,admin_notice_sent_at FROM game_submissions WHERE id=? AND intake_kind='owner_beta' AND review_ready_at IS NOT NULL").bind(id).first<{title:string;admin_notice_sent_at:string|null}>();
  if(!row)return false;
  if(row.admin_notice_sent_at)return true;
  const sent=await mail(config,config.admin,"BrowserGameRadar: new game submission","A game submission is waiting for your review. Contact information and game details are available in the private administrator panel:\n\n"+config.origin+"/review-admin\n\nThe submitted contact address has not necessarily been verified. Review ownership and official links before publishing.","guest-admin/"+id);
  if(sent)await db.prepare("UPDATE game_submissions SET admin_notice_sent_at=COALESCE(admin_notice_sent_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?").bind(id).run();
  return sent;
+ }catch{console.warn("BGR notifyAdministrator failed");return false;}
 }
 export async function sendDecision(db:D1Database,config:GuestConfig,id:string) {
+ try {
  const row=await db.prepare("SELECT contact_email,decision_subject,decision_body,decision_sent_at FROM game_submissions WHERE id=? AND intake_kind='owner_beta' AND decision_body IS NOT NULL AND (status='rejected' OR EXISTS(SELECT 1 FROM submission_publications WHERE submission_id=game_submissions.id))").bind(id).first<{contact_email:string;decision_subject:string;decision_body:string;decision_sent_at:string|null}>();
  if(!row)return false;
  if(row.decision_sent_at)return true;
  const sent=await mail(config,row.contact_email,row.decision_subject,row.decision_body,"review-decision/"+id,config.admin);
  if(sent)await db.prepare("UPDATE game_submissions SET decision_sent_at=COALESCE(decision_sent_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?").bind(id).run();
  return sent;
+ }catch{console.warn("BGR sendDecision failed");return false;}
 }
 // Older email links are obsolete; they must never mutate or verify guest identities.
 export async function verifyGuest(_request:Request,_db:D1Database,_config:GuestConfig) {

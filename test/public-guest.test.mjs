@@ -40,9 +40,21 @@ test("anonymous game submission, direct administrator notification and moderated
  assert.equal((await post("/review-admin",decision,cookie)).status,409);
  const profile=await (await get("/games/guest-sample-game")).text();
  assert.match(profile,/Guest submission integration test/);assert.doesNotMatch(profile,/guest@example.com/);
+ const second=await post("/submit",{...fields,title:"Another guest game",email:"guest2@example.com"});
+ assert.equal(second.status,201);
+ const pending=await (await get("/review-admin?status=pending",cookie)).text();
+ const rejectedId=pending.match(/name="id" value="([a-f0-9-]{36})"/)[1];
+ assert.match(pending,/Another guest game/);
+ assert.equal((await post("/review-admin",{action:"reject",id:rejectedId,subject:"Not approved",reply:"Reason: [please explain]"},cookie)).status,400);
+ const rejected=await post("/review-admin",{action:"reject",id:rejectedId,subject:"Not approved",reply:"Reason: [please explain]",reason:"Official link needs correction."},cookie);
+ assert.equal(rejected.status,200);
+ const rejectedQueue=await (await get("/review-admin?status=rejected",cookie)).text();
+ assert.match(rejectedQueue,/Official link needs correction/);
+ assert.match(rejectedQueue,/Decision email — sent to provider/);
+ assert.doesNotMatch(await (await get("/games")).text(),/Another guest game/);
  }finally{await worker.stop();}
  await pilot.withDatabase(async db=>{
-  const row=await db.prepare("SELECT public_guest,status,email_verified_at,verification_sent_at,admin_notice_sent_at,review_ready_at,decision_sent_at FROM game_submissions WHERE public_guest=1").first();
+  const row=await db.prepare("SELECT public_guest,status,email_verified_at,verification_sent_at,admin_notice_sent_at,review_ready_at,decision_sent_at FROM game_submissions WHERE public_guest=1 AND title='Guest sample game'").first();
   assert.equal(row.status,"pending_email");assert.equal(row.email_verified_at,null);assert.equal(row.verification_sent_at,null);assert.ok(row.review_ready_at&&row.admin_notice_sent_at&&row.decision_sent_at);
   assert.equal((await db.prepare("SELECT count(*) AS n FROM games").first()).n,4);
  });
