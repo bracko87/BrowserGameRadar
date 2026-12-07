@@ -386,6 +386,7 @@ function dateText(game: Game, scope: Scope) {
   }
   if (scope === "upcoming" || scope === "coming-soon") {
     const date = game.planned_release_date;
+    if (!date && game.release_period) return `Planned release ${escapeHtml(game.release_period)}`;
     return date ? `Planned release <time datetime="${escapeHtml(date)}">${escapeHtml(date)}</time>` : "To be announced";
   }
   const date = escapeHtml(game.listing_date.slice(0, 10));

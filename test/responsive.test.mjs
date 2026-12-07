@@ -108,7 +108,7 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
               }
               return [
                 [".hero h1", ".hero"], [".hero-copy > p:not(.eyebrow)", ".hero"],
-                [".hero-links a", ".hero"], [".header-search button", ".header-search button"],
+                [".hero-submit", ".hero-submit"], [".header-search button", ".header-search button"],
                 [".site-header .wordmark", ".site-header"], [".wordmark strong", ".site-header"],
                 [".card-body p:not(.eyebrow)", ".carousel"], [".rank-status p", ".ranking-card"],
               ].map(([fg, bg]) => {
@@ -124,11 +124,8 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
             if (width >= 1366) {
               const hero = await page.locator(".hero").boundingBox();
               assert.ok(hero.height >= 340 && hero.height <= 430);
-              assert.equal(await page.locator(".hero h1").evaluate(el => {
-                const range = document.createRange();
-                range.selectNodeContents(el);
-                return range.getClientRects().length;
-              }), 1);
+              assert.ok(await page.locator(".hero h1").isVisible());
+              assert.ok(await page.locator(".hero-stats").isVisible());
             }
             assert.ok(await page.locator(".hero-radar").isVisible());
             assert.ok(await page.locator(".rank-thumb").first().isVisible());

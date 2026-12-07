@@ -54,6 +54,6 @@ export async function localReviewAdmin(request:Request,db:D1Database,key:string)
 export async function reviewMedia(db:D1Database,id:string){
  const row=await db.prepare("SELECT m.mime,m.data FROM submission_media m JOIN submission_publications p ON p.submission_id=m.submission_id JOIN public_game_details d ON d.game_id=p.game_id WHERE m.id=? AND d.listing_status='published'").bind(id).first<{mime:string;data:number[]|ArrayBuffer}>();
  if(!row)return new Response("Not found",{status:404});
- const bytes=Array.isArray(row.data)?new Uint8Array(row.data):new Uint8Array(row.data);
+ const bytes=Array.isArray(row.data)?Uint8Array.from(row.data):new Uint8Array(row.data);
  return new Response(bytes,{headers:{"Content-Type":row.mime,"X-Content-Type-Options":"nosniff","Cache-Control":"no-store"}});
 }

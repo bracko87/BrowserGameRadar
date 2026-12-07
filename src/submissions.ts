@@ -169,8 +169,8 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
       if(await db.prepare("SELECT id FROM game_submissions WHERE dedupe_key=?").bind(key).first()) return result("Submission already received","A matching local test submission already exists.",409);
       throw error;
     }
-    const message = "Your synthetic submission is stored privately and is pending email verification. No email was sent and no game was published.";
-    if (receipt) return page("Test submission received", '<div class="wrap interior"><h1>Test submission received</h1><p>'+message+'</p><p>Save this one-time claim receipt privately. It allows a developer to request a claim, not to gain ownership.</p><code id="claim-receipt" style="overflow-wrap:anywhere">'+receipt+'</code><p><a href="/submit">Return to submission</a></p></div>',201);
+    const message = "Your synthetic submission is stored privately and is pending email verification. No email was sent and no game was published. You can now review and publish it locally using the local review administrator.";
+    if (receipt) return page("Test submission received", '<div class="wrap interior"><h1>Test submission received</h1><p>'+message+'</p><p>Save this one-time claim receipt privately. It allows a developer to request a claim, not to gain ownership.</p><code id="claim-receipt" style="overflow-wrap:anywhere">'+receipt+'</code><p><a href="/review-admin">Local review administrator</a> · <a href="/submit">Return to submission</a></p></div>',201);
     return page("Test submission received", '<div class="wrap interior"><h1>Test submission received</h1><p>'+message+'</p><a href="/developer/games">My submissions</a></div>',201);
   } catch (error) {
     if (error instanceof InvalidSubmission) return result("Check your submission",error.message,400);

@@ -33,7 +33,7 @@ test("local Worker and D1 pilot without Cloudflare credentials", async (t) => {
 
       await assert.rejects(insert.bind("fixture-duplicate", gameSlug, "Duplicate").run(), /UNIQUE constraint failed/i);
       await db.prepare("INSERT INTO categories (id, slug, name) VALUES (?, ?, ?)")
-        .bind(categoryId, "puzzle", "Puzzle").run();
+        .bind(categoryId, "fixture-puzzle", "Fixture Puzzle").run();
       const relate = db.prepare("INSERT INTO game_categories (game_id, category_id) VALUES (?, ?)");
       await assert.rejects(relate.bind("fixture-missing", categoryId).run(), /FOREIGN KEY constraint failed/i);
       await assert.rejects(relate.bind(gameId, "fixture-missing").run(), /FOREIGN KEY constraint failed/i);

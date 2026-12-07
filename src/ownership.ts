@@ -19,7 +19,7 @@ function field(form:URLSearchParams,name:string,max:number,min=1) {
 }
 async function myGames(db:D1Database, account:Identity) {
   const [submitted,claims,owned] = await Promise.all([
-    db.prepare("SELECT title,status FROM game_submissions WHERE submitted_by_account_id=? ORDER BY created_at DESC LIMIT 100").bind(account.id).all<{title:string;status:string}>(),
+    db.prepare("SELECT s.title, CASE WHEN p.game_id IS NOT NULL THEN 'published locally' ELSE s.status END AS status FROM game_submissions s LEFT JOIN submission_publications p ON p.submission_id=s.id WHERE s.submitted_by_account_id=? ORDER BY s.created_at DESC LIMIT 100").bind(account.id).all<{title:string;status:string}>(),
     db.prepare("SELECT COALESCE(g.title,s.title) AS title,c.status FROM game_ownership_claims c LEFT JOIN games g ON g.id=c.game_id LEFT JOIN game_submissions s ON s.id=c.submission_id WHERE c.account_id=? ORDER BY c.created_at DESC LIMIT 100").bind(account.id).all<{title:string;status:string}>(),
     db.prepare("SELECT g.title,g.slug FROM game_owners o JOIN games g ON g.id=o.game_id JOIN accounts a ON a.id=o.account_id WHERE o.account_id=? AND a.email_verified_at IS NOT NULL AND a.disabled_at IS NULL AND a.role='developer' ORDER BY g.title LIMIT 100").bind(account.id).all<{title:string;slug:string}>()
   ]);
