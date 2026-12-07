@@ -1,5 +1,5 @@
 export const radar = `
-<div class="radar">
+<div class="radar" data-motion>
   <svg class="hero-radar" viewBox="0 0 360 260" width="360" height="260" aria-hidden="true" focusable="false">
     <defs>
       <pattern id="radar-grid" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M18 0H0V18" fill="none" stroke="#77a49c" stroke-opacity=".16"/></pattern>
@@ -28,5 +28,4 @@ export const radar = `
       <g><circle class="radar-pulse pulse-late" cx="131" cy="153" r="8"/><circle cx="131" cy="153" r="3.1"/></g>
     </g>
   </svg>
-  <button class="radar-toggle" type="button" aria-pressed="false" hidden>Pause radar</button>
 </div>`;

@@ -30,7 +30,7 @@ test("homepage, navigation and local catalog", async (t) => {
     assert.equal(home.status, 200);
     const html = await home.text();
     for (const heading of ["Game of the Day", "Top Games", "Browse by Category",
-      "Featured Games", "Recently Added Games", "Newly Published Games", "Coming Soon", "Game Directory", "Latest Game News"]) assert.ok(html.includes(heading));
+      "Featured Games", "Recently Added Games", "Newly Published Games", "Coming Soon", "Latest Game News"]) assert.ok(html.includes(heading));
     for (const category of ["sports", "management", "strategy", "simulation", "rpg", "multiplayer"]) {
       assert.ok(html.includes("/games?category=" + category));
     }
@@ -40,7 +40,8 @@ test("homepage, navigation and local catalog", async (t) => {
     assert.match(html, /ProPeloton Manager/);
     assert.match(html, /href="\/coming-soon"/);
     assert.match(html, /Visitors Today <strong>Unavailable<\/strong>/);
-    assert.match(html, /Verified game releases will appear here/);
+    assert.match(html, /Listed games/);
+    assert.doesNotMatch(html, /Browse by Platform|id="directory"|Pause radar/);
     assert.match(html, /By date added to the directory/);
     const rankings = html.slice(html.indexOf('<section id="rankings">'), html.indexOf('<section id="categories">'));
     assert.match(rankings, /Unranked catalog examples/);

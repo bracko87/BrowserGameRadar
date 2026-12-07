@@ -100,7 +100,7 @@ export function submissionPage(intake: boolean, registered = false) {
     <div class="public-panels"><section class="card info-panel"><h2>Without registration</h2><p>Submit once with a contact email. Email verification and administrator approval are required before publication.</p><a href="#submission-preview">Preview guest form</a></section>
     <section class="card info-panel"><h2>With a developer account</h2><p>Manage multiple games, news and partnerships after account creation and ownership verification.</p><a href="${registered ? "/developer/games" : "/register"}">${registered ? "My games and submissions" : "Registration information"}</a></section></div>
     <p class="card info-panel" role="status">${intake ? "<strong>Local test submission.</strong> Use synthetic data and an email ending in .invalid. No email is sent and no game is published." : "<strong>Development placeholder — Form preview only.</strong> Submissions, uploads and account verification are not yet enabled. Do not enter private information; nothing on this form is sent or saved."}</p>
-    <form id="submission-preview" method="post" action="${registered ? "/developer/submit" : "/submit"}" class="card info-panel submission-preview">
+    <form id="submission-preview" method="post" enctype="multipart/form-data" action="${registered ? "/developer/submit" : "/submit"}" class="card info-panel submission-preview">
       <fieldset ${intake ? "" : "disabled"} class="submission-fields">
       <h2>Game details</h2>
       <label>Game title <input name="title" required maxlength="120" placeholder="Your game name"></label>
@@ -119,10 +119,10 @@ export function submissionPage(intake: boolean, registered = false) {
       <label>Official website <input name="official_url" maxlength="1000" type="url" placeholder="https://"></label>
       <label>Store page (Steam, mobile store or other) <input name="store_url" maxlength="1000" type="url" placeholder="https://"></label>
       <label>Trailer or gameplay video URL <input name="video_url" maxlength="1000" type="url" placeholder="https://"></label>
-      <label>Game logo <input type="file" accept="image/png,image/jpeg,image/webp" disabled></label>
-      <label>Cover image <input type="file" accept="image/png,image/jpeg,image/webp" disabled></label>
-      <label>Gameplay screenshots <input type="file" multiple accept="image/png,image/jpeg,image/webp" disabled></label>
-      <p>Local pilot: use authorized HTTPS image links; file uploads remain unavailable.</p>
+      <label>Game logo <input name="upload_logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <label>Cover image <input name="upload_cover" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      ${[1,2,3].map(n=>`<label>Gameplay screenshot ${n} <input name="upload_screenshot_${n}" type="file" accept="image/png,image/jpeg,image/webp"></label>`).join("")}
+      <p>Local review: PNG, JPEG or WebP, up to 512 KiB per image. You can also provide authorized HTTPS links.</p>
       <label>Logo URL <input name="logo_url" type="url" maxlength="1000"></label>
       <label>Cover URL <input name="cover_url" type="url" maxlength="1000"></label>
       ${[1,2,3].map(n => `<label>Screenshot ${n} URL <input name="screenshot_${n}" type="url" maxlength="1000"></label>`).join("")}

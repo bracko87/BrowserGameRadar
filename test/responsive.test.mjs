@@ -23,7 +23,7 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
       const screenshots = resolve(".wrangler/screenshots");
       await mkdir(screenshots, { recursive: true });
 
-      await t.test("radar scans clockwise, pulses, pauses and respects reduced motion", async () => {
+      await t.test("radar scans clockwise, pulses and respects reduced motion", async () => {
         const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "no-preference" });
         try {
           const externalRequests = [];
@@ -54,16 +54,11 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
             return { lit, faded: Number(getComputedStyle(el).opacity) };
           });
           assert.ok(pulse.lit > .3 && pulse.faded < .01);
-          const pause = page.getByRole("button", { name: "Pause radar" });
-          await pause.click();
-          assert.equal(await pause.getAttribute("aria-pressed"), "true");
-          assert.equal(await beam.evaluate(el => getComputedStyle(el).animationPlayState), "paused");
-          await pause.click();
-          assert.equal(await beam.evaluate(el => getComputedStyle(el).animationPlayState), "running");
+          assert.equal(await page.getByRole("button", { name: "Pause radar" }).count(),0);
           await page.emulateMedia({ reducedMotion: "reduce" });
           assert.equal(await beam.evaluate(el => el.getAnimations().length), 0);
           assert.equal(await page.locator(".radar-pulse").first().evaluate(el => el.getAnimations().length), 0);
-          assert.equal(await pause.isVisible(), false);
+          assert.equal(await page.getByRole("button", { name: "Pause radar" }).count(),0);
           assert.ok(await page.locator(".hero-radar").isVisible());
           assert.deepEqual(externalRequests, []);
         } finally {
@@ -128,7 +123,7 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
 
             if (width >= 1366) {
               const hero = await page.locator(".hero").boundingBox();
-              assert.ok(hero.height >= 260 && hero.height <= 290);
+              assert.ok(hero.height >= 340 && hero.height <= 430);
               assert.equal(await page.locator(".hero h1").evaluate(el => {
                 const range = document.createRange();
                 range.selectNodeContents(el);
@@ -182,15 +177,6 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
             assert.ok(await carousel.getByRole("link", { name: "View Game" }).isVisible());
             await carousel.getByRole("button", { name: "Previous featured game" }).click();
             assert.ok(await carousel.getByRole("heading", { name: "Tennis Legacy" }).isVisible());
-
-            await page.getByRole("searchbox", { name: "Filter the directory preview" }).fill("cycling");
-            await Promise.all([
-              page.waitForURL(/\/?\?q=cycling#directory$/),
-              page.getByRole("button", { name: "Filter games", exact: true }).click(),
-            ]);
-            const previewDirectory = page.locator("#directory");
-            assert.ok(await previewDirectory.getByRole("link", { name: "ProPeloton Manager" }).isVisible());
-            assert.equal(await previewDirectory.getByRole("link", { name: "Tennis Legacy" }).count(), 0);
 
             await page.getByRole("searchbox", { name: "Search games" }).fill("Tennis");
             await Promise.all([

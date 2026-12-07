@@ -17,3 +17,6 @@ Account pilot requires loopback, preview and ACCOUNTS_PILOT=enabled. Production 
 
 ## Ownership requests
 Account ID and contact email for registered submissions are server-derived. Guest claim receipts are random 256-bit bearer secrets shown once, stored as digests, and never sent in URLs. A matching receipt and contact email create only a pending claim; no verification or grant. Evidence is untrusted text, not fetched. Ownership remains separate and future write endpoints must enforce verified active developer ownership on each mutation. Existing pre-receipt guest requests will need a reviewed manual claim mechanism. No public admin grant path exists yet.
+
+## Local manual publication review
+Explicit local loopback flags plus disposable key gate the local queue and publication. POST origin required; no key committed or included in URLs. This is not a production admin or email verification workflow. Local test publication is separately recorded and never marks email or official website verified. Raster uploads are bounded, signature checked and served only after publication with fixed MIME and nosniff. Production media processing, full image decoding, moderation, retention and storage design remain required. Do not copy the isolated review database into production.

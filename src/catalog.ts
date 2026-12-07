@@ -24,6 +24,8 @@ export interface Game {
   verified_release_date: string | null;
   listing_date: string;
   selected_on?: string;
+  release_period: string | null;
+  media_links_json: string | null;
 }
 
 export interface Category { slug: string; name: string; is_primary?: number }
@@ -62,7 +64,7 @@ const visible = (preview: boolean) => preview ? `(${published} OR p.game_id IS N
 
 function gameRows(preview: boolean) {
   return `SELECT g.id, g.slug, g.title, ${preview ? "COALESCE(d.description, p.description)" : "d.description"} AS description,
-    d.short_description,
+    d.short_description, d.release_period, d.media_links_json,
     ${preview ? "COALESCE(d.artwork, p.artwork)" : "d.artwork"} AS artwork,
     d.logo, ${preview ? "p.kind" : "NULL"} AS kind,
     ${preview ? "COALESCE(d.upcoming, p.upcoming)" : "d.upcoming"} AS upcoming,
@@ -160,16 +162,17 @@ export async function editorialGames(db: D1Database, preview: boolean) {
   return { current: current ?? fallback, previous: results.filter(game => game !== current) };
 }
 
-export async function homepageGames(db: D1Database, preview: boolean, query: string) {
+export async function homepageGames(db: D1Database, preview: boolean, _query: string) {
   const rows = gameRows(preview);
-  const description = preview ? "COALESCE(d.description, p.description)" : "d.description";
   const lifecycle = preview ? "COALESCE(d.development_status, CASE WHEN p.upcoming = 1 THEN 'Coming Soon' ELSE 'Released' END)" : "d.development_status";
-  const [editorial, featured, recent, comingSoon, directory] = await Promise.all([
+  const [editorial, featured, released, comingSoon, recent, counts, members] = await Promise.all([
     editorialGames(db, preview),
     preview ? db.prepare(`${rows} WHERE p.kind = 'promotion' ORDER BY p.editorial_pick DESC, g.slug LIMIT 6`).all<Game>() : null,
     db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} = 'Released' ORDER BY listing_date DESC, g.slug LIMIT 3`).all<Game>(),
     db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} IN ('Coming Soon', 'In Development', 'Alpha', 'Beta', 'Early Access') ORDER BY d.planned_release_date IS NULL, d.planned_release_date, g.slug LIMIT 3`).all<Game>(),
-    db.prepare(`${rows} WHERE ${visible(preview)} AND ${matchesKeyword(description)} ORDER BY g.title COLLATE NOCASE, g.slug LIMIT 6`).bind(query).all<Game>(),
+    db.prepare(`${rows} WHERE ${visible(preview)} ORDER BY listing_date DESC, g.slug LIMIT 3`).all<Game>(),
+    db.prepare(`SELECT count(*) AS total, count(CASE WHEN ${lifecycle}='Released' THEN 1 END) AS released, count(CASE WHEN ${lifecycle} IN ('Coming Soon','In Development','Alpha','Beta','Early Access') THEN 1 END) AS upcoming FROM games g LEFT JOIN public_game_details d ON g.id=d.game_id ${preview ? "LEFT JOIN game_preview_details p ON g.id=p.game_id" : ""} WHERE ${visible(preview)}`).first<{total:number;released:number;upcoming:number}>(),
+    preview ? db.prepare("SELECT count(*) AS n FROM accounts WHERE disabled_at IS NULL AND role IN ('player','developer')").first<{n:number}>() : null,
   ]);
-  return { pick: editorial.current, featured: featured?.results ?? [], recent: recent.results, comingSoon: comingSoon.results, directory: directory.results };
+  return { pick: editorial.current, featured: featured?.results ?? [], recent: recent.results, released: released.results, comingSoon: comingSoon.results, counts: counts ?? {total:0,released:0,upcoming:0}, members: members?.n ?? null };
 }

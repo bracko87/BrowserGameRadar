@@ -21,18 +21,6 @@ if (controls) {
   controls.hidden = false;
 }
 
-const radar = document.querySelector(".radar");
-const radarToggle = radar?.querySelector(".radar-toggle");
-
-if (radarToggle) {
-  radar.dataset.motion = "";
-  radarToggle.hidden = false;
-  radarToggle.addEventListener("click", () => {
-    const paused = radar.toggleAttribute("data-paused");
-    radarToggle.setAttribute("aria-pressed", String(paused));
-  });
-}
-
 const menu = document.querySelector(".mobile-menu");
 
 menu?.addEventListener("click", (event) => {

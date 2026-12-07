@@ -14,12 +14,9 @@ export function submissionPilot(request: Request, preview: string, setting: stri
   return preview === "enabled" && setting === "enabled" && ["127.0.0.1","localhost","[::1]"].includes(host);
 }
 
-export async function readForm(request: Request) {
-  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/x-www-form-urlencoded") {
-    throw new InvalidSubmission("Unsupported submission format.");
-  }
+async function boundedBody(request: Request, limit: number) {
   const length = request.headers.get("content-length");
-  if (length && Number(length) > maxBytes) throw new InvalidSubmission("Submission is too large.");
+  if (length && Number(length) > limit) throw new InvalidSubmission("Submission is too large.");
   const reader = request.body?.getReader();
   if (!reader) throw new InvalidSubmission("Missing form data.");
   const chunks: Uint8Array[] = [];
@@ -29,7 +26,7 @@ export async function readForm(request: Request) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > maxBytes) {
+      if (size > limit) {
         await reader.cancel();
         throw new InvalidSubmission("Submission is too large.");
       }
@@ -39,12 +36,42 @@ export async function readForm(request: Request) {
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return bytes;
+}
+export async function readForm(request: Request) {
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/x-www-form-urlencoded") throw new InvalidSubmission("Unsupported submission format.");
+  const bytes = await boundedBody(request, maxBytes);
   let decoded: string;
   try { decoded = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes); }
   catch { throw new InvalidSubmission("Invalid form encoding."); }
   return new URLSearchParams(decoded);
 }
 
+type UploadedMedia = {id:string;slot:string;mime:string;data:ArrayBuffer};
+async function submissionInput(request:Request) {
+  const type=request.headers.get("content-type")??"";
+  if(!type.toLowerCase().startsWith("multipart/form-data;")) return {form:await readForm(request),media:[] as UploadedMedia[]};
+  const bytes=await boundedBody(request,3*1024*1024);
+  let input:FormData;
+  try { input=await new Response(bytes,{headers:{"Content-Type":type}}).formData(); } catch {throw new InvalidSubmission("Invalid upload format.");}
+  const form=new URLSearchParams(),media:UploadedMedia[]=[];
+  const slots=["logo","cover","screenshot_1","screenshot_2","screenshot_3"];
+  for(const [name,value] of input.entries()) {
+    if(typeof value==="string"){form.append(name,value);continue;}
+    if(!value.size)continue;
+    const slot=name.startsWith("upload_")?name.slice(7):"";
+    if(!slots.includes(slot)||media.some(m=>m.slot===slot)||value.size>524288)throw new InvalidSubmission("Upload up to five PNG, JPEG or WebP images, maximum 512 KiB each.");
+    const data=await value.arrayBuffer(),b=new Uint8Array(data);
+    const png=b.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v);
+    const jpg=b.length>=3&&b[0]===255&&b[1]===216&&b[2]===255;
+    const webp=b.length>=12&&String.fromCharCode(...b.slice(0,4))==="RIFF"&&String.fromCharCode(...b.slice(8,12))==="WEBP";
+    const mime=png?"image/png":jpg?"image/jpeg":webp?"image/webp":"";
+    if(!mime||value.type!==mime)throw new InvalidSubmission("Unsupported image format.");
+    media.push({id:crypto.randomUUID(),slot,mime,data});
+  }
+  if(new TextEncoder().encode(form.toString()).length>maxBytes)throw new InvalidSubmission("Submission text is too large.");
+  return {form,media};
+}
 export function validateSubmission(form: URLSearchParams) {
   const field = (name: string, max: number, required = false) => {
     const values = form.getAll(name);
@@ -124,7 +151,7 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     return result("Submission blocked","Submit from the local game submission page.",403);
   }
   try {
-    const form = await readForm(request);
+    const {form,media} = await submissionInput(request);
     // Account identity is taken exclusively from the authenticated session.
     if (identity) form.set("email", identity.email);
     const input = validateSubmission(form);
@@ -132,9 +159,16 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",keyBytes));
     const key = Array.from(digest,byte=>byte.toString(16).padStart(2,"0")).join("");
     const receipt = identity ? null : Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,"0")).join("");
-    const inserted = await db.prepare("INSERT INTO game_submissions (id,dedupe_key,title,developer,contact_email,details_json,submitted_by_account_id,receipt_hash) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(dedupe_key) DO NOTHING")
-      .bind(crypto.randomUUID(),key,input.title,input.developer,input.email,JSON.stringify(input.details),identity?.id ?? null,receipt ? await receiptDigest(receipt) : null).run();
-    if (!inserted.meta.changes) return result("Submission already received","A matching local test submission already exists.",409);
+    const id=crypto.randomUUID();
+    const existing=await db.prepare("SELECT id FROM game_submissions WHERE dedupe_key=?").bind(key).first();
+    if(existing)return result("Submission already received","A matching local test submission already exists.",409);
+    try {
+      await db.batch([db.prepare("INSERT INTO game_submissions (id,dedupe_key,title,developer,contact_email,details_json,submitted_by_account_id,receipt_hash) VALUES (?,?,?,?,?,?,?,?)").bind(id,key,input.title,input.developer,input.email,JSON.stringify(input.details),identity?.id ?? null,receipt ? await receiptDigest(receipt) : null),
+        ...media.map(m=>db.prepare("INSERT INTO submission_media(id,submission_id,slot,mime,data) VALUES (?,?,?,?,?)").bind(m.id,id,m.slot,m.mime,m.data))]);
+    } catch (error) {
+      if(await db.prepare("SELECT id FROM game_submissions WHERE dedupe_key=?").bind(key).first()) return result("Submission already received","A matching local test submission already exists.",409);
+      throw error;
+    }
     const message = "Your synthetic submission is stored privately and is pending email verification. No email was sent and no game was published.";
     if (receipt) return page("Test submission received", '<div class="wrap interior"><h1>Test submission received</h1><p>'+message+'</p><p>Save this one-time claim receipt privately. It allows a developer to request a claim, not to gain ownership.</p><code id="claim-receipt" style="overflow-wrap:anywhere">'+receipt+'</code><p><a href="/submit">Return to submission</a></p></div>',201);
     return page("Test submission received", '<div class="wrap interior"><h1>Test submission received</h1><p>'+message+'</p><a href="/developer/games">My submissions</a></div>',201);

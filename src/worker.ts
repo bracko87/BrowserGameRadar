@@ -4,6 +4,7 @@ import { categoriesPage, editorialPage, hasPublicInformation, publicInformationP
 import { receiveSubmission, submissionPilot } from "./submissions";
 import { accountPaths, accountRoute } from "./accounts";
 import { developerPaths, developerRoute } from "./ownership";
+import { localReviewAdmin, reviewMedia } from "./review-admin";
 
 const catalogRoutes = new Map<string, { title: string; scope: Scope }>([
   ["/games", { title: "Browse Games", scope: "all" }],
@@ -27,6 +28,11 @@ export default {
 
     const intake = submissionPilot(request, String(env.PUBLIC_PREVIEW), String(env.SUBMISSIONS_PILOT));
     const accounts = submissionPilot(request, String(env.PUBLIC_PREVIEW), String(env.ACCOUNTS_PILOT));
+    const reviewKey=String(env.LOCAL_REVIEW_ADMIN_KEY ?? "");
+    const review=intake && reviewKey.length>=16 && reviewKey!=="disabled";
+    if(pathname==="/review-admin" && review) return localReviewAdmin(request,env.DB,reviewKey);
+    const media=/^\/review-media\/([a-f0-9-]{36})$/.exec(pathname);
+    if(media && review && request.method==="GET") return reviewMedia(env.DB,media[1]);
     if (accounts && developerPaths.has(pathname)) return developerRoute(request, env.DB, intake);
     if (accounts && accountPaths.has(pathname)) return accountRoute(request, env.DB);
     if (!known) return info("Page not found", "This page could not be found.", 404);
@@ -44,7 +50,7 @@ export default {
     const preview = String(env.PUBLIC_PREVIEW) === "enabled";
     try {
       if (pathname === "/health") {
-        await env.DB.prepare(`SELECT g.id FROM games g, categories, public_game_details, game_languages, editorial_picks, game_platforms, platforms, game_submissions, accounts, account_sessions, game_ownership_claims, game_owners
+        await env.DB.prepare(`SELECT g.id FROM games g, categories, public_game_details, game_languages, editorial_picks, game_platforms, platforms, game_submissions, accounts, account_sessions, game_ownership_claims, game_owners, submission_publications, submission_media
           ${preview ? ", game_preview_details" : ""} LIMIT 0`).run();
         return Response.json({ status: "ok" }, { headers: { "Cache-Control": "no-store" } });
       }
@@ -74,7 +80,7 @@ export default {
       const [categories, games] = await Promise.all([
         listCategories(env.DB), homepageGames(env.DB, preview, query),
       ]);
-      return homepage(categories.results, games, query);
+      return homepage(categories.results, games);
     } catch {
       if (pathname === "/health") {
         return Response.json({ status: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });

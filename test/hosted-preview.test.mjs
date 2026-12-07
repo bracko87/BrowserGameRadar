@@ -93,8 +93,7 @@ test("online desktop and mobile browsers", { timeout: 90000 }, async (t) => {
           const sweep = page.locator(".radar-sweep");
           await sweep.evaluate(el => el.getAnimations()[0].ready);
           assert.equal(await sweep.evaluate(el => el.getAnimations()[0].effect.getComputedTiming().duration), 7000);
-          await page.getByRole("button", { name: "Pause radar" }).click();
-          assert.equal(await sweep.evaluate(el => getComputedStyle(el).animationPlayState), "paused");
+          assert.equal(await page.getByRole("button", { name: "Pause radar" }).count(), 0);
           await page.emulateMedia({ reducedMotion: "reduce" });
           assert.equal(await sweep.evaluate(el => el.getAnimations().length), 0);
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
