@@ -51,7 +51,7 @@ type UploadedMedia = {id:string;slot:string;mime:string;data:ArrayBuffer};
 async function submissionInput(request:Request) {
   const type=request.headers.get("content-type")??"";
   if(!type.toLowerCase().startsWith("multipart/form-data;")) return {form:await readForm(request),media:[] as UploadedMedia[]};
-  const bytes=await boundedBody(request,3*1024*1024,"Combined image upload exceeds 3 MiB. Enable JavaScript for automatic compression, or reduce the image sizes.");
+  const bytes=await boundedBody(request,3*1024*1024,"Combined image upload exceeds 3 MiB. Enable JavaScript for automatic compression of images up to 5 MB each, or reduce the image sizes.");
   let input:FormData;
   try { input=await new Response(bytes,{headers:{"Content-Type":type}}).formData(); } catch {throw new InvalidSubmission("Invalid upload format.");}
   const form=new URLSearchParams(),media:UploadedMedia[]=[];

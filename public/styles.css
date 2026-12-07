@@ -341,3 +341,10 @@ p { overflow-wrap: anywhere; }
 .submission-preview [data-count] { color: var(--muted); font-weight: 400; font-size: .82rem; }
 .upload-status:not([hidden]) { padding: .8rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--soft-green); }
 .upload-status.upload-error { color: #962d2d; background: #fff1f1; border-color: #deb0b0; }
+
+.submission-preview label > small, .submission-preview .field-feedback { font-size: .82rem; font-weight: 400; color: var(--muted); }
+.submission-preview .field-feedback:empty { display: none; }
+.submission-preview .field-feedback.field-error { color: #962d2d; font-weight: 600; }
+.submission-preview .field-feedback.field-valid { color: #13743e; }
+.submission-preview [aria-invalid=true] { border-color: #b23c3c; }
+.submission-preview label:has(> input[type=checkbox]) .field-feedback { flex-basis:100%; }

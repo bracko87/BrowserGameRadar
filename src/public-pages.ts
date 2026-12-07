@@ -102,33 +102,33 @@ export function submissionPage(intake: boolean, registered = false) {
     <p class="card info-panel" role="status">${intake ? "<strong>Local test submission.</strong> Use synthetic data and an email ending in .invalid. No email is sent and no game is published." : "<strong>Development placeholder — Form preview only.</strong> Submissions, uploads and account verification are not yet enabled. Do not enter private information; nothing on this form is sent or saved."}</p>
     <form id="submission-preview" method="post" enctype="multipart/form-data" action="${registered ? "/developer/submit" : "/submit"}" class="card info-panel submission-preview">
       <fieldset ${intake ? "" : "disabled"} class="submission-fields">
-      <h2>Game details</h2>
-      <label>Game title <input name="title" required maxlength="120" placeholder="Your game name"></label>
-      <label>Developer / studio <input name="developer" required maxlength="120"></label>
-      <label>Short description <textarea name="short_description" required rows="2" maxlength="300" aria-describedby="short-count"></textarea><small id="short-count" data-count="short_description">Maximum 300 characters</small></label>
+      <h2>Game details</h2><p class="muted">Fields marked * are required. Limits are shown next to each field.</p>
+      <label>Game title * <small>Maximum 120 characters</small><input name="title" required maxlength="120" placeholder="Your game name"></label>
+      <label>Developer / studio * <small>Maximum 120 characters</small><input name="developer" required maxlength="120"></label>
+      <label>Short description * <textarea name="short_description" required rows="2" maxlength="300" aria-describedby="short-count"></textarea><small id="short-count" data-count="short_description">Maximum 300 characters</small></label>
       <label>Full description <textarea name="description" rows="5" maxlength="5000" aria-describedby="full-count"></textarea><small id="full-count" data-count="description">Maximum 5,000 characters</small></label>
-      <fieldset><legend>Supported platforms</legend><div class="submission-options">${platforms.map(name => '<label><input type="checkbox" name="platform" value="' + escapeHtml(name) + '"> ' + escapeHtml(name) + '</label>').join("")}</div></fieldset>
-      <label>Primary genre <select name="genre">${options(genres)}</select></label>
+      <fieldset><legend>Supported platforms *</legend><p class="muted">Select at least one platform.</p><div class="submission-options">${platforms.map(name => '<label><input type="checkbox" name="platform" value="' + escapeHtml(name) + '"> ' + escapeHtml(name) + '</label>').join("")}</div><small id="platform-feedback" class="field-feedback" aria-live="polite"></small></fieldset>
+      <label>Primary genre * <select name="genre">${options(genres)}</select></label>
       <fieldset><legend>Additional genres</legend><div class="submission-options">${genres.map(name => '<label><input type="checkbox" name="additional_genre" value="' + escapeHtml(name) + '"> ' + escapeHtml(name) + '</label>').join("")}</div></fieldset>
       <label>Business model <select name="model">${options(submissionModels)}</select></label>
       <fieldset><legend>Game modes</legend><div class="submission-options">${submissionModes.map(name => '<label><input type="checkbox" name="mode" value="' + name + '"> ' + name + '</label>').join("")}</div></fieldset>
-      <label>Supported languages <input name="languages" maxlength="250" placeholder="English, German, ..."></label>
-      <label>Release status <select name="status">${options(submissionStatuses)}</select></label>
-      <label>Release date or expected period <input name="release_period" maxlength="100" placeholder="e.g. March 2027, Q2 2027 or TBA"></label>
-      <h2>Links and media</h2>
+      <label>Supported languages <small>Maximum 250 characters</small><input name="languages" maxlength="250" placeholder="English, German, ..."></label>
+      <label>Release status * <select name="status">${options(submissionStatuses)}</select></label>
+      <label>Release date or expected period <small>Maximum 100 characters; e.g. Q2 2027 or TBA</small><input name="release_period" maxlength="100" placeholder="e.g. March 2027, Q2 2027 or TBA"></label>
+      <h2>Links and media</h2><p class="muted">Use HTTPS links, maximum 1,000 characters each. Released games require an official website or store page.</p>
       <label>Official website <input name="official_url" maxlength="1000" type="url" placeholder="https://"></label>
       <label>Store page (Steam, mobile store or other) <input name="store_url" maxlength="1000" type="url" placeholder="https://"></label>
-      <label>Trailer or gameplay video URL <input name="video_url" maxlength="1000" type="url" placeholder="https://"></label>
-      <label>Game logo <input name="upload_logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
-      <label>Cover image <input name="upload_cover" type="file" accept="image/png,image/jpeg,image/webp"></label>
-      ${[1,2,3].map(n=>`<label>Gameplay screenshot ${n} <input name="upload_screenshot_${n}" type="file" accept="image/png,image/jpeg,image/webp"></label>`).join("")}
-      <p>PNG, JPEG or WebP. Images up to 20 MiB each are automatically compressed in your browser when needed, to a maximum stored size of 512 KiB each. Without JavaScript, choose images under 512 KiB. You can also provide authorized HTTPS links.</p>
+      <small id="release-link-feedback" class="field-feedback" aria-live="polite"></small><label>Trailer or gameplay video URL <input name="video_url" maxlength="1000" type="url" placeholder="https://"></label>
+      <label>Game logo <small>PNG, JPEG or WebP · Max. 5 MB</small><input name="upload_logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <label>Cover image <small>PNG, JPEG or WebP · Max. 5 MB</small><input name="upload_cover" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      ${[1,2,3].map(n=>`<label>Gameplay screenshot ${n} <small>PNG, JPEG or WebP · Max. 5 MB</small><input name="upload_screenshot_${n}" type="file" accept="image/png,image/jpeg,image/webp"></label>`).join("")}
+      <p>PNG, JPEG or WebP. Images up to 5 MB each (5,000,000 bytes) are automatically compressed in your browser when needed, to a maximum stored size of 512 KiB each. Without JavaScript, choose images under 512 KiB. You can also provide authorized HTTPS links.</p>
       <label>Logo URL <input name="logo_url" type="url" maxlength="1000"></label>
       <label>Cover URL <input name="cover_url" type="url" maxlength="1000"></label>
       ${[1,2,3].map(n => `<label>Screenshot ${n} URL <input name="screenshot_${n}" type="url" maxlength="1000"></label>`).join("")}
       <h2>Developer contact</h2>
-      ${registered ? "<p>Contact email is taken from your signed-in local developer account.</p>" : '<label>Contact email <input name="email" type="email" maxlength="254" required placeholder="developer@example.invalid"></label>'}
-      <label><input name="permission" value="yes" type="checkbox" required> I own this game or have permission to submit it.</label>
+      ${registered ? "<p>Contact email is taken from your signed-in local developer account.</p>" : '<label>Contact email * <small>Maximum 254 characters. Local test: use an email ending in .invalid.</small><input name="email" type="email" maxlength="254" required placeholder="developer@example.invalid"></label>'}
+      <label><input name="permission" value="yes" type="checkbox" required> I own this game or have permission to submit it. *</label>
       <div hidden><label>Leave blank <input name="website_confirm" tabindex="-1" autocomplete="off"></label></div>
       <p id="submission-upload-status" class="upload-status" role="status" aria-live="polite" hidden></p>
       <button class="button primary" type="submit" ${intake ? "" : "disabled"}>${intake ? "Save local test submission" : "Submit for approval (not open)"}</button>

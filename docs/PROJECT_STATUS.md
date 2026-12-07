@@ -48,3 +48,6 @@ Owner review requires the content edges to align with the common header/footer .
 
 ### Submission size usability correction
 Owner reported a too-large submission error. Existing limits are 300/5000 description characters, 512 KiB per stored raster image and 3 MiB multipart request. Added browser-side compression of oversized PNG/JPEG/WebP files up to 20 MiB original each, with WebP encoding and progressive resizing, visible progress, field-specific server validation messages and description counters. Existing database/media limits remain unchanged; no migration required. Added API and browser regression coverage, not executed here. Exact failing user field not independently established. Production remains disabled.
+
+### Immediate submission validation
+Owner reduced the original image limit to 5 MB (5,000,000 bytes). Show limits beside every upload and relevant text fields, required markers, live counters, inline URL/email/platform/permission feedback and immediate file size/type/decode/compression status on selection. Preserve 512 KiB stored cap and server validation; no database change. Tests extended but not executed here. Local review only; production unchanged.

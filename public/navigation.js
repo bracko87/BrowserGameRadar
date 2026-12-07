@@ -50,7 +50,7 @@ menu?.addEventListener("keydown", (event) => {
 const gameSubmission = document.querySelector("#submission-preview");
 if (gameSubmission instanceof HTMLFormElement) {
   const maxStored = 512 * 1024;
-  const maxOriginal = 20 * 1024 * 1024;
+  const maxOriginal = 5_000_000;
   const mediaTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
   const fileInputs = [...gameSubmission.querySelectorAll('input[type="file"]')];
   const submitButton = gameSubmission.querySelector('button[type="submit"]');
@@ -68,10 +68,110 @@ if (gameSubmission instanceof HTMLFormElement) {
     field.addEventListener("input", update);
     update();
   }
+  // Inline validation is available before submission, without losing the form.
+  const active = !submitButton.matches(":disabled");
+  const errors = new Map();
+  function feedback(field, text, invalid = false) {
+    let line = document.getElementById("feedback-" + field.name);
+    if (!line) {
+      line = document.createElement("small");
+      line.id = "feedback-" + field.name;
+      line.className = "field-feedback";
+      line.setAttribute("aria-live", "polite");
+      field.insertAdjacentElement("afterend", line);
+      const old = field.getAttribute("aria-describedby");
+      field.setAttribute("aria-describedby", [old, line.id].filter(Boolean).join(" "));
+    }
+    line.textContent = text;
+    line.classList.toggle("field-error", invalid);
+    line.classList.toggle("field-valid", !!text && !invalid);
+    if (invalid) {
+      errors.set(field.name, field);
+      field.setAttribute("aria-invalid", "true");
+      field.setCustomValidity(text);
+    } else {
+      errors.delete(field.name);
+      field.removeAttribute("aria-invalid");
+      field.setCustomValidity("");
+    }
+  }
+  function checkText(field, showMissing = false) {
+    field.setCustomValidity("");
+    const value = field.value.trim();
+    let error = "";
+    if (!value && field.required && showMissing) error = "This field is required.";
+    else if (field.maxLength >= 0 && field.value.length > field.maxLength) error = "Maximum " + field.maxLength + " characters.";
+    else if (value && field.type === "email" && (field.validity.typeMismatch || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || !value.toLowerCase().endsWith(".invalid"))) error = "For local testing, enter a valid email ending in .invalid.";
+    else if (value && field.type === "url") {
+      try {
+        const u = new URL(value);
+        if (u.protocol !== "https:" || u.username || u.password || u.port || !u.hostname.includes(".") || u.hostname.endsWith(".") || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(u.hostname)) throw new Error();
+      } catch { error = "Enter a valid public HTTPS address, starting with https://."; }
+    }
+    feedback(field, error, !!error);
+  }
+  if (active) {
+    const textFields = [...gameSubmission.querySelectorAll('input:not([type]),input[type="url"],input[type="email"],textarea')].filter(f => f.name && f.name !== "website_confirm");
+    for (const field of textFields) {
+      field.addEventListener("input", () => checkText(field, false));
+      field.addEventListener("blur", () => checkText(field, true));
+      field.addEventListener("invalid", () => checkText(field, true));
+      field.addEventListener("beforeinput", event => {
+        if (field.maxLength >= 0 && event.data && field.value.length - (field.selectionEnd - field.selectionStart || 0) + event.data.length > field.maxLength) {
+          const line = document.getElementById("feedback-" + field.name);
+          if (line) { line.textContent = "Maximum " + field.maxLength + " characters. Extra text will not be added."; line.classList.add("field-error"); }
+          else { feedback(field, "Maximum " + field.maxLength + " characters. Extra text will not be added."); document.getElementById("feedback-" + field.name).classList.add("field-error"); }
+        }
+      });
+    }
+    const platform = gameSubmission.querySelector('input[name="platform"]');
+    const platformStatus = gameSubmission.querySelector("#platform-feedback");
+    const checkPlatforms = (warn = true) => {
+      const selected = !!gameSubmission.querySelector('input[name="platform"]:checked');
+      platform.setCustomValidity(selected ? "" : "Select at least one supported platform.");
+      platformStatus.textContent = selected ? "" : warn ? "Select at least one supported platform." : "";
+      platformStatus.classList.toggle("field-error", !selected && warn);
+    };
+    for (const field of gameSubmission.querySelectorAll('input[name="platform"]')) field.addEventListener("change", () => checkPlatforms());
+    platform.addEventListener("invalid", () => checkPlatforms());
+    checkPlatforms(false);
+    const website = gameSubmission.elements.namedItem("official_url");
+    const store = gameSubmission.elements.namedItem("store_url");
+    const status = gameSubmission.elements.namedItem("status");
+    const releaseFeedback = gameSubmission.querySelector("#release-link-feedback");
+    function checkRelease(warn = false) {
+      const missing = status.value === "Released" && !website.value.trim() && !store.value.trim();
+      // Keep native URL validation separate from this cross-field requirement.
+      if (missing && warn) {
+        releaseFeedback.textContent = "Released games require an official website or store page.";
+        releaseFeedback.classList.add("field-error");
+      } else {
+        releaseFeedback.textContent = "";
+        releaseFeedback.classList.remove("field-error");
+      }
+      return !missing;
+    }
+    for (const field of [website, store, status]) {
+      field.addEventListener("change", () => checkRelease(true));
+      field.addEventListener("input", () => checkRelease(false));
+    }
+    website.addEventListener("blur", () => checkRelease(true));
+    store.addEventListener("blur", () => checkRelease(true));
+    const permission = gameSubmission.elements.namedItem("permission");
+    permission.addEventListener("change", () => feedback(permission, permission.checked ? "" : "Confirm permission to submit this game.", !permission.checked));
+    permission.addEventListener("invalid", () => feedback(permission, "Confirm permission to submit this game.", true));
+    gameSubmission.addEventListener("submit", event => {
+      if (!checkRelease(true)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        website.focus();
+      }
+    });
+  }
   const canvasBlob = (canvas, type, quality) => new Promise(resolve => canvas.toBlob(resolve, type, quality));
   async function fitImage(file) {
     if (!mediaTypes.has(file.type)) throw new Error("Choose a PNG, JPEG or WebP image.");
-    if (file.size > maxOriginal) throw new Error("Original image exceeds 20 MiB. Resize it first.");
+    if (file.size > maxOriginal) throw new Error("Original image exceeds 5 MB. Choose a smaller file.");
     if (file.size <= maxStored) return file;
     let bitmap;
     try {
@@ -99,10 +199,51 @@ if (gameSubmission instanceof HTMLFormElement) {
       throw new Error("Could not compress the image to 512 KiB. Choose a smaller image.");
     } finally { bitmap?.close(); }
   }
+  // Validate and prepare each file as soon as it is selected.
+  const pending = new Map();
+  const prepared = new WeakMap();
+  function refreshSubmit() {
+    if (active) submitButton.disabled = busy || pending.size > 0;
+  }
+  async function prepareSelected(input) {
+    const original = input.files?.[0];
+    const ticket = {};
+    pending.delete(input);
+    prepared.delete(input);
+    if (!original) { feedback(input, ""); refreshSubmit(); return; }
+    if (original.size > maxOriginal || !mediaTypes.has(original.type)) {
+      feedback(input, original.size > maxOriginal ? "File is " + (original.size / 1000000).toFixed(2) + " MB. Maximum 5 MB. Select a smaller file." : "Choose PNG, JPEG or WebP.", true);
+      refreshSubmit();
+      return;
+    }
+    pending.set(input, ticket);
+    feedback(input, "Checking image…");
+    refreshSubmit();
+    try {
+      // Decode even small images to catch corrupt files before submission.
+      if (original.size <= maxStored) {
+        const bitmap = await createImageBitmap(original);
+        const tooLarge = bitmap.width * bitmap.height > 40000000;
+        bitmap.close();
+        if (tooLarge) throw new Error("Image resolution is too large. Resize it first.");
+      }
+      const fitted = await fitImage(original);
+      if (pending.get(input) !== ticket || input.files?.[0] !== original) return;
+      prepared.set(input, {original, fitted});
+      feedback(input, fitted === original ? "Image accepted (" + Math.ceil(original.size / 1024) + " KiB)." : "Image accepted. Will be compressed to " + Math.ceil(fitted.size / 1024) + " KiB.");
+    } catch (error) {
+      if (pending.get(input) === ticket) feedback(input, error instanceof Error ? error.message : "Unable to process image.", true);
+    } finally {
+      if (pending.get(input) === ticket) pending.delete(input);
+      refreshSubmit();
+    }
+  }
+  if (active) for (const input of fileInputs) input.addEventListener("change", () => prepareSelected(input));
   gameSubmission.addEventListener("submit", async event => {
     if (ready) { ready = false; return; }
     event.preventDefault();
-    if (busy) return;
+    if (busy || pending.size) return;
+    if (errors.size) { const field = errors.values().next().value; field.reportValidity(); return; }
     if (!gameSubmission.querySelector('input[name="platform"]:checked')) {
       showUploadStatus("Select at least one supported platform.", true);
       gameSubmission.querySelector('input[name="platform"]')?.focus();
@@ -118,7 +259,8 @@ if (gameSubmission instanceof HTMLFormElement) {
         if (!original) continue;
         currentLabel = input.closest("label").childNodes[0].textContent.trim();
         showUploadStatus("Checking " + currentLabel.toLowerCase() + "…");
-        const fitted = await fitImage(original);
+        const cached = prepared.get(input);
+        const fitted = cached?.original === original ? cached.fitted : await fitImage(original);
         replacements.push({ input, fitted });
       }
       for (const { input, fitted } of replacements) {
@@ -135,7 +277,7 @@ if (gameSubmission instanceof HTMLFormElement) {
       showUploadStatus(currentLabel + ": " + (error instanceof Error ? error.message : "Unable to process this image."), true);
     } finally {
       busy = false;
-      submitButton.disabled = false;
+      refreshSubmit();
     }
   });
 }

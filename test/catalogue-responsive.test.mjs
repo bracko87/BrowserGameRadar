@@ -82,6 +82,16 @@ test("approved Coming Soon catalogue is responsive and links to profiles safely"
         await page.locator('[name="official_url"]').fill("https://example.invalid");
         await page.locator('[name="email"]').fill("compression@example.invalid");
         await page.locator('[name="permission"]').check();
+        await page.locator('[name="official_url"]').fill("http://example.invalid");
+        await page.locator('[name="official_url"]').blur();
+        assert.match(await page.locator("#feedback-official_url").textContent(), /HTTPS/);
+        await page.locator('[name="official_url"]').fill("https://example.invalid");
+        assert.equal(await page.locator("#feedback-official_url").textContent(), "");
+        await page.locator('[name="upload_cover"]').setInputFiles({name:"too-big.png",mimeType:"image/png",buffer:Buffer.alloc(5000001)});
+        assert.match(await page.locator("#feedback-upload_cover").textContent(), /Maximum 5 MB/);
+        assert.equal(await page.locator('[name="upload_cover"]').getAttribute("aria-invalid"), "true");
+        await page.locator('[name="upload_cover"]').setInputFiles([]);
+        assert.equal(await page.locator('[name="upload_cover"]').getAttribute("aria-invalid"), null);
         const original=await page.evaluate(async()=>{
           const c=document.createElement("canvas");c.width=1200;c.height=1000;
           const ctx=c.getContext("2d"),im=ctx.createImageData(c.width,c.height);
@@ -90,10 +100,12 @@ test("approved Coming Soon catalogue is responsive and links to profiles safely"
           ctx.putImageData(im,0,0);
           const blob=await new Promise(r=>c.toBlob(r,"image/png"));
           const input=document.querySelector('[name="upload_cover"]');
-          const dt=new DataTransfer();dt.items.add(new File([blob],"large.png",{type:"image/png"}));input.files=dt.files;
+          const dt=new DataTransfer();dt.items.add(new File([blob],"large.png",{type:"image/png"}));input.files=dt.files;input.dispatchEvent(new Event("change",{bubbles:true}));
           return blob.size;
         });
-        assert.ok(original>524288);
+        assert.ok(original>524288 && original<=5000000);
+        await page.waitForFunction(()=>document.querySelector("#feedback-upload_cover")?.textContent.includes("Image accepted"));
+        assert.match(await page.locator("#feedback-upload_cover").textContent(), /compressed/);
         const response=page.waitForResponse(r=>r.url()===origin+"/submit"&&r.request().method()==="POST");
         await page.getByRole("button",{name:"Save local test submission"}).click();
         assert.equal((await response).status(),201);
