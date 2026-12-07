@@ -26,10 +26,10 @@ async function publish(db:D1Database,id:string,hosted=false){
  let slug=slugBase;
  let replaceOwner=false;
  if(hosted){
-   const existing=await db.prepare("SELECT g.id,g.slug,d.official_url,d.platform_owned FROM games g JOIN public_game_details d ON d.game_id=g.id WHERE lower(g.title)=lower(?) OR (d.official_url IS NOT NULL AND d.official_url=?) LIMIT 2").bind(row.title,d.officialUrl||d.storeUrl||"").all<{id:string;slug:string;official_url:string|null;platform_owned:number}>();
+   const existing=await db.prepare("SELECT g.id,g.slug,g.title,d.official_url,d.platform_owned FROM games g JOIN public_game_details d ON d.game_id=g.id WHERE lower(g.title)=lower(?) OR (d.official_url IS NOT NULL AND d.official_url=?) LIMIT 2").bind(row.title,d.officialUrl||d.storeUrl||"").all<{id:string;slug:string;title:string;official_url:string|null;platform_owned:number}>();
    if(existing.results.length){
      const old=existing.results[0];
-     if(existing.results.length!==1||old.platform_owned!==1||!old.id.startsWith("owner-")||(old.official_url!==null&&old.official_url!==(d.officialUrl||d.storeUrl||null)))return show("<p>Conflicting existing listing. Resolve it before approval; nothing has been changed.</p>",409);
+     if(existing.results.length!==1||old.title.toLowerCase()!==row.title.toLowerCase()||old.platform_owned!==1||!old.id.startsWith("owner-")||(old.official_url!==null&&old.official_url!==(d.officialUrl||d.storeUrl||null)))return show("<p>Conflicting existing listing. Resolve it before approval; nothing has been changed.</p>",409);
      gameId=old.id;slug=old.slug;replaceOwner=true;
    }
  }

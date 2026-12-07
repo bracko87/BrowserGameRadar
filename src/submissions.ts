@@ -178,6 +178,12 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
       }
       return result("Submission already received","A matching submission already exists.",409);
     }
+    if(guest){
+      // Release abandoned uploads only after the verification link has expired.
+      await db.prepare("DELETE FROM game_submissions WHERE public_guest=1 AND status='pending_email' AND verification_expires<? AND NOT EXISTS (SELECT 1 FROM submission_publications p WHERE p.submission_id=game_submissions.id)").bind(Math.floor(Date.now()/1000)-86400*6).run();
+      const capacity=await db.prepare("SELECT count(*) AS pending FROM game_submissions s WHERE s.public_guest=1 AND s.status IN ('pending_email','pending_review') AND NOT EXISTS (SELECT 1 FROM submission_publications p WHERE p.submission_id=s.id)").first<{pending:number}>();
+      if(!capacity||capacity.pending>=50)return result("Submission queue is full","Please try again after the administrator has reviewed existing submissions.",503);
+    }
     const token=guest?await tokenFor(guest,id):null;
     try {
       await db.batch([db.prepare("INSERT INTO game_submissions (id,dedupe_key,title,developer,contact_email,details_json,submitted_by_account_id,receipt_hash,intake_kind,public_guest,verification_hash,verification_expires) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,key,input.title,input.developer,input.email,JSON.stringify(input.details),identity?.id ?? null,receipt ? await receiptDigest(receipt) : null,hosted ? "owner_beta" : "local_test",guest?1:0,token?await receiptDigest(token):null,guest?Math.floor(Date.now()/1000)+86400:null),

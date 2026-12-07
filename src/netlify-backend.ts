@@ -11,6 +11,8 @@ function secure(response:Response) {
  headers.set("Cache-Control","private, no-store");
  headers.set("X-Robots-Tag","noindex, nofollow");
  headers.set("X-Content-Type-Options","nosniff");
+ headers.set("Referrer-Policy","no-referrer");
+ headers.set("X-Frame-Options","DENY");
  return new Response(response.body,{status:response.status,headers});
 }
 async function equal(a:string,b:string) {
@@ -19,7 +21,7 @@ async function equal(a:string,b:string) {
  return diff===0;
 }
 type BackendEnv={DB:D1Database;BGR_GATEWAY_KEY?:string}&GuestEnv;
-export async function backendFetch(request:Request,env:BackendEnv) {
+export async function backendFetch(request:Request,env:BackendEnv,providerFetch:typeof fetch=fetch) {
  const url=new URL(request.url);
  if(url.origin!=="https://api.browsergameradar.com")return secure(new Response("Not found",{status:404}));
  const key=env.BGR_GATEWAY_KEY;
@@ -42,7 +44,7 @@ export async function backendFetch(request:Request,env:BackendEnv) {
  if(isOwner)headers.set("authorization","Basic "+btoa("owner:"+key));
  const internal=new Request(target.href,{method:request.method,headers,body:request.method==="POST"?request.body:null});
  try{
-  const guest=guestConfig(env,request.headers.get("x-bgr-public-origin")??"",key);
+  const guest=guestConfig(env,request.headers.get("x-bgr-public-origin")??"",key,providerFetch);
   if(route==="/submit"||route==="/verify-submission"){
     if(guest){
       if(route==="/verify-submission")return secure(await verifyGuest(internal,env.DB,guest));
@@ -58,4 +60,4 @@ export async function backendFetch(request:Request,env:BackendEnv) {
   return secure(await worker.fetch(internal,{DB:env.DB,PUBLIC_PREVIEW:"disabled",SUBMISSIONS_PILOT:"disabled",ACCOUNTS_PILOT:"disabled",LOCAL_REVIEW_ADMIN_KEY:"disabled"}));
  }catch{return secure(new Response("Backend temporarily unavailable",{status:503}));}
 }
-export default {fetch:backendFetch} satisfies ExportedHandler<BackendEnv>;
+export default {fetch(request,env){return backendFetch(request,env);}} satisfies ExportedHandler<BackendEnv>;
