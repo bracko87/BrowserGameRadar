@@ -43,7 +43,9 @@
         }
       ],
       "assets": {
-        "directory": "./public"
+        "directory": "./public",
+        "binding": "ASSETS",
+        "run_worker_first": true
       },
       "vars": {
         "PUBLIC_PREVIEW": "disabled",

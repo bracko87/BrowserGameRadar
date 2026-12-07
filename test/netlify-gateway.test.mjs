@@ -45,3 +45,11 @@ test("normal owner login, session, forwarded form and logout",async()=>{
  assert.equal((await gateway(req("/games",{},preview))).status,200);
  assert.equal(calls.at(-1).options.headers.get("x-bgr-owner"),"0");
 });
+
+test("legacy hosting retains its assets binding while Netlify backend stays asset-free", async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const config=JSON.parse(await readFile(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
+ assert.deepEqual(config.env.production.assets,{"directory":"./public","binding":"ASSETS","run_worker_first":true});
+ assert.equal(config.env.netlify_backend.assets,undefined);
+ assert.equal(config.env.production.d1_databases[0].database_id,config.env.netlify_backend.d1_databases[0].database_id);
+});

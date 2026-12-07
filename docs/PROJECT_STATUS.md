@@ -70,3 +70,6 @@ NEXUS-024 adds an isolated integration test through the actual gateway, backend 
 
 ### NEXUS-024 Netlify build correction
 Netlify reported TS2345 at src/netlify-backend.ts:45 when forwarding a constructed Request to worker.fetch. Explicitly widened the shared router's request parameter to Request (standard HTTP request) instead of the contextual incoming Cloudflare request inferred through ExportedHandler. The router does not read request.cf. No unsafe assertion, authentication bypass, or database change. Await Netlify typecheck/build and existing integration test execution for verification.
+
+### NEXUS-024 restore legacy assets configuration
+Netlify build at 380147e passed the previous request-type check but reported TS2339 (ProductionEnv.ASSETS missing). Root cause: the migration copied production configuration shallowly and removed asset binding fields from the shared nested object while preparing the asset-free backend. Restored the exact pre-migration production assets configuration from fc25e5d. The separate Netlify backend still has no assets block; existing database bindings and domains are unchanged. Added config regression test to Netlify build tests. Await fresh Netlify build for confirmation; no Cloudflare deployment or database migration performed.
