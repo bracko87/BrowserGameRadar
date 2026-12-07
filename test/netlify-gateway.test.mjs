@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createGateway} from "../netlify/functions/site.mjs";
+const origin="https://www.browsergameradar.com", preview="https://bgr-staging.netlify.app";
+const key="a".repeat(64),password="b".repeat(48);
+const env={BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password,BGR_PREVIEW_ORIGIN:preview};
+const req=(path,options={},host=origin)=>new Request(host+path,options);
+const post=(path,data,cookie="",host=origin,source=host)=>req(path,{method:"POST",headers:{origin:source,cookie},body:new URLSearchParams(data)},host);
+test("owner gateway denies unauthorized, spoofed, malformed and cross-origin access",async()=>{
+ let calls=0;const gateway=createGateway(env,async()=>{calls++;return new Response("backend");});
+ assert.equal((await gateway(req("/submit"))).headers.get("location"),"/owner-login?next=%2Fsubmit");
+ assert.equal((await gateway(req("/review-admin",{headers:{"x-bgr-owner":"1","x-bgr-gateway-key":key}}))).status,303);
+ assert.equal((await gateway(post("/submit",{title:"not allowed"}))).status,401);
+ assert.equal((await gateway(post("/owner-login",{password},"",origin,"https://other.invalid"))).status,403);
+ assert.equal((await gateway(post("/owner-login",{password:"wrong"}))).status,401);
+ assert.equal((await gateway(req("/submit",{}, "https://unapproved.netlify.app"))).status,421);
+ assert.equal((await createGateway({})(req("/submit"))).status,503);
+ assert.equal(calls,0);
+});
+test("normal owner login, session, forwarded form and logout",async()=>{
+ let now=1000000;const calls=[];
+ const gateway=createGateway(env,async(url,options)=>{
+   calls.push({url,options});
+   return new Response("saved",{status:options.method==="POST"?201:200,headers:{"set-cookie":"upstream=not-allowed"}});
+ },()=>now);
+ const login=await gateway(post("/owner-login",{password,next:"/submit"},"",preview));
+ assert.equal(login.status,303);assert.equal(login.headers.get("location"),"/submit");
+ const setCookie=login.headers.get("set-cookie");
+ assert.match(setCookie,/Secure; HttpOnly; SameSite=Strict/);
+ const session=setCookie.split(";")[0];
+ const response=await gateway(req("/submit",{headers:{cookie:session}},preview));
+ assert.equal(response.status,200);assert.equal(response.headers.get("set-cookie"),null);
+ assert.equal(calls[0].url,"https://api.browsergameradar.com/submit");
+ assert.equal(calls[0].options.headers.get("x-bgr-owner"),"1");
+ assert.equal(calls[0].options.headers.get("x-bgr-gateway-key"),key);
+ assert.equal(calls[0].options.headers.get("cookie"),null);
+ assert.equal((await gateway(post("/submit",{email:"owner@example.com"},session,preview))).status,201);
+ assert.equal(calls[1].options.headers.get("origin"),origin);
+ assert.match(new TextDecoder().decode(calls[1].options.body),/owner%40example.com/);
+ assert.equal((await gateway(post("/review-admin",{action:"publish"},session,preview,"https://other.invalid"))).status,403);
+ const invalid=await gateway(req("/review-admin",{headers:{cookie:session+"0"}},preview));assert.equal(invalid.status,303);
+ const logout=await gateway(post("/owner-logout",{},session,preview));assert.match(logout.headers.get("set-cookie"),/Max-Age=0/);
+ now+=8*60*60+1;
+ assert.equal((await gateway(req("/submit",{headers:{cookie:session}},preview))).status,303);
+ assert.equal((await gateway(req("/games",{},preview))).status,200);
+ assert.equal(calls.at(-1).options.headers.get("x-bgr-owner"),"0");
+});

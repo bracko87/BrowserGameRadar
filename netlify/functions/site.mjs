@@ -1,0 +1,108 @@
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+
+const CANONICAL="https://www.browsergameradar.com";
+const BACKEND="https://api.browsergameradar.com";
+const COOKIE="__Host-bgr-owner";
+const lifetime=8*60*60;
+const maxBody=3*1024*1024;
+const hash=(key,value)=>createHmac("sha256",key).update(value).digest("hex");
+function equal(a,b){
+ if(typeof a!=="string"||typeof b!=="string")return false;
+ const x=Buffer.from(a),y=Buffer.from(b);
+ return x.length===y.length&&timingSafeEqual(x,y);
+}
+function secure(response){
+ const headers=new Headers(response.headers);
+ headers.set("Cache-Control","private, no-store");
+ headers.set("Referrer-Policy","no-referrer");
+ headers.set("X-Robots-Tag","noindex, nofollow");
+ headers.set("X-Content-Type-Options","nosniff");
+ headers.set("X-Frame-Options","DENY");
+ headers.delete("www-authenticate");
+ return new Response(response.body,{status:response.status,headers});
+}
+const message=(text,status)=>new Response(text,{status,headers:{"Content-Type":"text/plain; charset=utf-8"}});
+const redirect=(path,cookie)=>new Response(null,{status:303,headers:{Location:path,...(cookie?{"Set-Cookie":cookie}:{})}});
+const nextPath=value=>value==="/review-admin"?"/review-admin":"/submit";
+const cookie=(value,age)=>COOKIE+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+age;
+function validSession(request,password,now){
+ const found=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+"="));
+ if(found.length!==1)return false;
+ const token=found[0].slice(COOKIE.length+1),parts=token.split(".");
+ if(parts.length!==3||!/^\d{1,12}$/.test(parts[0])||!/^[a-f0-9]{32}$/.test(parts[1])||!/^[a-f0-9]{64}$/.test(parts[2]))return false;
+ const expires=Number(parts[0]);
+ return expires>now&&expires<=now+lifetime&&equal(parts[2],hash(password,"bgr-owner-session-v1:"+parts[0]+"."+parts[1]));
+}
+function loginPage(next,error="",status=200){
+ // next is an allowlisted relative route and the error is a fixed message.
+ return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Owner login | BrowserGameRadar</title><link rel="stylesheet" href="/styles.css"></head><body><header class="site-header"><div class="wrap header-inner"><a href="/">Browser Game Radar</a></div></header><main class="wrap interior"><h1>Administrator login</h1><p>Sign in to test real game submissions and review the publication queue. Public submissions and registration are not open yet.</p><form method="post" action="/owner-login" class="card info-panel submission-preview"><input type="hidden" name="next" value="'+next+'"><label>Password <input type="password" name="password" required maxlength="256" autocomplete="current-password"></label>'+(error?'<p role="alert">'+error+'</p>':'')+'<button class="button primary" type="submit">Sign in</button></form><p><a href="/">Return to homepage</a></p></main></body></html>',{status,headers:{"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});
+}
+async function boundedBody(request,limit){
+ const claimed=Number(request.headers.get("content-length")||0);
+ if(claimed>limit)throw new Error("too-large");
+ if(!request.body)return new Uint8Array();
+ const reader=request.body.getReader(),chunks=[];let total=0;
+ try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>limit){await reader.cancel();throw new Error("too-large");}chunks.push(value);}}
+ finally{reader.releaseLock();}
+ const body=new Uint8Array(total);let offset=0;for(const chunk of chunks){body.set(chunk,offset);offset+=chunk.length;}return body;
+}
+
+export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math.floor(Date.now()/1000)){
+ return async request=>{
+  const url=new URL(request.url),path=url.pathname.replace(/\/+$/,"")||"/";
+  // A single explicitly configured Netlify staging origin may access the same
+  // protected beta before DNS cutover. No arbitrary deploy-preview origins.
+  const allowed=[CANONICAL];
+  if(env.BGR_PREVIEW_ORIGIN&&/^https:\/\/[a-z0-9-]+\.netlify\.app$/.test(env.BGR_PREVIEW_ORIGIN))allowed.push(env.BGR_PREVIEW_ORIGIN);
+  if(!allowed.includes(url.origin))return secure(message("Use the configured BrowserGameRadar website.",421));
+  if(!["GET","HEAD","POST"].includes(request.method))return secure(message("Method not allowed",405));
+  if(request.method==="POST"&&request.headers.get("origin")!==url.origin)return secure(message("Request blocked.",403));
+  const gatewayKey=env.BGR_GATEWAY_KEY, password=env.BGR_OWNER_PASSWORD;
+  if(!/^[a-f0-9]{64}$/.test(gatewayKey??""))return secure(message("Website backend is not configured. Contact the administrator.",503));
+  const privateRoute=["/submit","/review-admin","/owner-login","/owner-logout"].includes(path);
+  const ownerConfigured=typeof password==="string"&&/^[a-f0-9]{48,128}$/.test(password);
+  if(privateRoute&&!ownerConfigured)return secure(message("Owner login is not configured. Contact the administrator.",503));
+  const now=clock();
+  const owner=ownerConfigured&&validSession(request,password,now);
+  if(path==="/owner-login"){
+   if(request.method==="GET")return secure(loginPage(nextPath(url.searchParams.get("next"))));
+   if(request.method!=="POST")return secure(message("Method not allowed",405));
+   if(!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return secure(message("Invalid form",400));
+   let data;
+   try{data=new URLSearchParams(new TextDecoder().decode(await boundedBody(request,4096)));}catch{return secure(message("Invalid form",400));}
+   const supplied=data.get("password")??"",next=nextPath(data.get("next"));
+   // Compare fixed-length HMAC digests, not the password itself.
+   if(data.getAll("password").length!==1||!equal(hash(password,"login:"+supplied),hash(password,"login:"+password)))return secure(loginPage(next,"Incorrect password.",401));
+   const payload=(now+lifetime)+"."+randomBytes(16).toString("hex");
+   return secure(redirect(next,cookie(payload+"."+hash(password,"bgr-owner-session-v1:"+payload),lifetime)));
+  }
+  if(path==="/owner-logout"){
+   if(request.method!=="POST")return secure(message("Method not allowed",405));
+   return secure(redirect("/",cookie("",0)));
+  }
+  if(privateRoute&&!owner)return secure(request.method==="POST"?message("Sign in before submitting.",401):redirect("/owner-login?next="+encodeURIComponent(nextPath(path))));
+  if(request.method==="POST"&&!["/submit","/review-admin"].includes(path))return secure(message("Method not allowed",405));
+  const target=new URL(BACKEND);target.pathname=url.pathname;target.search=url.search;
+  const headers=new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-owner":owner?"1":"0"});
+  for(const name of ["accept","content-type"]){const v=request.headers.get(name);if(v)headers.set(name,v);}
+  let body;
+  if(request.method==="POST"){
+   headers.set("origin",CANONICAL);
+   try{body=await boundedBody(request,maxBody);}catch{return secure(message("Combined upload exceeds 3 MiB. Check the image compression results.",413));}
+  }
+  try{
+   const response=await upstreamFetch(target.href,{method:request.method,headers,body,redirect:"manual",signal:AbortSignal.timeout(25000)});
+   const out=new Headers(response.headers);
+   // Never forward upstream cookies, transport encoding, or authentication challenges.
+   for(const name of ["set-cookie","www-authenticate","content-encoding","content-length","transfer-encoding","connection"])out.delete(name);
+   if(out.has("location")){
+    const dest=new URL(out.get("location"),CANONICAL);
+    if(dest.origin!==CANONICAL&&dest.origin!==BACKEND)return secure(message("Invalid backend redirect",502));
+    out.set("location",dest.pathname+dest.search+dest.hash);
+   }
+   return secure(new Response(response.body,{status:response.status,headers:out}));
+  }catch{return secure(message("Website backend temporarily unavailable.",503));}
+ };
+}
+export default createGateway();
+export const config={path:"/*",preferStatic:true};

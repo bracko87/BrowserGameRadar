@@ -8,14 +8,17 @@
   },
   "packageManager": "npm@11.21.3",
   "scripts": {
-    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to .wrangler/local",
+    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to .wrangler/local --var PUBLIC_PREVIEW:enabled --var SUBMISSIONS_PILOT:enabled --var ACCOUNTS_PILOT:enabled",
     "db:migrate": "wrangler d1 migrations apply DB --local --persist-to .wrangler/local",
     "typecheck": "wrangler types worker-configuration.d.ts && tsc --noEmit",
     "build": "wrangler deploy --dry-run --outdir dist",
     "test": "node --test test/infrastructure.test.mjs test/homepage.test.mjs test/public-interface.test.mjs test/approved-catalogue.test.mjs test/submission-intake.test.mjs test/accounts.test.mjs test/ownership.test.mjs test/local-publication.test.mjs test/hosted-beta.test.mjs",
     "db:preview": "wrangler d1 migrations apply DB --local --persist-to .wrangler/preview && wrangler d1 execute DB --local --persist-to .wrangler/preview --file fixtures/catalog-preview.sql",
     "dev:preview": "wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to .wrangler/preview --var PUBLIC_PREVIEW:enabled",
-    "test:browser": "node --test test/responsive.test.mjs test/catalogue-responsive.test.mjs"
+    "test:browser": "node --test test/responsive.test.mjs test/catalogue-responsive.test.mjs",
+    "build:netlify": "npm run typecheck && npm run test:netlify",
+    "test:netlify": "node --test test/netlify-gateway.test.mjs",
+    "deploy:backend": "wrangler deploy --env netlify_backend"
   },
   "devDependencies": {
     "playwright": "1.65.2",

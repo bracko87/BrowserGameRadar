@@ -1,5 +1,7 @@
 # BrowserGameRadar
 
+**Current architecture transition:** see [NEXUS-024 Netlify setup](docs/NEXUS-024-NETLIFY.md). Netlify becomes the public host; a dedicated Cloudflare Worker retains the existing D1 database connection. Until staging passes, the old Cloudflare apex/www deployment remains the fallback. Standard local commands: `npm ci`, `npm run db:migrate`, `npm run dev`. The older preview and direct production deployment instructions below are retained for existing environments and rollback, not the new daily deployment workflow.
+
 BrowserGameRadar is an international browser-game directory for discovery, community voting and developer cross-promotion. Players visit verified official game websites to play. Project Nexus is the internal project name.
 
 The website includes editorial picks, platform promotions, a searchable directory with list/grid views and 25-game pages, game profiles, category pages, release discovery and ranking views. The launch target is 100 verified games, with expansion to 500+.

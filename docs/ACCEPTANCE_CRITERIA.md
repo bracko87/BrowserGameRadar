@@ -64,3 +64,6 @@ NEXUS-003 local acceptance covers configuration and local execution. Account-lev
 
 ## NEXUS-023 owner beta gate
 Pass typecheck, dry-run, local tests and browser tests before deployment. Apply only numbered production migrations; preserve existing owner listings. Verify HTTPS canonical redirect, unauthorized submission/admin denied, authenticated form accepts real contact and rejects .invalid, approved real owner listing retains existing slug and no duplicate, image display, rejection and noindex. No public registration, verification email or external user intake until separate security acceptance.
+
+## NEXUS-024
+Run typecheck, existing API/browser suites, gateway tests and backend dry-run; verify real Netlify staging and separate backend. Anonymous protected routes must not reach submission or review; direct backend access rejected without gateway key. Confirm ordinary owner login, valid session, upload and real D1 storage, manual approval with no duplicated owner game, logout, existing games/data preserved. Only then merge main and switch apex/www DNS; verify TLS and automatic builds. No migration of synthetic data, new subscriptions, or unrestricted public intake.

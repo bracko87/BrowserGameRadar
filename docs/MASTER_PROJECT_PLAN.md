@@ -2,7 +2,7 @@
 
 Build a professional international platform for browser, PC, mobile and console game discovery, voting and developer partnerships. Publish 100 verified listings at launch and plan capacity for 500+. English is the initial product language. German legal pages are a launch requirement. Games run at their official destinations.
 
-Keep additional monthly operating costs at zero. Use GitHub for source control, Cloudflare Workers Free for hosting and D1 Free as the proposed database. Paid Supabase, subscriptions and automatic upgrades are out of scope. Paid infrastructure requires explicit owner approval. The owner registered browsergameradar.com. Use the existing Free zone and the canonical HTTPS www origin for the hosted preview.
+Keep additional monthly operating costs at zero. Use GitHub for source control, Netlify Free for website hosting, a Cloudflare Worker for the D1 backend, and the existing D1 Free database (NEXUS-024; migration subject to acceptance). Paid Supabase, subscriptions and automatic upgrades are out of scope. Paid infrastructure requires explicit owner approval. The owner registered browsergameradar.com. Use the existing Free zone and the canonical HTTPS www origin for the hosted preview.
 
 ## Package dependencies
 
@@ -57,3 +57,5 @@ Store development lifecycle separately from listing approval and website verific
 | NEXUS-011C | Release and news notifications | NEXUS-011B |
 
 Platform, genre, online/offline and business model are distinct classifications. Guest and registered submissions are free and enter moderation; contact details are private. Only verified owners can manage published profiles and news. Keep preview protections until acceptance. No synthetic traffic, votes or sponsored influence on rankings. No paid services without owner approval.
+
+| NEXUS-024 | Netlify/GitHub workflow and protected hosted beta cutover | NEXUS-023, validated staging |
