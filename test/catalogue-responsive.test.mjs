@@ -106,6 +106,17 @@ test("approved Coming Soon catalogue is responsive and links to profiles safely"
         assert.ok(original>524288 && original<=5000000);
         await page.waitForFunction(()=>document.querySelector("#feedback-upload_cover")?.textContent.includes("Image accepted"));
         assert.match(await page.locator("#feedback-upload_cover").textContent(), /compressed/);
+        const state=await page.evaluate(()=>{
+          const form=document.querySelector("#submission-preview");
+          const original=form.elements.namedItem("upload_cover").files[0];
+          const encoded=new FormData(form).get("upload_cover");
+          return {invalid:[...form.elements].filter(el=>el.willValidate&&!el.validity.valid).map(el=>({name:el.name,message:el.validationMessage})), originalSize:original.size, encodedSize:encoded.size, encodedType:encoded.type, disabled:form.querySelector('button[type="submit"]').disabled};
+        });
+        assert.deepEqual(state.invalid,[],JSON.stringify(state));
+        assert.equal(state.disabled,false);
+        assert.equal(state.originalSize,original);
+        assert.ok(state.encodedSize>0&&state.encodedSize<=524288,JSON.stringify(state));
+        assert.ok(["image/png","image/jpeg","image/webp"].includes(state.encodedType));
         const response=page.waitForResponse(r=>r.url()===origin+"/submit"&&r.request().method()==="POST");
         await page.getByRole("button",{name:"Save local test submission"}).click();
         assert.equal((await response).status(),201);

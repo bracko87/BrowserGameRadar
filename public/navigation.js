@@ -57,7 +57,6 @@ if (gameSubmission instanceof HTMLFormElement) {
   const submitButton = gameSubmission.querySelector('button[type="submit"]');
   const message = gameSubmission.querySelector("#submission-upload-status");
   let busy = false;
-  let ready = false;
   function showUploadStatus(text, error = false) {
     message.hidden = false;
     message.textContent = text;
@@ -240,45 +239,53 @@ if (gameSubmission instanceof HTMLFormElement) {
     }
   }
   if (active) for (const input of fileInputs) input.addEventListener("change", () => prepareSelected(input));
-  gameSubmission.addEventListener("submit", async event => {
-    if (ready) { ready = false; return; }
-    event.preventDefault();
-    if (busy || pending.size) return;
-    if (errors.size) { const field = errors.values().next().value; field.reportValidity(); return; }
-    if (!gameSubmission.querySelector('input[name="platform"]:checked')) {
-      showUploadStatus("Select at least one supported platform.", true);
-      gameSubmission.querySelector('input[name="platform"]')?.focus();
+  // Keep the normal browser submission path. Replace image entries during
+  // formdata construction, rather than recursively calling requestSubmit
+  // inside the original submit event (which can be ignored by the browser).
+  gameSubmission.addEventListener("formdata", event => {
+    for (const input of fileInputs) {
+      const original = input.files?.[0];
+      const cached = prepared.get(input);
+      if (original && cached?.original === original) {
+        event.formData.set(input.name, cached.fitted, cached.fitted.name);
+      }
+    }
+  });
+  gameSubmission.addEventListener("submit", event => {
+    if (!active || event.defaultPrevented) return;
+    if (busy || pending.size) { event.preventDefault(); return; }
+    if (errors.size) {
+      event.preventDefault();
+      errors.values().next().value.reportValidity();
       return;
     }
-    busy = true;
-    submitButton.disabled = true;
-    const replacements = [];
-    let currentLabel = "Image";
-    try {
-      for (const input of fileInputs) {
-        const original = input.files?.[0];
-        if (!original) continue;
-        currentLabel = input.closest("label").childNodes[0].textContent.trim();
-        showUploadStatus("Checking " + currentLabel.toLowerCase() + "…");
-        const cached = prepared.get(input);
-        const fitted = cached?.original === original ? cached.fitted : await fitImage(original);
-        replacements.push({ input, fitted });
-      }
-      for (const { input, fitted } of replacements) {
-        const transfer = new DataTransfer();
-        transfer.items.add(fitted);
-        input.files = transfer.files;
-      }
-      showUploadStatus("Images ready. Saving your game…");
-      ready = true;
-      submitButton.disabled = false;
-      gameSubmission.requestSubmit(submitButton);
-      ready = false;
-    } catch (error) {
-      showUploadStatus(currentLabel + ": " + (error instanceof Error ? error.message : "Unable to process this image."), true);
-    } finally {
-      busy = false;
+    const unprepared = fileInputs.filter(input => {
+      const file = input.files?.[0];
+      return file && prepared.get(input)?.original !== file;
+    });
+    if (unprepared.length) {
+      event.preventDefault();
+      busy = true;
       refreshSubmit();
+      showUploadStatus("Checking selected images…");
+      Promise.all(unprepared.map(prepareSelected)).then(() => {
+        busy = false;
+        refreshSubmit();
+        if (errors.size || pending.size) {
+          showUploadStatus("Check the highlighted image fields.", true);
+          return;
+        }
+        // A separate browser task ensures the previous submit event is finished.
+        setTimeout(() => gameSubmission.requestSubmit(submitButton), 0);
+      }).catch(() => {
+        busy = false;
+        refreshSubmit();
+        showUploadStatus("Unable to prepare selected images.", true);
+      });
+      return;
     }
+    showUploadStatus("Images ready. Saving your game…");
+    // Allow native validation and multipart navigation; formdata uses the
+    // prepared files without changing the displayed original selections.
   });
 }
