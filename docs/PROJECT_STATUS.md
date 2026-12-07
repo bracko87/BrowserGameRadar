@@ -36,3 +36,6 @@ Added paired migration 0007, local synthetic player/developer registration, salt
 
 ### NEXUS-006C developer ownership requests (review branch)
 Added paired migration 0008 and authenticated local developer routes for private submissions, pending claims and verified-owned game listings. Registered submissions derive account ID and email from session, not form input. Guest receipt is generated once and stored only as a SHA-256 digest; an account with matching synthetic email can request a claim, never transfer ownership. Existing published games can be claimed for manual review. Ownership rows are separate; no grant/edit/publication endpoints exist. The production hard-disabled account/intake gates apply. Tests authored, not executed. Real contact verification, administrator review, ownership proof verification, account recovery and production acceptance remain pending.
+
+### Local review correction
+Owner's Windows typecheck found TS2741 in TextDecoder options; explicitly supplied ignoreBOM: false. Dry-run build passed. Local review migrations were declined at Wrangler confirmation, so the resulting HTTP 503 is consistent with missing schema. Reapply local migrations with confirmation, import approved catalogue locally, and repeat typecheck and runtime tests. No production changes.

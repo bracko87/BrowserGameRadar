@@ -40,7 +40,7 @@ export async function readForm(request: Request) {
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   let decoded: string;
-  try { decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  try { decoded = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes); }
   catch { throw new InvalidSubmission("Invalid form encoding."); }
   return new URLSearchParams(decoded);
 }
