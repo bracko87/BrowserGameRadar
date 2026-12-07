@@ -74,7 +74,7 @@ async function submissionInput(request:Request) {
   if(new TextEncoder().encode(form.toString()).length>maxBytes)throw new InvalidSubmission("Submission text is too large.");
   return {form,media};
 }
-export function validateSubmission(form: URLSearchParams) {
+export function validateSubmission(form: URLSearchParams, hosted = false) {
   const names: Record<string,string> = {title:"Game title",developer:"Developer / studio",short_description:"Short description",description:"Full description",languages:"Supported languages",release_period:"Release date",email:"Contact email",official_url:"Official website",store_url:"Store page",video_url:"Video URL",logo_url:"Logo URL",cover_url:"Cover URL",screenshot_1:"Screenshot 1 URL",screenshot_2:"Screenshot 2 URL",screenshot_3:"Screenshot 3 URL",permission:"Ownership confirmation"};
   const field = (name: string, max: number, required = false) => {
     const values = form.getAll(name);
@@ -115,7 +115,8 @@ export function validateSubmission(form: URLSearchParams) {
   const email = field("email",254,true).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InvalidSubmission("Enter a valid contact email.");
   // Local pilot deliberately accepts synthetic contacts only.
-  if (!email.endsWith(".invalid")) throw new InvalidSubmission("Use a synthetic email ending in .invalid for this local pilot.");
+  if (!hosted && !email.endsWith(".invalid")) throw new InvalidSubmission("Use a synthetic email ending in .invalid for this local pilot.");
+  if (hosted && email.endsWith(".invalid")) throw new InvalidSubmission("Enter a real contact email for the hosted beta.");
   const genre = choice("genre",submissionGenres);
   const platforms = choices("platform",submissionPlatforms,true);
   const status = choice("status",submissionStatuses);
@@ -150,34 +151,35 @@ export async function receiptDigest(value: string) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
   return Array.from(digest,byte=>byte.toString(16).padStart(2,"0")).join("");
 }
-export async function receiveSubmission(request: Request, db: D1Database, identity?: SubmissionIdentity) {
+export async function receiveSubmission(request: Request, db: D1Database, identity?: SubmissionIdentity, hosted = false) {
   if (request.headers.get("origin") !== new URL(request.url).origin) {
-    return result("Submission blocked","Submit from the local game submission page.",403);
+    return result("Submission blocked","Submit from the game submission page.",403);
   }
   try {
     const {form,media} = await submissionInput(request);
     // Account identity is taken exclusively from the authenticated session.
     if (identity) form.set("email", identity.email);
-    const input = validateSubmission(form);
-    const keyBytes = new TextEncoder().encode(JSON.stringify([input.email,input.title.normalize("NFKC").toLowerCase()]));
+    const input = validateSubmission(form, hosted);
+    const keyBytes = new TextEncoder().encode(JSON.stringify([...(hosted ? ["owner_beta"] : []),input.email,input.title.normalize("NFKC").toLowerCase()]));
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",keyBytes));
     const key = Array.from(digest,byte=>byte.toString(16).padStart(2,"0")).join("");
-    const receipt = identity ? null : Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,"0")).join("");
+    const receipt = identity || hosted ? null : Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,"0")).join("");
     const id=crypto.randomUUID();
     const existing=await db.prepare("SELECT id FROM game_submissions WHERE dedupe_key=?").bind(key).first();
-    if(existing)return result("Submission already received","A matching local test submission already exists.",409);
+    if(existing)return result("Submission already received","A matching submission already exists.",409);
     try {
-      await db.batch([db.prepare("INSERT INTO game_submissions (id,dedupe_key,title,developer,contact_email,details_json,submitted_by_account_id,receipt_hash) VALUES (?,?,?,?,?,?,?,?)").bind(id,key,input.title,input.developer,input.email,JSON.stringify(input.details),identity?.id ?? null,receipt ? await receiptDigest(receipt) : null),
+      await db.batch([db.prepare("INSERT INTO game_submissions (id,dedupe_key,title,developer,contact_email,details_json,submitted_by_account_id,receipt_hash,intake_kind) VALUES (?,?,?,?,?,?,?,?,?)").bind(id,key,input.title,input.developer,input.email,JSON.stringify(input.details),identity?.id ?? null,receipt ? await receiptDigest(receipt) : null,hosted ? "owner_beta" : "local_test"),
         ...media.map(m=>db.prepare("INSERT INTO submission_media(id,submission_id,slot,mime,data) VALUES (?,?,?,?,?)").bind(m.id,id,m.slot,m.mime,m.data))]);
     } catch (error) {
-      if(await db.prepare("SELECT id FROM game_submissions WHERE dedupe_key=?").bind(key).first()) return result("Submission already received","A matching local test submission already exists.",409);
+      if(await db.prepare("SELECT id FROM game_submissions WHERE dedupe_key=?").bind(key).first()) return result("Submission already received","A matching submission already exists.",409);
       throw error;
     }
+    if(hosted) return page("Submission received", '<div class="wrap interior"><h1>Submission received</h1><p>Your game and images were saved to the hosted database. Your contact address is private. No verification email has been sent; owner review is required before publication.</p><p><a class="button primary" href="/review-admin">Review submission</a> <a href="/games">Browse games</a></p></div>',201);
     const message = "Your synthetic submission is stored privately and is pending email verification. No email was sent and no game was published. You can now review and publish it locally using the local review administrator.";
     if (receipt) return page("Test submission received", '<div class="wrap interior"><h1>Test submission received</h1><p>'+message+'</p><p>Save this one-time claim receipt privately. It allows a developer to request a claim, not to gain ownership.</p><code id="claim-receipt" style="overflow-wrap:anywhere">'+receipt+'</code><p><a href="/review-admin">Local review administrator</a> · <a href="/submit">Return to submission</a></p></div>',201);
     return page("Test submission received", '<div class="wrap interior"><h1>Test submission received</h1><p>'+message+'</p><a href="/developer/games">My submissions</a></div>',201);
   } catch (error) {
     if (error instanceof InvalidSubmission) return result("Check your submission",error.message,400);
-    return result("Submission unavailable","The local submission could not be stored. Try again later.",503);
+    return result("Submission unavailable","The submission could not be stored. Try again later.",503);
   }
 }

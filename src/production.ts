@@ -1,4 +1,5 @@
 import worker from "./worker";
+import { hostedBeta } from "./hosted-beta";
 
 const apexHost = "browsergameradar.com";
 const canonicalHost = "www.browsergameradar.com";
@@ -16,6 +17,9 @@ export default {
         headers: { Location: url.href, "X-Robots-Tag": indexingDirective },
       });
     }
+
+    const beta=await hostedBeta(request,env.DB,(env as Cloudflare.ProductionEnv & {HOSTED_BETA_KEY?:string}).HOSTED_BETA_KEY);
+    if(beta)return beta;
 
     // Worker-first routing makes the canonical redirect apply to assets as well as pages.
     if (request.method === "GET" || request.method === "HEAD") {

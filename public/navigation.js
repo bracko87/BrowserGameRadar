@@ -49,6 +49,7 @@ menu?.addEventListener("keydown", (event) => {
 // Never send the uncompressed original to the Worker.
 const gameSubmission = document.querySelector("#submission-preview");
 if (gameSubmission instanceof HTMLFormElement) {
+  const hosted = gameSubmission.dataset.hosted === "true";
   const maxStored = 512 * 1024;
   const maxOriginal = 5_000_000;
   const mediaTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -101,7 +102,7 @@ if (gameSubmission instanceof HTMLFormElement) {
     let error = "";
     if (!value && field.required && showMissing) error = "This field is required.";
     else if (field.maxLength >= 0 && field.value.length > field.maxLength) error = "Maximum " + field.maxLength + " characters.";
-    else if (value && field.type === "email" && (field.validity.typeMismatch || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || !value.toLowerCase().endsWith(".invalid"))) error = "For local testing, enter a valid email ending in .invalid.";
+    else if (value && field.type === "email" && (field.validity.typeMismatch || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || (hosted ? value.toLowerCase().endsWith(".invalid") : !value.toLowerCase().endsWith(".invalid")))) error = hosted ? "Enter a valid real contact email." : "For local testing, enter a valid email ending in .invalid.";
     else if (value && field.type === "url") {
       try {
         const u = new URL(value);

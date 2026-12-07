@@ -61,3 +61,6 @@ NEXUS-003 local acceptance covers configuration and local execution. Account-lev
 | --- | --- |
 | NEXUS-003K | Free zone and parking record cutover verified. Production dry run passes and the approved Worker deploys against the existing EU D1 on both custom hostnames. |
 | NEXUS-003L | Hosted HTTP and desktop/mobile tests pass, preview indexing and fixture isolation are verified, post-deployment plan and D1 counts confirmed, and deployment evidence pushed to main. |
+
+## NEXUS-023 owner beta gate
+Pass typecheck, dry-run, local tests and browser tests before deployment. Apply only numbered production migrations; preserve existing owner listings. Verify HTTPS canonical redirect, unauthorized submission/admin denied, authenticated form accepts real contact and rejects .invalid, approved real owner listing retains existing slug and no duplicate, image display, rejection and noindex. No public registration, verification email or external user intake until separate security acceptance.
