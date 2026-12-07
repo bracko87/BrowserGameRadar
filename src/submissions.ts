@@ -7,14 +7,14 @@ export const submissionModels = ["Free to play","Free without purchases","One-ti
 export const submissionModes = ["Single-player","Multiplayer","Online","Offline"] as const;
 
 const maxBytes = 24 * 1024;
-class InvalidSubmission extends Error {}
+export class InvalidSubmission extends Error {}
 
 export function submissionPilot(request: Request, preview: string, setting: string) {
   const host = new URL(request.url).hostname;
   return preview === "enabled" && setting === "enabled" && ["127.0.0.1","localhost","[::1]"].includes(host);
 }
 
-async function readForm(request: Request) {
+export async function readForm(request: Request) {
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/x-www-form-urlencoded") {
     throw new InvalidSubmission("Unsupported submission format.");
   }
