@@ -156,6 +156,7 @@ export async function communityRoute(request:Request,db:D1Database,account:Hoste
   if(path==="/account/settings"){
    if(request.method==="GET")return view("Account settings",'<p>Email: '+esc(account.email)+' (verified)</p><p>Your sign-in email is your account identity. Contact the administrator if it needs to change.</p><form class="card info-panel submission-preview" method="post" action="/account/settings">'+input("Display name","display_name",account.display_name,80)+button("Save settings")+'</form>');
    const form=await readForm(request),name=field(form,"display_name",80);
+   if(/[\r\n\t]/.test(name))throw new InvalidSubmission("Enter a single-line display name.");
    await db.prepare("UPDATE accounts SET display_name=? WHERE id=?").bind(name,account.id).run();return go("/account");
   }
   if(path==="/game/reaction"&&request.method==="POST"){
@@ -197,5 +198,5 @@ export async function communityPublic(request:Request,db:D1Database,account:Host
 export async function accountNavigation(response:Response,account:HostedAccount|null){
  if(!account||!response.headers.get("content-type")?.startsWith("text/html"))return response;
  const html=await response.text();
- return new Response(html.replaceAll('<a href="/login">Login</a><a class="register" href="/register">Register</a>','<a class="register" href="/account">My Game Radar</a><a href="/account/notifications">Notifications</a>'),{status:response.status,headers:response.headers});
+ return new Response(html.replaceAll('<a href="/submit">Submit Game</a><a href="/login">Login</a><a class="register" href="/register">Register</a>','<a href="/developer/submit">Submit Game</a><a class="register" href="/account">My Game Radar</a><a href="/account/notifications">Notifications</a>').replace('<a class="hero-submit" href="/submit">','<a class="hero-submit" href="/developer/submit">'),{status:response.status,headers:response.headers});
 }

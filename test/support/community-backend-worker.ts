@@ -1,0 +1,22 @@
+// Isolated test entry only. Mail captured in process memory; not deployed.
+import {backendFetch} from "../../src/netlify-backend";
+const key="a".repeat(64);
+const messages:{to:string[];subject:string;text:string;reply_to?:string}[]=[];
+const providerFetch:typeof fetch=async(input,init)=>{
+ const url=typeof input==="string"?input:input instanceof URL?input.href:input.url;
+ if(url!=="https://api.resend.com/emails")return new Response("Unexpected network",{status:400});
+ const body=JSON.parse(String(init?.body));
+ messages.push(body);
+ return Response.json({id:"synthetic-"+messages.length});
+};
+export default {async fetch(request:Request,env:Env){
+ const u=new URL(request.url);
+ // Test runner calls this loopback-only fixture to inspect simulated mail.
+ if(u.pathname==="/__test-mail"){
+  if(!["localhost","127.0.0.1"].includes(u.hostname))return new Response("Not found",{status:404});
+  return Response.json(messages);
+ }
+ const target=new URL("https://api.browsergameradar.com");
+ target.pathname=u.pathname;target.search=u.search;
+ return backendFetch(new Request(target.href,request),{DB:env.DB,BGR_GATEWAY_KEY:key,BGR_PUBLIC_INTAKE:"enabled",BGR_ACCOUNTS_LIVE:"enabled",BGR_RESEND_API_KEY:"re_synthetic",BGR_MAIL_FROM:"sender@example.com",BGR_ADMIN_EMAIL:"administrator@example.com"},providerFetch);
+}};

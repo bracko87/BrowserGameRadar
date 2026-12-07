@@ -173,7 +173,7 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     if(existing){
       if(guest){
         await notifyAdministrator(db,guest,existing.id);
-        return guestPage("Submission already received","Thank you. Your submission has already been received. Our administrator will contact you by email about the review if needed.",202);
+        return guestPage("Submission already received",identity?"Your matching submission has already been received. View its status in My Game Radar.":"Thank you. Your submission has already been received. Our administrator will contact you by email about the review if needed.",202);
       }
       return result("Submission already received","A matching submission already exists.",409);
     }

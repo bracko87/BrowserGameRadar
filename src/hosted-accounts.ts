@@ -76,6 +76,7 @@ export async function hostedAuth(request:Request,db:D1Database,config:GuestConfi
   }
   if(path==="/account/confirm"){
    const token=field(form,"token",64),name=field(form,"display_name",80,false)||"Radar member";
+   if(/[\r\n\t]/.test(name))throw new InvalidSubmission("Enter a single-line display name.");
    if(!/^[a-f0-9]{64}$/.test(token))return hostedMessage("Invalid link","Request a new sign-in link.",400);
    const link=await db.prepare("DELETE FROM account_email_links WHERE token_hash=? AND expires_at>? RETURNING email").bind(await receiptDigest(token),now()).first<{email:string}>();
    if(!link)return hostedMessage("Link expired or used","Request a new sign-in link.",410);

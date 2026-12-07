@@ -92,3 +92,21 @@ test("configured administrator email is required with password",async()=>{
  assert.equal((await gateway(req("/admin-media/"+"a".repeat(36)))).status,303);
  assert.equal((await gateway(req("/admin-media/"+"a".repeat(36),{headers:{cookie:login.headers.get("set-cookie").split(";")[0]}}))).status,200);
 });
+
+test("user sessions are narrowly forwarded and cannot impersonate owner",async()=>{
+ const token="c".repeat(64),session="__Host-bgr-user="+token;
+ const calls=[];
+ const gateway=createGateway(env,async(url,options)=>{
+  calls.push({url,headers:options.headers});
+  return new Response(null,{status:303,headers:{Location:"/account","Set-Cookie":session+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=604800"}});
+ });
+ const confirm=await gateway(post("/account/confirm",{token}));
+ assert.equal(confirm.status,303);
+ assert.match(confirm.headers.get("set-cookie"),/^__Host-bgr-user=/);
+ const profile=await gateway(req("/games",{headers:{cookie:session+"; unrelated=secret","x-bgr-owner":"1"}}));
+ assert.equal(profile.headers.get("set-cookie"),null);
+ assert.equal(calls.at(-1).headers.get("cookie"),session);
+ assert.equal(calls.at(-1).headers.get("x-bgr-owner"),"0");
+ assert.equal((await gateway(req("/review-admin",{headers:{cookie:session}}))).status,303);
+ assert.equal((await gateway(post("/internal/admin-email-check",{}))).status,404);
+});
