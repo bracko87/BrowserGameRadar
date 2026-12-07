@@ -272,7 +272,7 @@ if (gameSubmission instanceof HTMLFormElement) {
       if (response.status !== 201 && response.status !== 202) {
         throw new Error(detail || "Submission could not be completed (HTTP " + response.status + "). Please try again.");
       }
-      if (!heading || !detail) throw new Error("Unexpected submission response. Check your email before retrying.");
+      if (!heading || !detail) throw new Error("Unexpected submission response. Please contact the administrator before retrying.");
       // Construct a safe confirmation from text only; never inject returned HTML.
       const confirmation = document.createElement("section");
       confirmation.className = "card info-panel submission-success";
@@ -289,14 +289,11 @@ if (gameSubmission instanceof HTMLFormElement) {
       const paragraph = document.createElement("p");
       paragraph.textContent = detail;
       const next = document.createElement("p");
-      next.textContent = "Once your email is verified, our team will review your submission and contact you if more information is needed.";
-      const reminder = document.createElement("p");
-      reminder.className = "submission-success-reminder";
-      reminder.textContent = "Can't find the verification email? Please check your spam or junk folder.";
+      next.textContent = "No further action is required. We will contact you by email about the review.";
       const link = document.createElement("a");
       link.href = "/games";
       link.textContent = "Browse games";
-      content.append(title, paragraph, next, reminder, link);
+      content.append(title, paragraph, next, link);
       confirmation.append(icon, content);
       gameSubmission.replaceWith(confirmation);
       confirmation.focus();

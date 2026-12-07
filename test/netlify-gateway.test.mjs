@@ -82,3 +82,13 @@ test("browser form pages retain origin without leaking verification token paths"
   assert.equal((await gateway(req(path,{method:"POST",body:new URLSearchParams()}))).status,403);
  }
 });
+
+test("configured administrator email is required with password",async()=>{
+ const gateway=createGateway({...env,BGR_ADMIN_EMAIL:"administrator@example.com"},async()=>new Response("backend"));
+ assert.match(await (await gateway(req("/owner-login"))).text(),/Administrator email/);
+ assert.equal((await gateway(post("/owner-login",{password}))).status,401);
+ assert.equal((await gateway(post("/owner-login",{email:"other@example.com",password}))).status,401);
+ const login=await gateway(post("/owner-login",{email:"administrator@example.com",password}));assert.equal(login.status,303);
+ assert.equal((await gateway(req("/admin-media/"+"a".repeat(36)))).status,303);
+ assert.equal((await gateway(req("/admin-media/"+"a".repeat(36),{headers:{cookie:login.headers.get("set-cookie").split(";")[0]}}))).status,200);
+});

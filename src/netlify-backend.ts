@@ -3,6 +3,7 @@ import worker from "./worker";
 import { hostedBeta } from "./hosted-beta";
 import { receiptDigest, receiveSubmission } from "./submissions";
 import { submissionPage } from "./public-pages";
+import { hostedReviewAdmin, privateReviewMedia } from "./review-admin";
 import { guestConfig, guestPage, verifyGuest, type GuestEnv } from "./guest-intake";
 
 const canonical="https://www.browsergameradar.com";
@@ -30,7 +31,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
  if(!/^[a-f0-9]{64}$/.test(supplied)||!await equal(supplied,key))return secure(new Response("Not found",{status:404}));
  const route=url.pathname.replace(/\/+$/,"");
  const isOwner=request.headers.get("x-bgr-owner")==="1";
- if(route==="/review-admin"&&!isOwner)return secure(new Response("Owner login required",{status:403}));
+ if((route==="/review-admin"||route.startsWith("/admin-media/"))&&!isOwner)return secure(new Response("Owner login required",{status:403}));
  if(!["GET","HEAD","POST"].includes(request.method))return secure(new Response("Method not allowed",{status:405}));
  if(request.method==="POST"&&(request.headers.get("origin")!==canonical||!["/submit","/review-admin","/verify-submission"].includes(route)))return secure(new Response("Request blocked",{status:403}));
  const target=new URL(canonical);target.pathname=url.pathname;target.search=url.search;
@@ -45,6 +46,9 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
  const internal=new Request(target.href,{method:request.method,headers,body:request.method==="POST"?request.body:null});
  try{
   const guest=guestConfig(env,request.headers.get("x-bgr-public-origin")??"",key,providerFetch);
+  if(route==="/review-admin")return secure(await hostedReviewAdmin(internal,env.DB,guest??undefined));
+  const privateMedia=/^\/admin-media\/([a-f0-9-]{36})$/.exec(route);
+  if(privateMedia&&request.method==="GET")return secure(await privateReviewMedia(env.DB,privateMedia[1]));
   if(route==="/submit"||route==="/verify-submission"){
     if(guest){
       if(route==="/verify-submission")return secure(await verifyGuest(internal,env.DB,guest));
@@ -52,7 +56,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
       if(request.method==="POST")return secure(await receiveSubmission(internal,env.DB,undefined,true,guest));
       return secure(new Response("Method not allowed",{status:405}));
     }
-    if(!isOwner||route==="/verify-submission")return secure(guestPage("Submit your game","Public submissions are not open yet. Email verification configuration is being completed. No administrator login is required for guest submissions.",503));
+    if(!isOwner||route==="/verify-submission")return secure(guestPage("Submit your game","Public submissions are not open yet. Administrator notification configuration is being completed. No administrator login is required for guest submissions.",503));
     // Preserve the existing owner-only acceptance path until public configuration is ready.
   }
   const result=await hostedBeta(internal,env.DB,key);

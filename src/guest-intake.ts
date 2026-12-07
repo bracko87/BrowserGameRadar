@@ -30,39 +30,31 @@ export async function tokenFor(config:GuestConfig,id:string) {
  const data=await crypto.subtle.sign("HMAC",k,new TextEncoder().encode("guest-verify-v1:"+id));
  return Array.from(new Uint8Array(data),b=>b.toString(16).padStart(2,"0")).join("");
 }
-async function mail(config:GuestConfig,to:string,subject:string,body:string,key:string) {
+export async function mail(config:GuestConfig,to:string,subject:string,body:string,key:string,replyTo?:string) {
  try{
-  const r=await config.send("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+config.mailKey,"Content-Type":"application/json","Idempotency-Key":key},body:JSON.stringify({from:config.from,to:[to],subject,text:body}),signal:AbortSignal.timeout(8000)});
+  const r=await config.send("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+config.mailKey,"Content-Type":"application/json","Idempotency-Key":key},body:JSON.stringify({from:config.from,to:[to],subject,text:body,...(replyTo?{reply_to:replyTo}:{})}),signal:AbortSignal.timeout(8000)});
   if(!r.ok)console.warn("BGR mail provider HTTP status:",r.status);
   return r.ok;
  }catch{console.warn("BGR mail provider request failed");return false;}
 }
-export async function sendVerification(db:D1Database,config:GuestConfig,id:string,email:string) {
- const row=await db.prepare("SELECT verification_sent_at,verification_expires FROM game_submissions WHERE id=? AND public_guest=1 AND status='pending_email'").bind(id).first<{verification_sent_at:string|null;verification_expires:number|null}>();
- if(!row||!row.verification_expires||row.verification_expires<=Math.floor(Date.now()/1000))return false;
- if(row.verification_sent_at)return true;
- const token=await tokenFor(config,id);
- const link=config.origin+"/verify-submission?token="+token;
- const sent=await mail(config,email,"Verify your BrowserGameRadar submission","Confirm your email to send your game to the review queue. Open this link and select Confirm email:\n\n"+link+"\n\nThe link expires in 24 hours. If you did not submit a game, ignore this message.","guest-verify/"+id);
- if(sent)await db.prepare("UPDATE game_submissions SET verification_sent_at=COALESCE(verification_sent_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?").bind(id).run();
+// The submitter's address is unverified. Only the configured administrator receives intake mail.
+export async function notifyAdministrator(db:D1Database,config:GuestConfig,id:string) {
+ const row=await db.prepare("SELECT title,admin_notice_sent_at FROM game_submissions WHERE id=? AND intake_kind='owner_beta' AND review_ready_at IS NOT NULL").bind(id).first<{title:string;admin_notice_sent_at:string|null}>();
+ if(!row)return false;
+ if(row.admin_notice_sent_at)return true;
+ const sent=await mail(config,config.admin,"BrowserGameRadar: new game submission","A game submission is waiting for your review. Contact information and game details are available in the private administrator panel:\n\n"+config.origin+"/review-admin\n\nThe submitted contact address has not necessarily been verified. Review ownership and official links before publishing.","guest-admin/"+id);
+ if(sent)await db.prepare("UPDATE game_submissions SET admin_notice_sent_at=COALESCE(admin_notice_sent_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?").bind(id).run();
  return sent;
 }
-export async function verifyGuest(request:Request,db:D1Database,config:GuestConfig) {
- if(request.method!=="GET"&&request.method!=="POST")return guestPage("Method not allowed","Use the email verification link.",405);
- if(request.method==="POST"&&request.headers.get("origin")!==new URL(request.url).origin)return guestPage("Request blocked","Open the original email link.",403);
- let token="";
- try{token=request.method==="GET"?new URL(request.url).searchParams.get("token")??"":(await readForm(request)).get("token")??"";}catch{return guestPage("Invalid link","Open the original email link.",400);}
- if(!/^[a-f0-9]{64}$/.test(token))return guestPage("Invalid link","Open the original email link.",400);
- const row=await db.prepare("SELECT id,status,verification_expires,admin_notice_sent_at FROM game_submissions WHERE verification_hash=? AND public_guest=1").bind(await receiptDigest(token)).first<{id:string;status:string;verification_expires:number;admin_notice_sent_at:string|null}>();
- if(!row||row.verification_expires<=Math.floor(Date.now()/1000)||!["pending_email","pending_review"].includes(row.status))return guestPage("Link unavailable","This link is invalid, expired or no longer active.",410);
- if(request.method==="GET")return guestPage("Confirm your email","Select Confirm email to send your game to the administrator for review.",200,'<form method="post" action="/verify-submission"><input type="hidden" name="token" value="'+escapeHtml(token)+'"><button class="button primary" type="submit">Confirm email</button></form>');
- await db.prepare("UPDATE game_submissions SET status='pending_review',email_verified_at=COALESCE(email_verified_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=? AND public_guest=1 AND status='pending_email' AND verification_expires>?").bind(row.id,Math.floor(Date.now()/1000)).run();
- const current=await db.prepare("SELECT status,admin_notice_sent_at FROM game_submissions WHERE id=?").bind(row.id).first<{status:string;admin_notice_sent_at:string|null}>();
- if(current?.status!=="pending_review")return guestPage("Link unavailable","This submission is no longer active.",410);
- if(!current.admin_notice_sent_at){
-  const sent=await mail(config,config.admin,"BrowserGameRadar: new verified game submission","A verified game submission is waiting for review. Sign in to your administrator queue:\n\n"+config.origin+"/review-admin\n\nReview the game details and confirm ownership and links before publishing.","guest-admin/"+row.id);
-  if(sent)await db.prepare("UPDATE game_submissions SET admin_notice_sent_at=COALESCE(admin_notice_sent_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?").bind(row.id).run();
-  if(!sent)return guestPage("Email verified","Your submission is in the review queue. The administrator notification could not be sent yet. You may reopen this link and confirm again to retry notification.");
- }
- return guestPage("Email verified","Your game is now awaiting administrator approval. It will not be published until reviewed.");
+export async function sendDecision(db:D1Database,config:GuestConfig,id:string) {
+ const row=await db.prepare("SELECT contact_email,decision_subject,decision_body,decision_sent_at FROM game_submissions WHERE id=? AND intake_kind='owner_beta' AND decision_body IS NOT NULL AND (status='rejected' OR EXISTS(SELECT 1 FROM submission_publications WHERE submission_id=game_submissions.id))").bind(id).first<{contact_email:string;decision_subject:string;decision_body:string;decision_sent_at:string|null}>();
+ if(!row)return false;
+ if(row.decision_sent_at)return true;
+ const sent=await mail(config,row.contact_email,row.decision_subject,row.decision_body,"review-decision/"+id,config.admin);
+ if(sent)await db.prepare("UPDATE game_submissions SET decision_sent_at=COALESCE(decision_sent_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?").bind(id).run();
+ return sent;
+}
+// Older email links are obsolete; they must never mutate or verify guest identities.
+export async function verifyGuest(_request:Request,_db:D1Database,_config:GuestConfig) {
+ return guestPage("No email verification required","Thank you for submitting your game. Our administrator will review it and contact you by email if needed.");
 }

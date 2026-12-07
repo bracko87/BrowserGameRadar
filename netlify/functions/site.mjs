@@ -36,9 +36,9 @@ function validSession(request,password,now){
  const expires=Number(parts[0]);
  return expires>now&&expires<=now+lifetime&&equal(parts[2],hash(password,"bgr-owner-session-v1:"+parts[0]+"."+parts[1]));
 }
-function loginPage(next,error="",status=200){
+function loginPage(next,error="",status=200,emailRequired=false){
  // next is an allowlisted relative route and the error is a fixed message.
- return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Owner login | BrowserGameRadar</title><link rel="stylesheet" href="/styles.css"></head><body><header class="site-header"><div class="wrap header-inner"><a href="/">Browser Game Radar</a></div></header><main class="wrap interior"><h1>Administrator login</h1><p>Sign in to review and publish game submissions. Visitors do not need administrator access.</p><form method="post" action="/owner-login" class="card info-panel submission-preview"><input type="hidden" name="next" value="'+next+'"><label>Password <input type="password" name="password" required maxlength="256" autocomplete="current-password"></label>'+(error?'<p role="alert">'+error+'</p>':'')+'<button class="button primary" type="submit">Sign in</button></form><p><a href="/">Return to homepage</a></p></main></body></html>',{status,headers:{"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});
+ return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Owner login | BrowserGameRadar</title><link rel="stylesheet" href="/styles.css"></head><body><header class="site-header"><div class="wrap header-inner"><a href="/">Browser Game Radar</a></div></header><main class="wrap interior"><h1>Administrator login</h1><p>Sign in to review and publish game submissions. Visitors do not need administrator access.</p><form method="post" action="/owner-login" class="card info-panel submission-preview"><input type="hidden" name="next" value="'+next+'">'+(emailRequired?'<label>Administrator email <input type="email" name="email" required maxlength="254" autocomplete="username"></label>':'')+'<label>Password <input type="password" name="password" required maxlength="256" autocomplete="current-password"></label>'+(error?'<p role="alert">'+error+'</p>':'')+'<button class="button primary" type="submit">Sign in</button></form><p><a href="/">Return to homepage</a></p></main></body></html>',{status,headers:{"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});
 }
 async function boundedBody(request,limit){
  const claimed=Number(request.headers.get("content-length")||0);
@@ -70,20 +70,21 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   if(request.method==="POST"&&request.headers.get("origin")!==url.origin)return secure(message("Request blocked.",403));
   const gatewayKey=env.BGR_GATEWAY_KEY, password=env.BGR_OWNER_PASSWORD;
   if(!/^[a-f0-9]{64}$/.test(gatewayKey??""))return secure(message("Website backend is not configured. Contact the administrator.",503));
-  const privateRoute=["/review-admin","/owner-login","/owner-logout"].includes(path);
+  const privateRoute=["/review-admin","/owner-login","/owner-logout"].includes(path)||path.startsWith("/admin-media/");
+  const adminEmail=(env.BGR_ADMIN_EMAIL??"").trim().toLowerCase();
   const ownerConfigured=typeof password==="string"&&/^[a-f0-9]{48,128}$/.test(password);
   if(privateRoute&&!ownerConfigured)return secure(message("Owner login is not configured. Contact the administrator.",503));
   const now=clock();
   const owner=ownerConfigured&&validSession(request,password,now);
   if(path==="/owner-login"){
-   if(request.method==="GET")return secure(loginPage(nextPath(url.searchParams.get("next"))));
+   if(request.method==="GET")return secure(loginPage(nextPath(url.searchParams.get("next")), "",200,!!adminEmail));
    if(request.method!=="POST")return secure(message("Method not allowed",405));
    if(!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return secure(message("Invalid form",400));
    let data;
    try{data=new URLSearchParams(new TextDecoder().decode(await boundedBody(request,4096)));}catch{return secure(message("Invalid form",400));}
    const supplied=data.get("password")??"",next=nextPath(data.get("next"));
    // Compare fixed-length HMAC digests, not the password itself.
-   if(data.getAll("password").length!==1||!equal(hash(password,"login:"+supplied),hash(password,"login:"+password)))return secure(loginPage(next,"Incorrect password.",401));
+   if((adminEmail&&(data.getAll("email").length!==1||!equal(hash(password,"email:"+(data.get("email")??"").trim().toLowerCase()),hash(password,"email:"+adminEmail))))||data.getAll("password").length!==1||!equal(hash(password,"login:"+supplied),hash(password,"login:"+password)))return secure(loginPage(next,"Incorrect login credentials.",401,!!adminEmail));
    const payload=(now+lifetime)+"."+randomBytes(16).toString("hex");
    return secure(redirect(next,cookie(payload+"."+hash(password,"bgr-owner-session-v1:"+payload),lifetime)));
   }

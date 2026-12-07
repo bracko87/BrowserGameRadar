@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {createHmac} from "node:crypto";
 import {localWorker} from "./support/local-worker.mjs";
 import {createGateway} from "../netlify/functions/site.mjs";
-test("anonymous game submission, verified email and administrator-only publication",{timeout:120000},async t=>{
+test("anonymous game submission, direct administrator notification and moderated publication",{timeout:120000},async t=>{
  const pilot=await localWorker(t);assert.match(pilot.migrate(),/0011_public_guest/);
  pilot.importCatalogue();
  const worker=await pilot.startWorker(false,false,false,"disabled","test/support/guest-backend-worker.ts");
@@ -19,7 +18,7 @@ test("anonymous game submission, verified email and administrator-only publicati
  const spam=await post("/submit",{...fields,website_confirm:"spam"});
  assert.equal(spam.status,400);
  assert.match(await spam.text(),/Submission rejected/);
- const receipt=await post("/submit",fields);assert.equal(receipt.status,201);assert.match(await receipt.text(),/Check your email for the verification link/);
+ const receipt=await post("/submit",fields);assert.equal(receipt.status,201);assert.match(await receipt.text(),/No email verification or account is required/);
  assert.doesNotMatch(await (await get("/games")).text(),/Guest sample game/);
  // Duplicate retries never create another row or publish a listing.
  assert.equal((await post("/submit",fields)).status,202);
@@ -28,24 +27,23 @@ test("anonymous game submission, verified email and administrator-only publicati
  const login=await post("/owner-login",{password,next:"/review-admin"});
  const cookie=login.headers.get("set-cookie").split(";")[0];
  const queue=await get("/review-admin",cookie),html=await queue.text();
- assert.match(html,/Awaiting email verification/);
+ assert.match(html,/Awaiting administrator review/);
+ assert.match(html,/Guest \(contact unverified\)/);
  const id=html.match(/name="id" value="([a-f0-9-]{36})"/)[1];
- assert.equal((await post("/review-admin",{action:"publish",confirm:"yes",id},cookie)).status,403);
- assert.equal((await post("/review-admin",{action:"publish",confirm:"yes",id})).status,401);
- const token=createHmac("sha256",key).update("guest-verify-v1:"+id).digest("hex");
- assert.equal((await get("/verify-submission?token="+token)).status,200);
- assert.equal((await post("/review-admin",{action:"publish",confirm:"yes",id},cookie)).status,403);
- const verified=await post("/verify-submission",{token});assert.equal(verified.status,200);assert.match(await verified.text(),/awaiting administrator approval/);
- assert.equal((await post("/verify-submission",{token})).status,200);
+ const decision={action:"publish",confirm:"yes",id,subject:"Game approved",reply:"Thank you. Your game is published."};
+ assert.equal((await post("/review-admin",decision)).status,401);
+ assert.equal((await post("/review-admin",{action:"publish",confirm:"yes",id},cookie)).status,400);
  assert.doesNotMatch(await (await get("/games")).text(),/Guest sample game/);
- const approval=await post("/review-admin",{action:"publish",confirm:"yes",id},cookie);
+ const approval=await post("/review-admin",decision,cookie);
  assert.equal(approval.status,201,await approval.text());
+ assert.match(await (await get("/review-admin",cookie)).text(),/Decision email — sent to provider/);
+ assert.equal((await post("/review-admin",decision,cookie)).status,409);
  const profile=await (await get("/games/guest-sample-game")).text();
  assert.match(profile,/Guest submission integration test/);assert.doesNotMatch(profile,/guest@example.com/);
  }finally{await worker.stop();}
  await pilot.withDatabase(async db=>{
-  const row=await db.prepare("SELECT public_guest,status,email_verified_at,verification_sent_at,admin_notice_sent_at FROM game_submissions WHERE public_guest=1").first();
-  assert.equal(row.status,"pending_review");assert.ok(row.email_verified_at&&row.verification_sent_at&&row.admin_notice_sent_at);
+  const row=await db.prepare("SELECT public_guest,status,email_verified_at,verification_sent_at,admin_notice_sent_at,review_ready_at,decision_sent_at FROM game_submissions WHERE public_guest=1").first();
+  assert.equal(row.status,"pending_email");assert.equal(row.email_verified_at,null);assert.equal(row.verification_sent_at,null);assert.ok(row.review_ready_at&&row.admin_notice_sent_at&&row.decision_sent_at);
   assert.equal((await db.prepare("SELECT count(*) AS n FROM games").first()).n,4);
  });
 });

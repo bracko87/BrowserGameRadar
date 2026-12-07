@@ -1,5 +1,5 @@
 import { escapeHtml, page } from "./pages";
-import { quota, tokenFor, sendVerification, guestPage, type GuestConfig } from "./guest-intake";
+import { quota, notifyAdministrator, guestPage, type GuestConfig } from "./guest-intake";
 
 export const submissionGenres = ["Management","Sports","Simulation","Strategy","RPG","MMO","Action","Adventure","Racing","Puzzle","Idle & Incremental","Survival","Casual","Sandbox","Other"] as const;
 export const submissionPlatforms = ["Browser","Windows PC","macOS","Linux","Android","iOS","PlayStation","Xbox","Nintendo Switch"] as const;
@@ -172,33 +172,27 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     const existing=await db.prepare("SELECT id FROM game_submissions WHERE dedupe_key=?").bind(key).first<{id:string}>();
     if(existing){
       if(guest){
-        const pending=await db.prepare("SELECT status,verification_expires FROM game_submissions WHERE id=? AND public_guest=1").bind(existing.id).first<{status:string;verification_expires:number|null}>();
-        if(pending?.status==="pending_email"){
-          if(!pending.verification_expires||pending.verification_expires<=Math.floor(Date.now()/1000))return result("Verification link expired","Your previous submission has an expired email link. Please contact the administrator to restart verification.",409);
-          if(!await sendVerification(db,guest,existing.id,input.email))return result("Email delivery unavailable","Your game is saved privately. Email delivery failed; retry this submission later without changing the title or contact email.",503);
-        }
-        return guestPage("Check your email","If this submission is awaiting verification, check your inbox for the confirmation link. An existing verified submission will remain in the review queue.",202);
+        await notifyAdministrator(db,guest,existing.id);
+        return guestPage("Submission already received","Thank you. Your submission has already been received. Our administrator will contact you by email about the review if needed.",202);
       }
       return result("Submission already received","A matching submission already exists.",409);
     }
     if(guest){
-      // Release abandoned uploads only after the verification link has expired.
-      await db.prepare("DELETE FROM game_submissions WHERE public_guest=1 AND status='pending_email' AND verification_expires<? AND NOT EXISTS (SELECT 1 FROM submission_publications p WHERE p.submission_id=game_submissions.id)").bind(Math.floor(Date.now()/1000)-86400*6).run();
+      // Direct guest submissions are not deleted merely because an old verification link expired.
       const capacity=await db.prepare("SELECT count(*) AS pending FROM game_submissions s WHERE s.public_guest=1 AND s.status IN ('pending_email','pending_review') AND NOT EXISTS (SELECT 1 FROM submission_publications p WHERE p.submission_id=s.id)").first<{pending:number}>();
       if(!capacity||capacity.pending>=50)return result("Submission queue is full","Please try again after the administrator has reviewed existing submissions.",503);
     }
-    const token=guest?await tokenFor(guest,id):null;
     try {
-      await db.batch([db.prepare("INSERT INTO game_submissions (id,dedupe_key,title,developer,contact_email,details_json,submitted_by_account_id,receipt_hash,intake_kind,public_guest,verification_hash,verification_expires) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,key,input.title,input.developer,input.email,JSON.stringify(input.details),identity?.id ?? null,receipt ? await receiptDigest(receipt) : null,hosted ? "owner_beta" : "local_test",guest?1:0,token?await receiptDigest(token):null,guest?Math.floor(Date.now()/1000)+86400:null),
+      await db.batch([db.prepare("INSERT INTO game_submissions (id,dedupe_key,title,developer,contact_email,details_json,submitted_by_account_id,receipt_hash,intake_kind,public_guest,review_ready_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(id,key,input.title,input.developer,input.email,JSON.stringify(input.details),identity?.id ?? null,receipt ? await receiptDigest(receipt) : null,hosted ? "owner_beta" : "local_test",guest?1:0,guest?new Date().toISOString():null),
         ...media.map(m=>db.prepare("INSERT INTO submission_media(id,submission_id,slot,mime,data) VALUES (?,?,?,?,?)").bind(m.id,id,m.slot,m.mime,m.data))]);
     } catch (error) {
       if(await db.prepare("SELECT id FROM game_submissions WHERE dedupe_key=?").bind(key).first()) return result("Submission already received","A matching submission already exists.",409);
       throw error;
     }
     if(guest){
-      const sent=await sendVerification(db,guest,id,input.email);
-      if(!sent)return result("Email delivery unavailable","Your game is saved privately, but email delivery failed. Retry this submission later without changing the title or contact email.",503);
-      return guestPage("Submission received","Check your email for the verification link. Your listing remains private until verification and administrator approval.",201);
+      // The private queue is authoritative. Email failure must not make a visitor resubmit.
+      await notifyAdministrator(db,guest,id);
+      return guestPage("Submission received","Thank you for submitting your game. Our administrator will review your submission and contact you by email about the decision. No email verification or account is required.",201);
     }
     if(hosted) return page("Submission received", '<div class="wrap interior"><h1>Submission received</h1><p>Your game and images were saved to the hosted database. Your contact address is private. No verification email has been sent; owner review is required before publication.</p><p><a class="button primary" href="/review-admin">Review submission</a> <a href="/games">Browse games</a></p></div>',201);
     const message = "Your synthetic submission is stored privately and is pending email verification. No email was sent and no game was published. You can now review and publish it locally using the local review administrator.";

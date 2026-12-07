@@ -6,7 +6,7 @@ const providerFetch:typeof fetch=async (input,init)=>{
  if(url==="https://api.resend.com/emails"){
   const body=JSON.parse(String(init?.body));
   const idempotency=new Headers(init?.headers).get("Idempotency-Key")??"";
-  if(idempotency.startsWith("guest-verify/")&&body.to[0]==="guest@example.com"&&body.text.includes("https://browsergameradar.netlify.app/verify-submission?token="))return Response.json({id:"synthetic-verification"});
+  if(idempotency.startsWith("review-decision/")&&body.to[0]==="guest@example.com"&&body.reply_to==="administrator@example.com")return Response.json({id:"synthetic-decision"});
   if(idempotency.startsWith("guest-admin/")&&body.to[0]==="administrator@example.com"&&body.text.includes("/review-admin"))return Response.json({id:"synthetic-admin-notice"});
   return new Response("Unexpected test email",{status:400});
  }

@@ -55,9 +55,9 @@ test("guest browser submits without CAPTCHA and keeps entered fields on failure"
   const success=page.locator(".submission-success");
   assert.equal(await success.getAttribute("role"),"status");
   assert.equal(await success.evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(234, 248, 239)");
-  assert.match(await success.innerText(),/verification link/);
-  assert.match(await success.innerText(),/review your submission/);
-  assert.match(await success.innerText(),/spam or junk folder/);
+  assert.match(await success.innerText(),/No email verification or account is required/);
+  assert.match(await success.innerText(),/No further action is required/);
+  assert.doesNotMatch(await success.innerText(),/verification link/);
   assert.equal(attempts,2);
   assert.deepEqual(externalRequests,[]);
   assert.equal(await form.count(),0);

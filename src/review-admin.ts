@@ -1,23 +1,47 @@
 import { escapeHtml, page } from "./pages";
 import { readForm, receiptDigest, submissionGenres, submissionPlatforms } from "./submissions";
 import { platformOptions } from "./catalog";
+import { notifyAdministrator, sendDecision, type GuestConfig } from "./guest-intake";
 
-type Row={id:string;title:string;developer:string;details_json:string;status:string;published_game:string|null;public_guest:number;email_verified_at:string|null;contact_email:string;admin_notice_sent_at:string|null};
+type Row={id:string;title:string;developer:string;details_json:string;status:string;published_game:string|null;public_guest:number;email_verified_at:string|null;contact_email:string;admin_notice_sent_at:string|null;review_ready_at:string|null;decision_subject:string|null;decision_body:string|null;decision_sent_at:string|null;submitted_by_account_id:string|null};
 type Details={shortDescription:string;description:string;platforms:string[];genre:string;additionalGenres:string[];model:string;modes:string[];languages:string;status:string;releasePeriod:string;officialUrl:string;storeUrl:string;videoUrl:string;logoUrl:string;coverUrl:string;screenshots:string[]};
-function screen(html:string,status=200,hosted=false){const title=hosted?"Administrator — hosted beta":"Local review administrator";return page(title,'<div class="wrap interior"><h1>'+title+'</h1><p class="card info-panel">'+(hosted?'Private owner beta. Approval publishes to the live catalogue. Confirm the official destination and permission manually. Guest submissions require verified email; older owner-only submissions require manual review.':'Isolated local test only. Approval publishes to this local catalogue without verifying real email or website ownership. Nothing is sent to production.')+'</p>'+html+'</div>',status);}
+function screen(html:string,status=200,hosted=false){const title=hosted?"Administrator Control Center":"Local review administrator";return page(title,'<div class="wrap interior"><h1>'+title+'</h1><p class="card info-panel">'+(hosted?'Review submissions, publish approved games and respond to developers. Guest contact addresses are unverified; confirm permission and official links before publication.':'Isolated local test only. Approval publishes to this local catalogue without verifying real email or website ownership. Nothing is sent to production.')+'</p>'+html+'</div>',status);}
 const keyField='<label>Local review key <input type="password" name="key" required autocomplete="off"></label>';
 function login(){return screen('<form method="post" action="/review-admin" class="card info-panel submission-preview">'+keyField+'<button class="button primary" name="action" value="list">Open submission queue</button></form>');}
 function form(id:string,hosted=false){return '<form method="post" action="/review-admin" class="submission-preview"><input type="hidden" name="id" value="'+escapeHtml(id)+'">'+(hosted?"":keyField)+'<label><input type="checkbox" name="confirm" value="yes" required> '+(hosted?"I reviewed this game, confirmed permission and the official destination, and authorize live publication or replacement of its existing owner listing.":"I reviewed this test listing and authorize local publication.")+'</label><button class="button primary" name="action" value="publish">'+(hosted?"Approve and publish":"Approve and publish locally")+'</button></form>';}
-async function queue(db:D1Database,hosted=false){
- const {results}=await db.prepare("SELECT s.id,s.title,s.developer,s.details_json,s.status,s.public_guest,s.email_verified_at,s.contact_email,s.admin_notice_sent_at,p.game_id AS published_game FROM game_submissions s LEFT JOIN submission_publications p ON p.submission_id=s.id WHERE s.intake_kind=? ORDER BY s.created_at DESC LIMIT 100").bind(hosted?"owner_beta":"local_test").all<Row>();
- return screen('<p><a href="/review-admin">Refresh queue</a> · <a href="/games">View catalogue</a></p>'+(results.length?results.map(r=>'<section class="card info-panel"><h2>'+escapeHtml(r.title)+'</h2><p>'+escapeHtml(r.developer)+(hosted?'<br>Contact: '+escapeHtml(r.contact_email)+(r.public_guest?' · '+(r.email_verified_at?'Email verified':'Awaiting email verification')+(r.email_verified_at&&!r.admin_notice_sent_at?' · Administrator notification pending':''):''):"")+' · '+(r.published_game?(hosted?'Published':'Published locally'):escapeHtml(r.status))+'</p><details><summary>Review submitted information</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(JSON.stringify(JSON.parse(r.details_json),null,2))+'</pre></details>'+(!r.published_game&&["pending_email","pending_review"].includes(r.status)?((!r.public_guest||r.email_verified_at)?form(r.id,hosted):'<p>Email verification required before approval.</p>')+(hosted?'<form method="post" action="/review-admin"><input type="hidden" name="id" value="'+escapeHtml(r.id)+'"><button class="button secondary" name="action" value="reject">Reject submission</button></form>':""):"")+'</section>').join(""):'<p>No submissions yet.</p>'),200,hosted);
+const rowColumns="s.id,s.title,s.developer,s.details_json,s.status,s.public_guest,s.email_verified_at,s.contact_email,s.admin_notice_sent_at,s.review_ready_at,s.decision_subject,s.decision_body,s.decision_sent_at,s.submitted_by_account_id,p.game_id AS published_game";
+function decisionTemplate(r:Row,approved:boolean) {
+ return approved
+ ? "Hello,\n\nThank you for submitting "+r.title+" to Browser Game Radar. Your game has been approved and is now published in our catalogue.\n\nThank you for sharing your game with us.\n\nBest regards,\nBrowser Game Radar"
+ : "Hello,\n\nThank you for submitting "+r.title+" to Browser Game Radar. Unfortunately, we cannot approve your submission at this time.\n\nReason / changes needed: [please explain]\n\nYou are welcome to contact us if you have questions.\n\nBest regards,\nBrowser Game Radar";
+}
+function decisionForm(r:Row,approved:boolean) {
+ return '<form method="post" action="/review-admin" class="submission-preview"><input type="hidden" name="id" value="'+escapeHtml(r.id)+'"><label>Email subject<input name="subject" required maxlength="200" value="'+escapeHtml((approved?"Game approved: ":"Game submission not approved: ")+r.title)+'"></label><label>Reply to developer<textarea name="reply" required rows="8" maxlength="4000">'+escapeHtml(decisionTemplate(r,approved))+'</textarea></label>'+(approved?'<label><input type="checkbox" name="confirm" value="yes" required> I reviewed permission and official links and authorize publication.</label>':'<label>Reason for rejection / missing information <textarea name="reason" required maxlength="1000" rows="2"></textarea></label>')+'<button class="button '+(approved?'primary':'secondary')+'" name="action" value="'+(approved?'publish':'reject')+'">'+(approved?'Approve, publish and email':'Reject and email')+'</button></form>';
+}
+function actionForm(id:string,action:string,label:string) {
+ return '<form method="post" action="/review-admin"><input type="hidden" name="id" value="'+escapeHtml(id)+'"><button class="button secondary" name="action" value="'+action+'">'+label+'</button></form>';
+}
+async function queue(db:D1Database,hosted=false) {
+ const {results}=await db.prepare("SELECT "+rowColumns+" FROM game_submissions s LEFT JOIN submission_publications p ON p.submission_id=s.id WHERE s.intake_kind=? ORDER BY s.created_at DESC LIMIT 100").bind(hosted?"owner_beta":"local_test").all<Row>();
+ const pending=results.filter(r=>!r.published_game&&["pending_email","pending_review"].includes(r.status)).length;
+ const summary=hosted?'<div class="admin-review-summary"><div class="card info-panel"><strong>'+pending+'</strong><p>Awaiting review</p></div><div class="card info-panel"><strong>'+results.filter(r=>r.published_game).length+'</strong><p>Published</p></div><div class="card info-panel"><strong>'+results.filter(r=>r.status==="rejected").length+'</strong><p>Rejected</p></div></div><p class="muted">Latest 100 submissions.</p>':"";
+ const cards=await Promise.all(results.map(async r=>{
+ const open=!r.published_game&&["pending_email","pending_review"].includes(r.status);
+ const label=r.published_game?"Published":r.status==="rejected"?"Rejected":open?"Awaiting administrator review":r.status;
+ const d=JSON.parse(r.details_json) as Details;
+ const media=hosted?await db.prepare("SELECT id,slot FROM submission_media WHERE submission_id=? ORDER BY slot").bind(r.id).all<{id:string;slot:string}>():null;
+ const preview=media?.results.length?'<div class="admin-review-media">'+media.results.map(m=>'<a href="/admin-media/'+escapeHtml(m.id)+'" target="_blank" rel="noopener"><img loading="lazy" src="/admin-media/'+escapeHtml(m.id)+'" alt="'+escapeHtml(m.slot)+'"><span>'+escapeHtml(m.slot.replaceAll("_"," "))+'</span></a>').join("")+'</div>':"";
+ const details=hosted?'<dl class="admin-review-details">'+Object.entries(d).filter(([k])=>k!=="permission").map(([k,v])=>'<dt>'+escapeHtml(k.replace(/([A-Z])/g," $1"))+'</dt><dd>'+escapeHtml(Array.isArray(v)?v.join(", "):String(v??""))+'</dd>').join("")+'</dl>': '<pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(JSON.stringify(d,null,2))+'</pre>';
+ return '<section class="card info-panel admin-review-item"><h2>'+escapeHtml(r.title)+'</h2><p><strong>'+escapeHtml(label)+'</strong> · '+escapeHtml(r.developer)+(hosted?'<br>Contact: '+escapeHtml(r.contact_email)+' · '+(r.submitted_by_account_id?'Registered developer':r.public_guest?'Guest (contact unverified)':'Owner submission'):'')+'</p><details '+(hosted&&open?'open':'')+'><summary>Review submitted information</summary>'+details+preview+'</details>'+(hosted&&open&&!r.admin_notice_sent_at&&r.public_guest?actionForm(r.id,"retry-notice","Send administrator notification"):"")+(open?(hosted?'<details><summary>Approve and reply</summary>'+decisionForm(r,true)+'</details><details><summary>Reject and reply</summary>'+decisionForm(r,false)+'</details>':form(r.id,false)):"")+(hosted&&r.decision_body?'<details><summary>Decision email — '+(r.decision_sent_at?'sent to provider':'not sent')+'</summary><p>'+escapeHtml(r.decision_subject??"")+'</p><pre style="white-space:pre-wrap">'+escapeHtml(r.decision_body)+'</pre>'+(!r.decision_sent_at?actionForm(r.id,"retry-decision","Retry decision email"):"")+'</details>':"")+'</section>';
+ }));
+ return screen('<p><a href="/review-admin">Refresh queue</a> · <a href="/games">View catalogue</a></p>'+summary+(cards.join("")||'<p>No submissions yet.</p>'),200,hosted);
 }
 function categorySlug(name:string){return name==="Idle & Incremental"?"idle-incremental":name.toLowerCase();}
-async function publish(db:D1Database,id:string,hosted=false){
+async function publish(db:D1Database,id:string,hosted=false,decision?:{subject:string;body:string},config?:GuestConfig){
  const show=(html:string,status=200)=>screen(html,status,hosted);
- const row=await db.prepare("SELECT s.id,s.title,s.developer,s.details_json,s.status,s.public_guest,s.email_verified_at,s.contact_email,s.admin_notice_sent_at,p.game_id AS published_game FROM game_submissions s LEFT JOIN submission_publications p ON p.submission_id=s.id WHERE s.id=? AND s.intake_kind=?").bind(id,hosted?"owner_beta":"local_test").first<Row>();
+ const row=await db.prepare("SELECT "+rowColumns+" FROM game_submissions s LEFT JOIN submission_publications p ON p.submission_id=s.id WHERE s.id=? AND s.intake_kind=?").bind(id,hosted?"owner_beta":"local_test").first<Row>();
  if(!row||!["pending_email","pending_review"].includes(row.status))return show("<p>Submission unavailable.</p>",404);
- if(row.public_guest&&(row.status!=="pending_review"||!row.email_verified_at))return show("<p>Guest email must be verified before approval.</p>",403);
+ if(row.public_guest&&!row.review_ready_at)return show("<p>Submission is not ready for review.</p>",403);
  if(row.published_game)return show('<p>Already published.</p><a href="/games">View catalogue</a>',409);
  const d=JSON.parse(row.details_json) as Details;
  if(!submissionGenres.some(x=>x===d.genre)||!d.platforms.every(p=>submissionPlatforms.some(x=>x===p)))return show("<p>Invalid stored submission.</p>",400);
@@ -29,7 +53,7 @@ async function publish(db:D1Database,id:string,hosted=false){
    const existing=await db.prepare("SELECT g.id,g.slug,g.title,d.official_url,d.platform_owned FROM games g JOIN public_game_details d ON d.game_id=g.id WHERE lower(g.title)=lower(?) OR (d.official_url IS NOT NULL AND d.official_url=?) LIMIT 2").bind(row.title,d.officialUrl||d.storeUrl||"").all<{id:string;slug:string;title:string;official_url:string|null;platform_owned:number}>();
    if(existing.results.length){
      const old=existing.results[0];
-     if(existing.results.length!==1||old.title.toLowerCase()!==row.title.toLowerCase()||old.platform_owned!==1||!old.id.startsWith("owner-")||(old.official_url!==null&&old.official_url!==(d.officialUrl||d.storeUrl||null)))return show("<p>Conflicting existing listing. Resolve it before approval; nothing has been changed.</p>",409);
+     if(existing.results.length!==1||old.title.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g,"")!==row.title.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g,"")||old.platform_owned!==1||!old.id.startsWith("owner-")||(old.official_url!==null&&old.official_url!==(d.officialUrl||d.storeUrl||null)))return show("<p>Conflicting existing listing. Resolve it before approval; nothing has been changed.</p>",409);
      gameId=old.id;slug=old.slug;replaceOwner=true;
    }
  }
@@ -45,10 +69,12 @@ async function publish(db:D1Database,id:string,hosted=false){
   db.prepare("INSERT INTO public_game_details(game_id,description,short_description,developer,business_model,artwork,logo,official_url,upcoming,published_at,primary_category_id,development_status,listing_status,website_verification_status,planned_release_date,release_period,media_links_json,multiplayer_availability) VALUES (?,?,?,?,?,?,?,?,?,?,(SELECT id FROM categories WHERE slug=?),?,'published',?,?,?, ?,?) ON CONFLICT(game_id) DO UPDATE SET description=excluded.description,short_description=excluded.short_description,developer=excluded.developer,business_model=excluded.business_model,artwork=COALESCE(excluded.artwork,public_game_details.artwork),logo=COALESCE(excluded.logo,public_game_details.logo),official_url=excluded.official_url,upcoming=excluded.upcoming,primary_category_id=excluded.primary_category_id,development_status=excluded.development_status,listing_status=excluded.listing_status,website_verification_status=excluded.website_verification_status,planned_release_date=excluded.planned_release_date,release_period=excluded.release_period,media_links_json=excluded.media_links_json,multiplayer_availability=excluded.multiplayer_availability").bind(gameId,d.description||d.shortDescription,d.shortDescription,row.developer,d.model||null,asset("cover"),asset("logo"),d.officialUrl||d.storeUrl||null,d.status==="Released"?0:1,stamp,primary,d.status,hosted&& (d.officialUrl||d.storeUrl)?"verified":"unverified",d.status==="Released"?null:period,d.releasePeriod||null,JSON.stringify({screenshots,videoUrl:d.videoUrl,storeUrl:d.storeUrl,logoUrl:d.logoUrl,coverUrl:d.coverUrl,languages:d.languages,modes:d.modes}),d.modes.includes("Multiplayer")?1:0),
   ...genres.map(name=>db.prepare("INSERT INTO game_categories(game_id,category_id) SELECT ?,id FROM categories WHERE slug=?").bind(gameId,categorySlug(name))),
   ...d.platforms.map(name=>db.prepare("INSERT INTO game_platforms(game_id,platform_slug) VALUES (?,?)").bind(gameId,platformOptions.find(x=>x[1]===name)![0])),
-  db.prepare("INSERT INTO submission_publications(submission_id,game_id,review_kind) VALUES (?,?,?)").bind(id,gameId,hosted?"owner_beta":"local_test")
+  db.prepare("INSERT INTO submission_publications(submission_id,game_id,review_kind) VALUES (?,?,?)").bind(id,gameId,hosted?"owner_beta":"local_test"),
+  ...(decision?[db.prepare("UPDATE game_submissions SET decision_subject=?,decision_body=? WHERE id=?").bind(decision.subject,decision.body,id)]:[])
  ];
  await db.batch(statements);
- return show('<h2>Game published successfully</h2><p><a class="button primary" href="/games/'+escapeHtml(slug)+'">Open game profile</a> <a class="button secondary" href="/review-admin">Review another submission</a></p>',201);
+ const delivery=decision?(config&&await sendDecision(db,config,id)?"<p>Decision email accepted by the email provider.</p>":"<p>Game published. Decision email pending; retry in the administrator queue.</p>"):"";
+ return show('<h2>Game published successfully</h2>'+delivery+'<p><a class="button primary" href="/games/'+escapeHtml(slug)+'">Open game profile</a> <a class="button secondary" href="/review-admin">Review another submission</a></p>',201);
 }
 export async function localReviewAdmin(request:Request,db:D1Database,key:string){
  if(request.method==="GET")return login();
@@ -62,19 +88,39 @@ export async function localReviewAdmin(request:Request,db:D1Database,key:string)
  return screen("<p>Invalid action.</p>",400);
  }catch{return screen("<p>Review action failed. Check local database and submission details.</p>",503);}
 }
-export async function hostedReviewAdmin(request:Request,db:D1Database){
+export async function hostedReviewAdmin(request:Request,db:D1Database,config?:GuestConfig){
  try {
   if(request.method==="GET")return await queue(db,true);
   if(request.method!=="POST")return screen("<p>Method not allowed.</p>",405,true);
   if(request.headers.get("origin")!==new URL(request.url).origin)return screen("<p>Request blocked.</p>",403,true);
-  const f=await readForm(request);
-  if(f.get("action")==="publish"&&f.get("confirm")==="yes"&&/^[a-f0-9-]{36}$/.test(f.get("id")??""))return await publish(db,f.get("id")!,true);
-  if(f.get("action")==="reject"&&/^[a-f0-9-]{36}$/.test(f.get("id")??"")){
-   const changed=await db.prepare("UPDATE game_submissions SET status='rejected' WHERE id=? AND intake_kind='owner_beta' AND status IN ('pending_email','pending_review') AND NOT EXISTS (SELECT 1 FROM submission_publications WHERE submission_id=game_submissions.id)").bind(f.get("id")!).run();
-   return screen(changed.meta.changes?"<p>Submission rejected.</p><a href=\"/review-admin\">Return to queue</a>":"<p>Submission unavailable.</p>",changed.meta.changes?200:409,true);
+  const f=await readForm(request),id=f.get("id")??"",action=f.get("action")??"";
+  if(!/^[a-f0-9-]{36}$/.test(id))return screen("<p>Invalid submission.</p>",400,true);
+  if(action==="retry-notice"||action==="retry-decision"){
+   const sent=config&&(action==="retry-notice"?await notifyAdministrator(db,config,id):await sendDecision(db,config,id));
+   return screen('<p>'+(sent?"Email accepted by the provider.":"Email not sent. Retry later or check email configuration.")+'</p><a href="/review-admin">Return to queue</a>',sent?200:503,true);
   }
-  return screen("<p>Invalid action.</p>",400,true);
- }catch{return screen("<p>Review action failed. No publication was confirmed.</p>",503,true);}
+  if(action!=="publish"&&action!=="reject")return screen("<p>Invalid action.</p>",400,true);
+  const row=await db.prepare("SELECT "+rowColumns+" FROM game_submissions s LEFT JOIN submission_publications p ON p.submission_id=s.id WHERE s.id=? AND s.intake_kind='owner_beta'").bind(id).first<Row>();
+  if(!row||row.published_game||!["pending_email","pending_review"].includes(row.status))return screen("<p>Submission unavailable.</p>",409,true);
+  const subject=(f.get("subject")??"").trim(),reply=(f.get("reply")??"").trim(),reason=(f.get("reason")??"").trim();
+  // Older owner-only integration calls may omit email; real public submissions require a prepared reply.
+  const requiresReply=!!row.public_guest||!!row.submitted_by_account_id||!!subject||!!reply;
+  if(requiresReply&&(!subject||subject.length>200||/[\r\n]/.test(subject)||!reply||reply.length>4000||(action==="reject"&&(!reason||reason.length>1000))))return screen('<p>Complete the email subject, message and rejection reason if applicable.</p><a href="/review-admin">Return to queue</a>',400,true);
+  const decision=requiresReply?{subject,body:action==="reject"?(reply.includes("[please explain]")?reply.replace("[please explain]",reason):reply+"\n\nReason: "+reason):reply}:undefined;
+  if(action==="publish"&&f.get("confirm")==="yes")return await publish(db,id,true,decision,config);
+  if(action==="reject"){
+   const changed=await db.prepare("UPDATE game_submissions SET status='rejected',decision_subject=?,decision_body=? WHERE id=? AND intake_kind='owner_beta' AND status IN ('pending_email','pending_review') AND NOT EXISTS (SELECT 1 FROM submission_publications WHERE submission_id=game_submissions.id)").bind(decision?.subject??null,decision?.body??null,id).run();
+   if(!changed.meta.changes)return screen("<p>Submission unavailable.</p>",409,true);
+   const sent=decision&&config&&await sendDecision(db,config,id);
+   return screen('<p>Submission rejected. '+(sent?"Decision email accepted by the provider.":decision?"Decision email pending; retry from the queue.":"")+'</p><a href="/review-admin">Return to queue</a>',200,true);
+  }
+  return screen("<p>Confirm review before publishing.</p>",400,true);
+ }catch{return screen("<p>Review action failed. Check the queue before retrying.</p>",503,true);}
+}
+export async function privateReviewMedia(db:D1Database,id:string){
+ const row=await db.prepare("SELECT m.mime,m.data FROM submission_media m JOIN game_submissions s ON s.id=m.submission_id WHERE m.id=? AND s.intake_kind='owner_beta'").bind(id).first<{mime:string;data:number[]|ArrayBuffer}>();
+ if(!row)return new Response("Not found",{status:404});
+ return new Response(Array.isArray(row.data)?Uint8Array.from(row.data):new Uint8Array(row.data),{headers:{"Content-Type":row.mime,"X-Content-Type-Options":"nosniff","Cache-Control":"no-store"}});
 }
 export async function reviewMedia(db:D1Database,id:string,hosted=false){
  const row=await db.prepare("SELECT m.mime,m.data FROM submission_media m JOIN submission_publications p ON p.submission_id=m.submission_id JOIN public_game_details d ON d.game_id=p.game_id WHERE m.id=? AND d.listing_status='published' AND p.review_kind=?").bind(id,hosted?"owner_beta":"local_test").first<{mime:string;data:number[]|ArrayBuffer}>();
