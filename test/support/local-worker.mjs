@@ -30,7 +30,7 @@ export async function localWorker(test) {
     migrate: () => d1("migrations", "apply", "DB"),
     seedPreview: () => d1("execute", "DB", "--file", "fixtures/catalog-preview.sql"),
     importCatalogue: () => d1("execute", "DB", "--file", "imports/nexus-005-authorized-catalogue.sql"),
-    startWorker: (preview = false, intake = false, accounts = false, reviewKey = "disabled", entry = "src/worker.ts") => unstable_dev(entry, {
+    startWorker: (preview = false, intake = false, accounts = false, reviewKey = "disabled", entry = "src/worker.ts", betaKey = "") => unstable_dev(entry, {
       config,
       ip: "127.0.0.1",
       port: 0,
@@ -38,7 +38,7 @@ export async function localWorker(test) {
       persistTo,
       inspect: false,
       envFiles: [],
-      vars: { PUBLIC_PREVIEW: preview ? "enabled" : "disabled", SUBMISSIONS_PILOT: intake ? "enabled" : "disabled", ACCOUNTS_PILOT: accounts ? "enabled" : "disabled", LOCAL_REVIEW_ADMIN_KEY: reviewKey },
+      vars: { PUBLIC_PREVIEW: preview ? "enabled" : "disabled", SUBMISSIONS_PILOT: intake ? "enabled" : "disabled", ACCOUNTS_PILOT: accounts ? "enabled" : "disabled", LOCAL_REVIEW_ADMIN_KEY: reviewKey, TEST_HOSTED_BETA_KEY: betaKey },
       experimental: {
         disableDevRegistry: true,
         disableExperimentalWarning: true,
