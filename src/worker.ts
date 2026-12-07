@@ -15,7 +15,9 @@ const catalogRoutes = new Map<string, { title: string; scope: Scope }>([
 ]);
 
 export default {
-  async fetch(request, env) {
+  // The router also receives a constructed Request from the authenticated Netlify
+  // backend. It uses standard HTTP properties only, not incoming Cloudflare cf metadata.
+  async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname, searchParams } = new URL(request.url);
     const gameRoute = /^\/games\/([a-z0-9-]{1,80})$/.exec(pathname);
     const categoryRoute = /^\/categories\/([a-z0-9-]{1,80})$/.exec(pathname);
