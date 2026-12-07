@@ -114,19 +114,30 @@ function result(title: string, message: string, status: number) {
   return page(title, '<div class="wrap interior"><h1>'+title+'</h1><p>'+message+'</p><a href="/submit">Return to submission</a></div>', status);
 }
 
-export async function receiveSubmission(request: Request, db: D1Database) {
+export type SubmissionIdentity = { id: string; email: string };
+export async function receiptDigest(value: string) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
+  return Array.from(digest,byte=>byte.toString(16).padStart(2,"0")).join("");
+}
+export async function receiveSubmission(request: Request, db: D1Database, identity?: SubmissionIdentity) {
   if (request.headers.get("origin") !== new URL(request.url).origin) {
     return result("Submission blocked","Submit from the local game submission page.",403);
   }
   try {
-    const input = validateSubmission(await readForm(request));
+    const form = await readForm(request);
+    // Account identity is taken exclusively from the authenticated session.
+    if (identity) form.set("email", identity.email);
+    const input = validateSubmission(form);
     const keyBytes = new TextEncoder().encode(JSON.stringify([input.email,input.title.normalize("NFKC").toLowerCase()]));
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",keyBytes));
     const key = Array.from(digest,byte=>byte.toString(16).padStart(2,"0")).join("");
-    const inserted = await db.prepare("INSERT INTO game_submissions (id,dedupe_key,title,developer,contact_email,details_json) VALUES (?,?,?,?,?,?) ON CONFLICT(dedupe_key) DO NOTHING")
-      .bind(crypto.randomUUID(),key,input.title,input.developer,input.email,JSON.stringify(input.details)).run();
+    const receipt = identity ? null : Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,"0")).join("");
+    const inserted = await db.prepare("INSERT INTO game_submissions (id,dedupe_key,title,developer,contact_email,details_json,submitted_by_account_id,receipt_hash) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(dedupe_key) DO NOTHING")
+      .bind(crypto.randomUUID(),key,input.title,input.developer,input.email,JSON.stringify(input.details),identity?.id ?? null,receipt ? await receiptDigest(receipt) : null).run();
     if (!inserted.meta.changes) return result("Submission already received","A matching local test submission already exists.",409);
-    return result("Test submission received","Your synthetic submission is stored privately and is pending email verification. No email was sent and no game was published.",201);
+    const message = "Your synthetic submission is stored privately and is pending email verification. No email was sent and no game was published.";
+    if (receipt) return page("Test submission received", '<div class="wrap interior"><h1>Test submission received</h1><p>'+message+'</p><p>Save this one-time claim receipt privately. It allows a developer to request a claim, not to gain ownership.</p><code id="claim-receipt" style="overflow-wrap:anywhere">'+receipt+'</code><p><a href="/submit">Return to submission</a></p></div>',201);
+    return page("Test submission received", '<div class="wrap interior"><h1>Test submission received</h1><p>'+message+'</p><a href="/developer/games">My submissions</a></div>',201);
   } catch (error) {
     if (error instanceof InvalidSubmission) return result("Check your submission",error.message,400);
     return result("Submission unavailable","The local submission could not be stored. Try again later.",503);

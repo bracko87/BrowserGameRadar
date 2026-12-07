@@ -91,16 +91,16 @@ export function publicInformationPage(path: string, intake = false) {
   </div>`);
 }
 
-function submissionPage(intake: boolean) {
+export function submissionPage(intake: boolean, registered = false) {
   const genres = submissionGenres;
   const platforms = submissionPlatforms;
   const options = (values: readonly string[]) => values.map(value => '<option>' + escapeHtml(value) + '</option>').join("");
   return page("Submit Game", `<div class="wrap interior">
     <h1>Submit your game</h1><p>Free listings for released games and projects in development.</p>
     <div class="public-panels"><section class="card info-panel"><h2>Without registration</h2><p>Submit once with a contact email. Email verification and administrator approval are required before publication.</p><a href="#submission-preview">Preview guest form</a></section>
-    <section class="card info-panel"><h2>With a developer account</h2><p>Manage multiple games, news and partnerships after account creation and ownership verification.</p><a href="/register">Registration information</a></section></div>
+    <section class="card info-panel"><h2>With a developer account</h2><p>Manage multiple games, news and partnerships after account creation and ownership verification.</p><a href="${registered ? "/developer/games" : "/register"}">${registered ? "My games and submissions" : "Registration information"}</a></section></div>
     <p class="card info-panel" role="status">${intake ? "<strong>Local test submission.</strong> Use synthetic data and an email ending in .invalid. No email is sent and no game is published." : "<strong>Development placeholder — Form preview only.</strong> Submissions, uploads and account verification are not yet enabled. Do not enter private information; nothing on this form is sent or saved."}</p>
-    <form id="submission-preview" method="post" action="/submit" class="card info-panel submission-preview">
+    <form id="submission-preview" method="post" action="${registered ? "/developer/submit" : "/submit"}" class="card info-panel submission-preview">
       <fieldset ${intake ? "" : "disabled"} class="submission-fields">
       <h2>Game details</h2>
       <label>Game title <input name="title" required maxlength="120" placeholder="Your game name"></label>
@@ -127,7 +127,7 @@ function submissionPage(intake: boolean) {
       <label>Cover URL <input name="cover_url" type="url" maxlength="1000"></label>
       ${[1,2,3].map(n => `<label>Screenshot ${n} URL <input name="screenshot_${n}" type="url" maxlength="1000"></label>`).join("")}
       <h2>Developer contact</h2>
-      <label>Contact email <input name="email" type="email" maxlength="254" required placeholder="developer@example.invalid"></label>
+      ${registered ? "<p>Contact email is taken from your signed-in local developer account.</p>" : '<label>Contact email <input name="email" type="email" maxlength="254" required placeholder="developer@example.invalid"></label>'}
       <label><input name="permission" value="yes" type="checkbox" required> I own this game or have permission to submit it.</label>
       <div hidden><label>Leave blank <input name="website_confirm" tabindex="-1" autocomplete="off"></label></div>
       <button class="button primary" type="submit" ${intake ? "" : "disabled"}>${intake ? "Save local test submission" : "Submit for approval (not open)"}</button>

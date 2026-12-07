@@ -3,6 +3,7 @@ import { advertisePage, crossPromotionPage, directory, homepage, info, infoPages
 import { categoriesPage, editorialPage, hasPublicInformation, publicInformationPage, rankingsPage } from "./public-pages";
 import { receiveSubmission, submissionPilot } from "./submissions";
 import { accountPaths, accountRoute } from "./accounts";
+import { developerPaths, developerRoute } from "./ownership";
 
 const catalogRoutes = new Map<string, { title: string; scope: Scope }>([
   ["/games", { title: "Browse Games", scope: "all" }],
@@ -26,6 +27,7 @@ export default {
 
     const intake = submissionPilot(request, String(env.PUBLIC_PREVIEW), String(env.SUBMISSIONS_PILOT));
     const accounts = submissionPilot(request, String(env.PUBLIC_PREVIEW), String(env.ACCOUNTS_PILOT));
+    if (accounts && developerPaths.has(pathname)) return developerRoute(request, env.DB, intake);
     if (accounts && accountPaths.has(pathname)) return accountRoute(request, env.DB);
     if (!known) return info("Page not found", "This page could not be found.", 404);
     if (pathname === "/submit" && request.method === "POST" && intake) return receiveSubmission(request, env.DB);
@@ -42,7 +44,7 @@ export default {
     const preview = String(env.PUBLIC_PREVIEW) === "enabled";
     try {
       if (pathname === "/health") {
-        await env.DB.prepare(`SELECT g.id FROM games g, categories, public_game_details, game_languages, editorial_picks, game_platforms, platforms, game_submissions, accounts, account_sessions
+        await env.DB.prepare(`SELECT g.id FROM games g, categories, public_game_details, game_languages, editorial_picks, game_platforms, platforms, game_submissions, accounts, account_sessions, game_ownership_claims, game_owners
           ${preview ? ", game_preview_details" : ""} LIMIT 0`).run();
         return Response.json({ status: "ok" }, { headers: { "Cache-Control": "no-store" } });
       }

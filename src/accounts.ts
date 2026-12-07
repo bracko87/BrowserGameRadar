@@ -85,7 +85,7 @@ export async function accountRoute(request:Request,db:D1Database) {
       if(path==="/developer"&&account.role!=="developer") return error("Access denied","Developer account required.",403);
       return response(path==="/developer"?"Developer Center":"My Game Radar",notice+
         '<section class="card info-panel"><h2>Welcome, '+escapeHtml(account.display_name)+'</h2><p>Account role: '+escapeHtml(account.role)+'</p><p>Email verification: pending</p>'+
-        (account.role==="developer"?'<p><a href="/developer">Developer Center</a></p><p>Game ownership, verified developer submissions and news publishing are not yet enabled.</p>':'<p>Game following and notifications are planned.</p>')+
+        (account.role==="developer"?'<p><a href="/developer">Developer Center</a></p><p><a href="/developer/games">My games and submissions</a> · <a href="/developer/submit">Submit a game</a> · <a href="/developer/claim">Request ownership</a></p><p>All claims require review. News publishing is not yet enabled.</p>':'<p>Game following and notifications are planned.</p>')+
         '<p><a href="/account">My Game Radar</a></p><form method="post" action="/logout"><button type="submit" class="button secondary">Logout</button></form></section>');
     }
     if(request.method!=="POST"||!["/register","/login","/logout"].includes(path)) return error("Method not allowed","Unsupported account action.",405);
