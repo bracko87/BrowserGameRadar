@@ -100,6 +100,11 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
     if(dest.origin!==CANONICAL&&dest.origin!==BACKEND)return secure(message("Invalid backend redirect",502));
     out.set("location",dest.pathname+dest.search+dest.hash);
    }
+   if(owner&&privateRoute&&response.headers.get("content-type")?.startsWith("text/html")){
+    const html=await response.text();
+    const logout='<div class="wrap"><form method="post" action="/owner-logout"><button type="submit" class="button secondary">Sign out</button></form></div>';
+    return secure(new Response(html.replace("</header>","</header>"+logout),{status:response.status,headers:out}));
+   }
    return secure(new Response(response.body,{status:response.status,headers:out}));
   }catch{return secure(message("Website backend temporarily unavailable.",503));}
  };

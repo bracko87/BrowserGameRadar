@@ -65,3 +65,5 @@ Owner reported deployed submission route still served disabled preview despite s
 
 ### NEXUS-024 — Netlify architecture migration prepared
 Owner selected Netlify after repeated hosted beta configuration failures. Added Netlify static build and dynamic server gateway, separate Cloudflare backend environment using the existing D1 binding, ordinary owner login with signed short-lived cookie, fixed backend forwarding and shared server secret, standard local commands, staging/cutover instructions and gateway regression tests. Existing production apex/www routes and data have not been changed. Netlify site creation, backend deployment, secret setup, staging acceptance, main merge, DNS cutover and automatic backend builds remain pending. No new subscription approved. Tests authored, not executed here.
+
+NEXUS-024 adds an isolated integration test through the actual gateway, backend Worker and D1 using existing acceptance helpers: denied direct access, ordinary login, multipart upload, pending state, owner approval, stable existing game ID, and served image. Added sign-out control on owner pages. Runtime tests and hosting setup still pending.
