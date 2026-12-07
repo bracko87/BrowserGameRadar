@@ -1,4 +1,4 @@
-import { page } from "./pages";
+import { escapeHtml, page } from "./pages";
 
 export const submissionGenres = ["Management","Sports","Simulation","Strategy","RPG","MMO","Action","Adventure","Racing","Puzzle","Idle & Incremental","Survival","Casual","Sandbox","Other"] as const;
 export const submissionPlatforms = ["Browser","Windows PC","macOS","Linux","Android","iOS","PlayStation","Xbox","Nintendo Switch"] as const;
@@ -14,9 +14,9 @@ export function submissionPilot(request: Request, preview: string, setting: stri
   return preview === "enabled" && setting === "enabled" && ["127.0.0.1","localhost","[::1]"].includes(host);
 }
 
-async function boundedBody(request: Request, limit: number) {
+async function boundedBody(request: Request, limit: number, tooLarge = "Submission text exceeds 24 KiB. Shorten descriptions or links.") {
   const length = request.headers.get("content-length");
-  if (length && Number(length) > limit) throw new InvalidSubmission("Submission is too large.");
+  if (length && Number(length) > limit) throw new InvalidSubmission(tooLarge);
   const reader = request.body?.getReader();
   if (!reader) throw new InvalidSubmission("Missing form data.");
   const chunks: Uint8Array[] = [];
@@ -28,7 +28,7 @@ async function boundedBody(request: Request, limit: number) {
       size += value.byteLength;
       if (size > limit) {
         await reader.cancel();
-        throw new InvalidSubmission("Submission is too large.");
+        throw new InvalidSubmission(tooLarge);
       }
       chunks.push(value);
     }
@@ -51,7 +51,7 @@ type UploadedMedia = {id:string;slot:string;mime:string;data:ArrayBuffer};
 async function submissionInput(request:Request) {
   const type=request.headers.get("content-type")??"";
   if(!type.toLowerCase().startsWith("multipart/form-data;")) return {form:await readForm(request),media:[] as UploadedMedia[]};
-  const bytes=await boundedBody(request,3*1024*1024);
+  const bytes=await boundedBody(request,3*1024*1024,"Combined image upload exceeds 3 MiB. Enable JavaScript for automatic compression, or reduce the image sizes.");
   let input:FormData;
   try { input=await new Response(bytes,{headers:{"Content-Type":type}}).formData(); } catch {throw new InvalidSubmission("Invalid upload format.");}
   const form=new URLSearchParams(),media:UploadedMedia[]=[];
@@ -60,26 +60,30 @@ async function submissionInput(request:Request) {
     if(typeof value==="string"){form.append(name,value);continue;}
     if(!value.size)continue;
     const slot=name.startsWith("upload_")?name.slice(7):"";
-    if(!slots.includes(slot)||media.some(m=>m.slot===slot)||value.size>524288)throw new InvalidSubmission("Upload up to five PNG, JPEG or WebP images, maximum 512 KiB each.");
+    if(!slots.includes(slot)||media.some(m=>m.slot===slot))throw new InvalidSubmission("Upload one image in each of the five available image fields.");
+    const label=slot.startsWith("screenshot_")?"Gameplay screenshot "+slot.slice(-1):slot==="logo"?"Game logo":"Cover image";
+    if(value.size>524288)throw new InvalidSubmission(label+" exceeds 512 KiB after compression. Please choose a smaller image.");
     const data=await value.arrayBuffer(),b=new Uint8Array(data);
     const png=b.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v);
     const jpg=b.length>=3&&b[0]===255&&b[1]===216&&b[2]===255;
     const webp=b.length>=12&&String.fromCharCode(...b.slice(0,4))==="RIFF"&&String.fromCharCode(...b.slice(8,12))==="WEBP";
     const mime=png?"image/png":jpg?"image/jpeg":webp?"image/webp":"";
-    if(!mime||value.type!==mime)throw new InvalidSubmission("Unsupported image format.");
+    if(!mime||value.type!==mime)throw new InvalidSubmission(label+": choose a valid PNG, JPEG or WebP image.");
     media.push({id:crypto.randomUUID(),slot,mime,data});
   }
   if(new TextEncoder().encode(form.toString()).length>maxBytes)throw new InvalidSubmission("Submission text is too large.");
   return {form,media};
 }
 export function validateSubmission(form: URLSearchParams) {
+  const names: Record<string,string> = {title:"Game title",developer:"Developer / studio",short_description:"Short description",description:"Full description",languages:"Supported languages",release_period:"Release date",email:"Contact email",official_url:"Official website",store_url:"Store page",video_url:"Video URL",logo_url:"Logo URL",cover_url:"Cover URL",screenshot_1:"Screenshot 1 URL",screenshot_2:"Screenshot 2 URL",screenshot_3:"Screenshot 3 URL",permission:"Ownership confirmation"};
   const field = (name: string, max: number, required = false) => {
     const values = form.getAll(name);
     if (values.length > 1) throw new InvalidSubmission("Repeated form field.");
     const value = (values[0] ?? "").trim();
-    if (value.length > max || (required && !value) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) {
-      throw new InvalidSubmission("Check required fields and length limits.");
-    }
+    const label=names[name] ?? name;
+    if(value.length>max)throw new InvalidSubmission(label+" contains "+value.length+" characters. Maximum: "+max+".");
+    if(required&&!value)throw new InvalidSubmission(label+" is required.");
+    if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value))throw new InvalidSubmission(label+" contains unsupported control characters.");
     return value;
   };
   const choice = (name: string, allowed: readonly string[], required = true) => {
@@ -138,7 +142,7 @@ export function validateSubmission(form: URLSearchParams) {
 
 function result(title: string, message: string, status: number) {
   // All messages passed here are fixed server-controlled strings.
-  return page(title, '<div class="wrap interior"><h1>'+title+'</h1><p>'+message+'</p><a href="/submit">Return to submission</a></div>', status);
+  return page(title, '<div class="wrap interior"><h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(message)+'</p><p>Use your browser Back button to return to the completed form. Check the selected files before trying again.</p><a href="/submit">Start a new submission</a></div>', status);
 }
 
 export type SubmissionIdentity = { id: string; email: string };

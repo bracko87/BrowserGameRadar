@@ -337,3 +337,7 @@ p { overflow-wrap: anywhere; }
 /* Every main page shares the header/footer .wrap content boundaries. */
 .submission-preview .submission-fields { width: 100%; min-width: 0; }
 .submission-preview :is(input,textarea,select,fieldset) { min-width: 0; }
+
+.submission-preview [data-count] { color: var(--muted); font-weight: 400; font-size: .82rem; }
+.upload-status:not([hidden]) { padding: .8rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--soft-green); }
+.upload-status.upload-error { color: #962d2d; background: #fff1f1; border-color: #deb0b0; }

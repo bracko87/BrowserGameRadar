@@ -28,6 +28,16 @@ test("isolated guest submission intake", { timeout: 90000 }, async t => {
     assert.equal((await post(noPermission)).status,400);
     const oversized = new URLSearchParams(fields); oversized.set("description","x".repeat(25000));
     assert.equal((await post(oversized)).status,400);
+    const tooLong = new URLSearchParams(fields); tooLong.set("short_description","x".repeat(301));
+    const textError = await post(tooLong);
+    assert.equal(textError.status,400);
+    assert.match(await textError.text(), /Short description contains 301 characters. Maximum: 300/);
+    const largeImage = new FormData();
+    for(const [k,v] of fields) largeImage.append(k,v);
+    largeImage.append("upload_cover", new Blob([new Uint8Array(524289)],{type:"image/png"}),"large.png");
+    const imageError=await post(largeImage);
+    assert.equal(imageError.status,400);
+    assert.match(await imageError.text(), /Cover image exceeds 512 KiB/);
     assert.equal((await post(fields)).status,201);
     assert.equal((await post(fields)).status,409);
     const directory = await (await fetch(origin+"/games")).text();

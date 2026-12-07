@@ -105,8 +105,8 @@ export function submissionPage(intake: boolean, registered = false) {
       <h2>Game details</h2>
       <label>Game title <input name="title" required maxlength="120" placeholder="Your game name"></label>
       <label>Developer / studio <input name="developer" required maxlength="120"></label>
-      <label>Short description <textarea name="short_description" required rows="2" maxlength="300"></textarea></label>
-      <label>Full description <textarea name="description" rows="5" maxlength="5000"></textarea></label>
+      <label>Short description <textarea name="short_description" required rows="2" maxlength="300" aria-describedby="short-count"></textarea><small id="short-count" data-count="short_description">Maximum 300 characters</small></label>
+      <label>Full description <textarea name="description" rows="5" maxlength="5000" aria-describedby="full-count"></textarea><small id="full-count" data-count="description">Maximum 5,000 characters</small></label>
       <fieldset><legend>Supported platforms</legend><div class="submission-options">${platforms.map(name => '<label><input type="checkbox" name="platform" value="' + escapeHtml(name) + '"> ' + escapeHtml(name) + '</label>').join("")}</div></fieldset>
       <label>Primary genre <select name="genre">${options(genres)}</select></label>
       <fieldset><legend>Additional genres</legend><div class="submission-options">${genres.map(name => '<label><input type="checkbox" name="additional_genre" value="' + escapeHtml(name) + '"> ' + escapeHtml(name) + '</label>').join("")}</div></fieldset>
@@ -122,7 +122,7 @@ export function submissionPage(intake: boolean, registered = false) {
       <label>Game logo <input name="upload_logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
       <label>Cover image <input name="upload_cover" type="file" accept="image/png,image/jpeg,image/webp"></label>
       ${[1,2,3].map(n=>`<label>Gameplay screenshot ${n} <input name="upload_screenshot_${n}" type="file" accept="image/png,image/jpeg,image/webp"></label>`).join("")}
-      <p>Local review: PNG, JPEG or WebP, up to 512 KiB per image. You can also provide authorized HTTPS links.</p>
+      <p>PNG, JPEG or WebP. Images up to 20 MiB each are automatically compressed in your browser when needed, to a maximum stored size of 512 KiB each. Without JavaScript, choose images under 512 KiB. You can also provide authorized HTTPS links.</p>
       <label>Logo URL <input name="logo_url" type="url" maxlength="1000"></label>
       <label>Cover URL <input name="cover_url" type="url" maxlength="1000"></label>
       ${[1,2,3].map(n => `<label>Screenshot ${n} URL <input name="screenshot_${n}" type="url" maxlength="1000"></label>`).join("")}
@@ -130,6 +130,7 @@ export function submissionPage(intake: boolean, registered = false) {
       ${registered ? "<p>Contact email is taken from your signed-in local developer account.</p>" : '<label>Contact email <input name="email" type="email" maxlength="254" required placeholder="developer@example.invalid"></label>'}
       <label><input name="permission" value="yes" type="checkbox" required> I own this game or have permission to submit it.</label>
       <div hidden><label>Leave blank <input name="website_confirm" tabindex="-1" autocomplete="off"></label></div>
+      <p id="submission-upload-status" class="upload-status" role="status" aria-live="polite" hidden></p>
       <button class="button primary" type="submit" ${intake ? "" : "disabled"}>${intake ? "Save local test submission" : "Submit for approval (not open)"}</button>
       </fieldset>
     </form>

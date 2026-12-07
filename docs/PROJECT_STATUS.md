@@ -45,3 +45,6 @@ Owner requested taller hero, rounded yellow submission CTA, real catalogue count
 
 ### Shared page width refinement
 Owner review requires the content edges to align with the common header/footer .wrap on all main pages. Removed independent narrow width caps from submission, game profile, informational and editorial layouts. Existing shared 1240px maximum and responsive gutters remain unchanged. Added multi-viewport browser regression checks for aligned page edges and no horizontal overflow. Tests not executed here; no production or database changes.
+
+### Submission size usability correction
+Owner reported a too-large submission error. Existing limits are 300/5000 description characters, 512 KiB per stored raster image and 3 MiB multipart request. Added browser-side compression of oversized PNG/JPEG/WebP files up to 20 MiB original each, with WebP encoding and progressive resizing, visible progress, field-specific server validation messages and description counters. Existing database/media limits remain unchanged; no migration required. Added API and browser regression coverage, not executed here. Exact failing user field not independently established. Production remains disabled.

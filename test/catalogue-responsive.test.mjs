@@ -11,7 +11,7 @@ test("approved Coming Soon catalogue is responsive and links to profiles safely"
   const pilot = await localWorker(t);
   pilot.migrate();
   pilot.importCatalogue();
-  const worker = await pilot.startWorker();
+  const worker = await pilot.startWorker(true,true);
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "msedge" });
   try {
     t.diagnostic("Browser " + browser.version());
@@ -71,6 +71,35 @@ test("approved Coming Soon catalogue is responsive and links to profiles safely"
         } finally { await page.close(); }
       });
     }
+    await t.test("browser compresses a large screenshot before submission", async () => {
+      const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+      try {
+        await page.goto(origin+"/submit");
+        await page.locator('[name="title"]').fill("Compression test game");
+        await page.locator('[name="developer"]').fill("Synthetic studio");
+        await page.locator('[name="short_description"]').fill("Synthetic test");
+        await page.locator('[name="platform"][value="Browser"]').check();
+        await page.locator('[name="official_url"]').fill("https://example.invalid");
+        await page.locator('[name="email"]').fill("compression@example.invalid");
+        await page.locator('[name="permission"]').check();
+        const original=await page.evaluate(async()=>{
+          const c=document.createElement("canvas");c.width=1200;c.height=1000;
+          const ctx=c.getContext("2d"),im=ctx.createImageData(c.width,c.height);
+          let seed=123456;
+          for(let i=0;i<im.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;im.data[i]=seed&255;im.data[i+1]=(seed>>>8)&255;im.data[i+2]=(seed>>>16)&255;im.data[i+3]=255;}
+          ctx.putImageData(im,0,0);
+          const blob=await new Promise(r=>c.toBlob(r,"image/png"));
+          const input=document.querySelector('[name="upload_cover"]');
+          const dt=new DataTransfer();dt.items.add(new File([blob],"large.png",{type:"image/png"}));input.files=dt.files;
+          return blob.size;
+        });
+        assert.ok(original>524288);
+        const response=page.waitForResponse(r=>r.url()===origin+"/submit"&&r.request().method()==="POST");
+        await page.getByRole("button",{name:"Save local test submission"}).click();
+        assert.equal((await response).status(),201);
+        await page.getByRole("heading",{name:"Test submission received"}).waitFor();
+      } finally { await page.close(); }
+    });
   } finally {
     await browser.close();
     await worker.stop();
