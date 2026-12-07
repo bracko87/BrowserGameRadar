@@ -80,7 +80,8 @@
         "PUBLIC_PREVIEW": "disabled",
         "SUBMISSIONS_PILOT": "disabled",
         "ACCOUNTS_PILOT": "disabled",
-        "LOCAL_REVIEW_ADMIN_KEY": "disabled"
+        "LOCAL_REVIEW_ADMIN_KEY": "disabled",
+        "BGR_MAIL_FROM": "noreply@nextqueststudio.net"
       },
       "d1_databases": [
         {
