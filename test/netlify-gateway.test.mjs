@@ -66,3 +66,19 @@ test("canonical-only gateway redirects known aliases without calling backend or 
  assert.equal(calls,0);
  assert.equal((await gateway(req("/games"))).status,200);assert.equal(calls,1);
 });
+
+test("browser form pages retain origin without leaking verification token paths",async()=>{
+ const gateway=createGateway(env,async()=>new Response("<form method=post></form>",{headers:{"Content-Type":"text/html","Referrer-Policy":"no-referrer"}}));
+ for(const path of ["/submit","/verify-submission?token="+"c".repeat(64),"/owner-login"]){
+  const response=await gateway(req(path));
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get("Referrer-Policy"),"strict-origin");
+  assert.equal(response.headers.get("Cache-Control"),"private, no-store");
+ }
+ assert.equal((await gateway(post("/submit",{title:"guest"}))).status,200);
+ for(const path of ["/submit","/verify-submission","/owner-login","/review-admin","/owner-logout"]){
+  assert.equal((await gateway(post(path,{},"",origin,"null"))).status,403);
+  assert.equal((await gateway(post(path,{},"",origin,"https://other.invalid"))).status,403);
+  assert.equal((await gateway(req(path,{method:"POST",body:new URLSearchParams()}))).status,403);
+ }
+});

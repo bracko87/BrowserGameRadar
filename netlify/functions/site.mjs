@@ -14,7 +14,10 @@ function equal(a,b){
 function secure(response){
  const headers=new Headers(response.headers);
  headers.set("Cache-Control","private, no-store");
- headers.set("Referrer-Policy","no-referrer");
+ // Native HTML form POSTs send Origin: null under no-referrer. Use only the
+ // HTTPS origin, never the path/query (which may contain verification tokens).
+ // Preserve the strict same-origin POST gate; do not allow null origins.
+ headers.set("Referrer-Policy","strict-origin");
  headers.set("X-Robots-Tag","noindex, nofollow");
  headers.set("X-Content-Type-Options","nosniff");
  headers.set("X-Frame-Options","DENY");
