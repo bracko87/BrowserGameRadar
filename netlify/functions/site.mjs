@@ -26,7 +26,9 @@ function secure(response){
 }
 const message=(text,status)=>new Response(text,{status,headers:{"Content-Type":"text/plain; charset=utf-8"}});
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{Location:path,...(cookie?{"Set-Cookie":cookie}:{})}});
-const nextPath=value=>value==="/review-admin"?"/review-admin":"/submit";
+const nextPath=value=>value==="/submit"?"/submit":"/review-admin";
+const userCookie="__Host-bgr-user";
+const userPost=new Set(["/register","/login","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction"]);
 const cookie=(value,age)=>COOKIE+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+age;
 function validSession(request,password,now){
  const found=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+"="));
@@ -34,7 +36,7 @@ function validSession(request,password,now){
  const token=found[0].slice(COOKIE.length+1),parts=token.split(".");
  if(parts.length!==3||!/^\d{1,12}$/.test(parts[0])||!/^[a-f0-9]{32}$/.test(parts[1])||!/^[a-f0-9]{64}$/.test(parts[2]))return false;
  const expires=Number(parts[0]);
- return expires>now&&expires<=now+lifetime&&equal(parts[2],hash(password,"bgr-owner-session-v1:"+parts[0]+"."+parts[1]));
+ return expires>now&&expires<=now+lifetime&&equal(parts[2],hash(password,"bgr-owner-session-v2:"+parts[0]+"."+parts[1]));
 }
 function loginPage(next,error="",status=200,emailRequired=false){
  // next is an allowlisted relative route and the error is a fixed message.
@@ -76,26 +78,39 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   if(privateRoute&&!ownerConfigured)return secure(message("Owner login is not configured. Contact the administrator.",503));
   const now=clock();
   const owner=ownerConfigured&&validSession(request,password,now);
+  if(path.startsWith("/internal/"))return secure(message("Not found",404));
   if(path==="/owner-login"){
-   if(request.method==="GET")return secure(loginPage(nextPath(url.searchParams.get("next")), "",200,!!adminEmail));
+   if(request.method==="GET")return secure(loginPage(nextPath(url.searchParams.get("next")), "",200,true));
    if(request.method!=="POST")return secure(message("Method not allowed",405));
    if(!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return secure(message("Invalid form",400));
    let data;
    try{data=new URLSearchParams(new TextDecoder().decode(await boundedBody(request,4096)));}catch{return secure(message("Invalid form",400));}
    const supplied=data.get("password")??"",next=nextPath(data.get("next"));
    // Compare fixed-length HMAC digests, not the password itself.
-   if((adminEmail&&(data.getAll("email").length!==1||!equal(hash(password,"email:"+(data.get("email")??"").trim().toLowerCase()),hash(password,"email:"+adminEmail))))||data.getAll("password").length!==1||!equal(hash(password,"login:"+supplied),hash(password,"login:"+password)))return secure(loginPage(next,"Incorrect login credentials.",401,!!adminEmail));
+   const email=(data.get("email")??"").trim().toLowerCase();
+   if(data.getAll("email").length!==1||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||data.getAll("password").length!==1||!equal(hash(password,"login:"+supplied),hash(password,"login:"+password)))return secure(loginPage(next,"Incorrect login credentials.",401,true));
+   if(adminEmail){
+    if(!equal(hash(password,"email:"+email),hash(password,"email:"+adminEmail)))return secure(loginPage(next,"Incorrect login credentials.",401,true));
+   }else{
+    // Use the administrator address already configured on the backend, without exposing it.
+    try{
+     const check=await upstreamFetch(BACKEND+"/internal/admin-email-check",{method:"POST",headers:new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-admin-email":email,"origin":CANONICAL}),redirect:"manual",signal:AbortSignal.timeout(8000)});
+     if(check.status!==204)return secure(loginPage(next,check.status===401?"Incorrect login credentials.":"Administrator identity is not available.",check.status===401?401:503,true));
+    }catch{return secure(loginPage(next,"Administrator identity is not available.",503,true));}
+   }
    const payload=(now+lifetime)+"."+randomBytes(16).toString("hex");
-   return secure(redirect(next,cookie(payload+"."+hash(password,"bgr-owner-session-v1:"+payload),lifetime)));
+   return secure(redirect(next,cookie(payload+"."+hash(password,"bgr-owner-session-v2:"+payload),lifetime)));
   }
   if(path==="/owner-logout"){
    if(request.method!=="POST")return secure(message("Method not allowed",405));
    return secure(redirect("/",cookie("",0)));
   }
   if(privateRoute&&!owner)return secure(request.method==="POST"?message("Sign in before submitting.",401):redirect("/owner-login?next="+encodeURIComponent(nextPath(path))));
-  if(request.method==="POST"&&!["/submit","/review-admin","/verify-submission"].includes(path))return secure(message("Method not allowed",405));
+  if(request.method==="POST"&&!(["/submit","/review-admin","/verify-submission"].includes(path)||userPost.has(path)))return secure(message("Method not allowed",405));
   const target=new URL(BACKEND);target.pathname=url.pathname;target.search=url.search;
   const headers=new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-owner":owner?"1":"0","x-bgr-public-origin":url.origin});
+  const users=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(userCookie+"="));
+  if(users.length===1&&/^__Host-bgr-user=[a-f0-9]{64}$/.test(users[0]))headers.set("cookie",users[0]);
   for(const name of ["accept","content-type"]){const v=request.headers.get(name);if(v)headers.set(name,v);}
   let body;
   if(request.method==="POST"){
@@ -107,6 +122,8 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    const out=new Headers(response.headers);
    // Never forward upstream cookies, transport encoding, or authentication challenges.
    for(const name of ["set-cookie","www-authenticate","content-encoding","content-length","transfer-encoding","connection"])out.delete(name);
+   const userSet=response.headers.get("set-cookie")??"";
+   if(request.method==="POST"&&["/account/confirm","/logout"].includes(path)&&response.status===303&&/^__Host-bgr-user=([a-f0-9]{64}|); Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=(604800|0)$/.test(userSet))out.set("set-cookie",userSet);
    if(out.has("location")){
     const dest=new URL(out.get("location"),CANONICAL);
     if(dest.origin!==CANONICAL&&dest.origin!==BACKEND)return secure(message("Invalid backend redirect",502));

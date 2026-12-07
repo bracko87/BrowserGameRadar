@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {createGateway} from "../netlify/functions/site.mjs";
 const origin="https://www.browsergameradar.com", preview="https://bgr-staging.netlify.app";
 const key="a".repeat(64),password="b".repeat(48);
-const env={BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password,BGR_PREVIEW_ORIGIN:preview};
+const env={BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password,BGR_ADMIN_EMAIL:"administrator@example.com",BGR_PREVIEW_ORIGIN:preview};
 const req=(path,options={},host=origin)=>new Request(host+path,options);
 const post=(path,data,cookie="",host=origin,source=host)=>req(path,{method:"POST",headers:{origin:source,cookie},body:new URLSearchParams(data)},host);
 test("owner gateway denies unauthorized, spoofed, malformed and cross-origin access",async()=>{
@@ -23,7 +23,7 @@ test("normal owner login, session, forwarded form and logout",async()=>{
    calls.push({url,options});
    return new Response("saved",{status:options.method==="POST"?201:200,headers:{"set-cookie":"upstream=not-allowed"}});
  },()=>now);
- const login=await gateway(post("/owner-login",{password,next:"/submit"},"",preview));
+ const login=await gateway(post("/owner-login",{email:"administrator@example.com",password,next:"/submit"},"",preview));
  assert.equal(login.status,303);assert.equal(login.headers.get("location"),"/submit");
  const setCookie=login.headers.get("set-cookie");
  assert.match(setCookie,/Secure; HttpOnly; SameSite=Strict/);

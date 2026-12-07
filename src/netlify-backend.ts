@@ -5,6 +5,8 @@ import { receiptDigest, receiveSubmission } from "./submissions";
 import { submissionPage } from "./public-pages";
 import { hostedReviewAdmin, privateReviewMedia } from "./review-admin";
 import { guestConfig, guestPage, verifyGuest, type GuestEnv } from "./guest-intake";
+import { hostedAuthPaths, hostedAuth, hostedAccount, userSession } from "./hosted-accounts";
+import { communityPaths, communityPostPaths, communityRoute, communityPublic, accountNavigation } from "./community";
 
 const canonical="https://www.browsergameradar.com";
 function secure(response:Response) {
@@ -21,7 +23,7 @@ async function equal(a:string,b:string) {
  let diff=0;for(let i=0;i<x.length;i++)diff|=x.charCodeAt(i)^y.charCodeAt(i);
  return diff===0;
 }
-type BackendEnv={DB:D1Database;BGR_GATEWAY_KEY?:string}&GuestEnv;
+type BackendEnv={DB:D1Database;BGR_GATEWAY_KEY?:string;BGR_ACCOUNTS_LIVE?:string}&GuestEnv;
 export async function backendFetch(request:Request,env:BackendEnv,providerFetch:typeof fetch=(input,init)=>fetch(input,init)) {
  const url=new URL(request.url);
  if(url.origin!=="https://api.browsergameradar.com")return secure(new Response("Not found",{status:404}));
@@ -33,7 +35,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
  const isOwner=request.headers.get("x-bgr-owner")==="1";
  if((route==="/review-admin"||route.startsWith("/admin-media/"))&&!isOwner)return secure(new Response("Owner login required",{status:403}));
  if(!["GET","HEAD","POST"].includes(request.method))return secure(new Response("Method not allowed",{status:405}));
- if(request.method==="POST"&&(request.headers.get("origin")!==canonical||!["/submit","/review-admin","/verify-submission"].includes(route)))return secure(new Response("Request blocked",{status:403}));
+ if(request.method==="POST"&&(request.headers.get("origin")!==canonical||!(["/submit","/review-admin","/verify-submission","/internal/admin-email-check"].includes(route)||hostedAuthPaths.has(route)||communityPostPaths.has(route))))return secure(new Response("Request blocked",{status:403}));
  const target=new URL(canonical);target.pathname=url.pathname;target.search=url.search;
  const headers=new Headers();
  for(const name of ["content-type","accept","content-length"]) {
@@ -43,16 +45,27 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
  // The existing application still enforces its protected owner routes. This
  // credential exists only on the server-to-server hop, never in the browser.
  if(isOwner)headers.set("authorization","Basic "+btoa("owner:"+key));
+ const token=userSession(request);if(token)headers.set("cookie","__Host-bgr-user="+token);
  const internal=new Request(target.href,{method:request.method,headers,body:request.method==="POST"?request.body:null});
  try{
   const guest=guestConfig(env,request.headers.get("x-bgr-public-origin")??"",key,providerFetch);
+  if(route==="/internal/admin-email-check"){
+   if(request.method!=="POST")return secure(new Response("Not found",{status:404}));
+   const candidate=request.headers.get("x-bgr-admin-email")??"",expected=(env.BGR_ADMIN_EMAIL??"").trim().toLowerCase();
+   if(!expected)return secure(new Response("Admin identity not configured",{status:503}));
+   return secure(new Response(null,{status:candidate.length<=254&&await equal(candidate,expected)?204:401}));
+  }
+  const live=env.BGR_ACCOUNTS_LIVE==="enabled"&&!!guest;
+  const account=live?await hostedAccount(internal,env.DB):null;
+  if(live&&guest&&hostedAuthPaths.has(route))return secure(await accountNavigation(await hostedAuth(internal,env.DB,guest),account));
+  if(live&&guest&&communityPaths.has(route))return secure(await accountNavigation(await communityRoute(internal,env.DB,account,guest),account));
   if(route==="/review-admin")return secure(await hostedReviewAdmin(internal,env.DB,guest??undefined));
   const privateMedia=/^\/admin-media\/([a-f0-9-]{36})$/.exec(route);
   if(privateMedia&&request.method==="GET")return secure(await privateReviewMedia(env.DB,privateMedia[1]));
   if(route==="/submit"||route==="/verify-submission"){
     if(guest){
       if(route==="/verify-submission")return secure(await verifyGuest(internal,env.DB,guest));
-      if(request.method==="GET")return secure(submissionPage(true,false,true,true));
+      if(request.method==="GET")return secure(await accountNavigation(submissionPage(true,false,true,true,live),account));
       if(request.method==="POST")return secure(await receiveSubmission(internal,env.DB,undefined,true,guest));
       return secure(new Response("Method not allowed",{status:405}));
     }
@@ -61,7 +74,8 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   }
   const result=await hostedBeta(internal,env.DB,key);
   if(result)return secure(result);
-  return secure(await worker.fetch(internal,{DB:env.DB,PUBLIC_PREVIEW:"disabled",SUBMISSIONS_PILOT:"disabled",ACCOUNTS_PILOT:"disabled",LOCAL_REVIEW_ADMIN_KEY:"disabled"}));
+  const community=live?await communityPublic(internal,env.DB,account):null;
+  return secure(await accountNavigation(community??await worker.fetch(internal,{DB:env.DB,PUBLIC_PREVIEW:"disabled",SUBMISSIONS_PILOT:"disabled",ACCOUNTS_PILOT:"disabled",LOCAL_REVIEW_ADMIN_KEY:"disabled"}),account));
  }catch{return secure(new Response("Backend temporarily unavailable",{status:503}));}
 }
 export default {fetch(request,env){return backendFetch(request,env);}} satisfies ExportedHandler<BackendEnv>;

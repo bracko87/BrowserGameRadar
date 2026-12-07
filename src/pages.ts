@@ -112,7 +112,7 @@ function categoryHref(category: Category) {
 }
 
 function image(game: Game, className = "game-art", key = game.artwork) {
-  return `<img class="${className}" src="${(key && /^\/review-media\/[a-f0-9-]{36}$/.test(key) ? key : artwork.get(key ?? "") ?? "/brand/hero-radar.svg")}" alt="" width="720" height="320">`;
+  return `<img class="${className}" referrerpolicy="no-referrer" src="${(key && /^\/review-media\/[a-f0-9-]{36}$/.test(key) ? key : key && /^https:\/\/[^\s]+$/.test(key) ? escapeHtml(key) : artwork.get(key ?? "") ?? "/brand/hero-radar.svg")}" alt="" width="720" height="320">`;
 }
 
 // The pilot exposes only this source-confirmed official destination. Approval data comes later.
@@ -225,7 +225,7 @@ function news(heading: "h2" | "h3") {
 </article>`;
 }
 
-export function homepage(categories: Category[], games: Awaited<ReturnType<typeof import("./catalog").homepageGames>>) {
+export function homepage(categories: Category[], games: Awaited<ReturnType<typeof import("./catalog").homepageGames>>, communityNews?:string) {
   const rankingPreview = games.released.filter(game => game.kind === "sample");
   return page("", `
     <section class="hero">
@@ -286,7 +286,7 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
       </aside>
       <section id="news">
         <div class="section-head"><h2>Latest Game News</h2><a href="/news">All news ${arrow}</a></div>
-        ${news("h3")}
+        ${communityNews??news("h3")}
       </section>
     </div>`);
 }
@@ -393,7 +393,7 @@ function dateText(game: Game, scope: Scope) {
   return `Listed <time datetime="${date}">${date}</time>`;
 }
 
-export function profile(game: Game, details: { categories: Category[]; languages: GameLanguage[]; related: Game[]; platforms: GamePlatform[] }) {
+export function profile(game: Game, details: { categories: Category[]; languages: GameLanguage[]; related: Game[]; platforms: GamePlatform[] }, community?:{social:string;news:string}) {
   const website = officialWebsite(game);
   const label = gameLabel(game);
   return page(game.title, `<div class="wrap interior profile">
@@ -427,8 +427,8 @@ export function profile(game: Game, details: { categories: Category[]; languages
     </article>
     <div class="public-panels">
       <section class="card info-panel"><h2>Voting and rankings</h2><p>Voting is unavailable. Ranking positions will appear when community voting opens.</p><a href="/rankings">Browse rankings</a></section>
-      <section class="card info-panel"><h2>Follow this game</h2><p>Get release date changes and developer updates after account features open.</p><a href="/register">Account information</a></section>
-      <section class="card info-panel"><h2>Game news and updates</h2><p>No developer announcements are published yet.</p><a href="/news">All news</a></section>
+      <section class="card info-panel"><h2>Follow this game</h2>${community?.social??'<p>Get release date changes and developer updates after account features open.</p><a href="/register">Account information</a>'}</section>
+      <section class="card info-panel"><h2>Game news and updates</h2>${community?.news??'<p>No developer announcements are published yet.</p>'}<a href="/news">All news</a></section>
       <section class="card info-panel"><h2>Player reviews</h2><p>Reviews will be available after the review and moderation workflow is ready.</p></section>
     </div>
     ${mediaGallery(game)}
@@ -443,8 +443,8 @@ export function info(title: string, description: string, status = 200) {
     <p>${escapeHtml(description)}</p><a href="/games">Browse games ${arrow}</a></div>`, status);
 }
 
-export function newsPage() {
-  return page("News", `<div class="wrap interior"><h1>News</h1>${news("h2")}</div>`);
+export function newsPage(communityNews?:string) {
+  return page("News", `<div class="wrap interior"><h1>News</h1>${communityNews??news("h2")}</div>`);
 }
 
 const offerTypes = new Map([
@@ -522,7 +522,7 @@ function mediaGallery(game:Game) {
     const m=JSON.parse(game.media_links_json) as {screenshots?:string[];videoUrl?:string;storeUrl?:string;logoUrl?:string;coverUrl?:string;languages?:string;modes?:string[]};
     const safe=(v:unknown)=>{if(typeof v!=="string")return "";try {const u=new URL(v);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}};
     const urls=Array.isArray(m.screenshots)?m.screenshots.slice(0,3):[];
-    const screens=urls.map(v=>typeof v==="string"&&/^\/review-media\/[a-f0-9-]{36}$/.test(v)?'<img loading="lazy" src="'+escapeHtml(v)+'" alt="Gameplay screenshot">':safe(v)?'<a href="'+escapeHtml(safe(v))+'" rel="external noopener noreferrer">View screenshot</a>':"").join("");
+    const screens=urls.map(v=>typeof v==="string"&&/^\/review-media\/[a-f0-9-]{36}$/.test(v)?'<img loading="lazy" src="'+escapeHtml(v)+'" alt="Gameplay screenshot">':safe(v)?'<a href="'+escapeHtml(safe(v))+'" rel="external noopener noreferrer"><img loading="lazy" referrerpolicy="no-referrer" src="'+escapeHtml(safe(v))+'" alt="Gameplay screenshot"></a>':"").join("");
     const links=[["Trailer or video",m.videoUrl],["Store page",m.storeUrl],["Logo link",m.logoUrl],["Cover link",m.coverUrl]].map(([label,v])=>safe(v)?'<p><a href="'+escapeHtml(safe(v))+'" rel="external noopener noreferrer">'+label+'</a></p>':"").join("");
     return '<section class="card info-panel"><h2>Game media and information</h2><div class="review-gallery">'+screens+'</div>'+links+(typeof m.languages==="string"&&m.languages?'<p>Languages: '+escapeHtml(m.languages)+'</p>':"")+(Array.isArray(m.modes)?'<p>Game modes: '+escapeHtml(m.modes.join(", "))+'</p>':"")+'</section>';
   }catch{return "";}

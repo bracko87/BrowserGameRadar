@@ -49,7 +49,7 @@ export async function readForm(request: Request) {
 }
 
 type UploadedMedia = {id:string;slot:string;mime:string;data:ArrayBuffer};
-async function submissionInput(request:Request) {
+export async function submissionInput(request:Request) {
   const type=request.headers.get("content-type")??"";
   if(!type.toLowerCase().startsWith("multipart/form-data;")) return {form:await readForm(request),media:[] as UploadedMedia[]};
   const bytes=await boundedBody(request,3*1024*1024,"Combined image upload exceeds 3 MiB. Enable JavaScript for automatic compression of images up to 5 MB each, or reduce the image sizes.");
@@ -164,7 +164,7 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     if(guest){
       if(!await quota(db,input.email))return result("Submission limit reached","Please try again tomorrow.",429);
     }
-    const keyBytes = new TextEncoder().encode(JSON.stringify([...(guest ? ["public_guest"] : hosted ? ["owner_beta"] : []),input.email,input.title.normalize("NFKC").toLowerCase()]));
+    const keyBytes = new TextEncoder().encode(JSON.stringify([...(guest ? identity ? ["registered",identity.id] : ["public_guest"] : hosted ? ["owner_beta"] : []),input.email,input.title.normalize("NFKC").toLowerCase()]));
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",keyBytes));
     const key = Array.from(digest,byte=>byte.toString(16).padStart(2,"0")).join("");
     const receipt = identity || hosted ? null : Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,"0")).join("");
@@ -179,11 +179,11 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     }
     if(guest){
       // Direct guest submissions are not deleted merely because an old verification link expired.
-      const capacity=await db.prepare("SELECT count(*) AS pending FROM game_submissions s WHERE s.public_guest=1 AND s.status IN ('pending_email','pending_review') AND NOT EXISTS (SELECT 1 FROM submission_publications p WHERE p.submission_id=s.id)").first<{pending:number}>();
+      const capacity=await db.prepare("SELECT count(*) AS pending FROM game_submissions s WHERE s.intake_kind='owner_beta' AND s.review_ready_at IS NOT NULL AND s.status IN ('pending_email','pending_review') AND NOT EXISTS (SELECT 1 FROM submission_publications p WHERE p.submission_id=s.id)").first<{pending:number}>();
       if(!capacity||capacity.pending>=50)return result("Submission queue is full","Please try again after the administrator has reviewed existing submissions.",503);
     }
     try {
-      await db.batch([db.prepare("INSERT INTO game_submissions (id,dedupe_key,title,developer,contact_email,details_json,submitted_by_account_id,receipt_hash,intake_kind,public_guest,review_ready_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(id,key,input.title,input.developer,input.email,JSON.stringify(input.details),identity?.id ?? null,receipt ? await receiptDigest(receipt) : null,hosted ? "owner_beta" : "local_test",guest?1:0,guest?new Date().toISOString():null),
+      await db.batch([db.prepare("INSERT INTO game_submissions (id,dedupe_key,title,developer,contact_email,details_json,submitted_by_account_id,receipt_hash,intake_kind,public_guest,review_ready_at,status,email_verified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,key,input.title,input.developer,input.email,JSON.stringify(input.details),identity?.id ?? null,receipt ? await receiptDigest(receipt) : null,hosted ? "owner_beta" : "local_test",guest&&!identity?1:0,guest?new Date().toISOString():null,guest&&identity?'pending_review':'pending_email',guest&&identity?new Date().toISOString():null),
         ...media.map(m=>db.prepare("INSERT INTO submission_media(id,submission_id,slot,mime,data) VALUES (?,?,?,?,?)").bind(m.id,id,m.slot,m.mime,m.data))]);
     } catch (error) {
       if(await db.prepare("SELECT id FROM game_submissions WHERE dedupe_key=?").bind(key).first()) return result("Submission already received","A matching submission already exists.",409);
@@ -192,7 +192,7 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     if(guest){
       // The private queue is authoritative. Email failure must not make a visitor resubmit.
       await notifyAdministrator(db,guest,id);
-      return guestPage("Submission received","Thank you for submitting your game. Our administrator will review your submission and contact you by email about the decision. No email verification or account is required.",201);
+      return guestPage("Submission received",identity?"Thank you for submitting your game. Our administrator will review it. You can track the decision in My Game Radar; no additional email verification is required.":"Thank you for submitting your game. Our administrator will review your submission and contact you by email about the decision. No email verification or account is required.",201);
     }
     if(hosted) return page("Submission received", '<div class="wrap interior"><h1>Submission received</h1><p>Your game and images were saved to the hosted database. Your contact address is private. No verification email has been sent; owner review is required before publication.</p><p><a class="button primary" href="/review-admin">Review submission</a> <a href="/games">Browse games</a></p></div>',201);
     const message = "Your synthetic submission is stored privately and is pending email verification. No email was sent and no game was published. You can now review and publish it locally using the local review administrator.";

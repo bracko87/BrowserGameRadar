@@ -47,15 +47,16 @@ menu?.addEventListener("keydown", (event) => {
 
 // Compress oversized images on-device before the ordinary multipart form submission.
 // Never send the uncompressed original to the Worker.
-const gameSubmission = document.querySelector("#submission-preview");
+const gameSubmission = document.querySelector("#submission-preview, #owner-edit-form");
 if (gameSubmission instanceof HTMLFormElement) {
-  const hosted = gameSubmission.dataset.hosted === "true";
+  const ownerEdit = gameSubmission.id === "owner-edit-form";
+  const hosted = ownerEdit || gameSubmission.dataset.hosted === "true";
   const maxStored = 512 * 1024;
   const maxOriginal = 5_000_000;
   const mediaTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
   const fileInputs = [...gameSubmission.querySelectorAll('input[type="file"]')];
   const submitButton = gameSubmission.querySelector('button[type="submit"]');
-  const message = gameSubmission.querySelector("#submission-upload-status");
+  const message = gameSubmission.querySelector("#submission-upload-status, #owner-edit-status");
   let busy = false;
   const guest = gameSubmission.dataset.guest === "true";
   function showUploadStatus(text, error = false) {
@@ -125,6 +126,7 @@ if (gameSubmission instanceof HTMLFormElement) {
         }
       });
     }
+    if (!ownerEdit) {
     const platform = gameSubmission.querySelector('input[name="platform"]');
     const platformStatus = gameSubmission.querySelector("#platform-feedback");
     const checkPlatforms = (warn = true) => {
@@ -168,6 +170,7 @@ if (gameSubmission instanceof HTMLFormElement) {
         website.focus();
       }
     });
+    }
   }
   const canvasBlob = (canvas, type, quality) => new Promise(resolve => canvas.toBlob(resolve, type, quality));
   async function fitImage(file) {
@@ -291,8 +294,8 @@ if (gameSubmission instanceof HTMLFormElement) {
       const next = document.createElement("p");
       next.textContent = "No further action is required. We will contact you by email about the review.";
       const link = document.createElement("a");
-      link.href = "/games";
-      link.textContent = "Browse games";
+      link.href = gameSubmission.dataset.registered === "true" ? "/developer/games" : "/games";
+      link.textContent = gameSubmission.dataset.registered === "true" ? "My games and submissions" : "Browse games";
       content.append(title, paragraph, next, link);
       confirmation.append(icon, content);
       gameSubmission.replaceWith(confirmation);

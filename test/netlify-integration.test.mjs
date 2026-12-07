@@ -12,7 +12,7 @@ test("Netlify gateway and actual Cloudflare backend preserve submission and appr
  const backend="http://127.0.0.1:"+worker.port;
  const origin="https://bgr-staging.netlify.app";
  const key="a".repeat(64),password="b".repeat(48);
- const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password,BGR_PREVIEW_ORIGIN:origin},(url,options)=>{
+ const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password,BGR_ADMIN_EMAIL:"administrator@example.com",BGR_PREVIEW_ORIGIN:origin},(url,options)=>{
   const u=new URL(url);return fetch(backend+u.pathname+u.search,options);
  });
  const get=(path,cookie="")=>gateway(new Request(origin+path,{headers:{cookie}}));
@@ -21,7 +21,7 @@ test("Netlify gateway and actual Cloudflare backend preserve submission and appr
  assert.equal((await fetch(backend+"/review-admin",{headers:{"x-bgr-gateway-key":key,"x-bgr-owner":"0"}})).status,403);
  assert.equal((await get("/health")).status,200);
  assert.equal((await get("/submit")).status,503);
- const login=await post("/owner-login",new URLSearchParams({password}));
+ const login=await post("/owner-login",new URLSearchParams({email:"administrator@example.com",password}));
  assert.equal(login.status,303);
  const cookie=login.headers.get("set-cookie").split(";")[0];
  const form=await get("/submit",cookie);assert.equal(form.status,200);

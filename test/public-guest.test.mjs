@@ -9,7 +9,7 @@ test("anonymous game submission, direct administrator notification and moderated
  try{
  const backend="http://127.0.0.1:"+worker.port,origin="https://browsergameradar.netlify.app";
  const key="a".repeat(64),password="b".repeat(48);
- const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password,BGR_PREVIEW_ORIGIN:origin},(url,options)=>{const u=new URL(url);return fetch(backend+u.pathname+u.search,options);});
+ const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password,BGR_ADMIN_EMAIL:"administrator@example.com",BGR_PREVIEW_ORIGIN:origin},(url,options)=>{const u=new URL(url);return fetch(backend+u.pathname+u.search,options);});
  const get=(path,cookie="")=>gateway(new Request(origin+path,{headers:{cookie}}));
  const post=(path,body,cookie="")=>gateway(new Request(origin+path,{method:"POST",headers:{origin,cookie},body:new URLSearchParams(body)}));
  const form=await get("/submit");assert.equal(form.status,200);const htmlForm=await form.text();assert.match(htmlForm,/data-guest="true"/);assert.doesNotMatch(htmlForm,/turnstile|challenges\.cloudflare\.com/i);
@@ -24,7 +24,7 @@ test("anonymous game submission, direct administrator notification and moderated
  assert.equal((await post("/submit",fields)).status,202);
  assert.equal((await post("/submit",fields)).status,202);
  assert.equal((await post("/submit",fields)).status,429);
- const login=await post("/owner-login",{password,next:"/review-admin"});
+ const login=await post("/owner-login",{email:"administrator@example.com",password,next:"/review-admin"});
  const cookie=login.headers.get("set-cookie").split(";")[0];
  const queue=await get("/review-admin",cookie),html=await queue.text();
  assert.match(html,/Awaiting administrator review/);
