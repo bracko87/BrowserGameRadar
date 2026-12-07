@@ -1,7 +1,9 @@
 // Separate backend custom domain. No public SQL endpoint or Cloudflare API token.
 import worker from "./worker";
 import { hostedBeta } from "./hosted-beta";
-import { receiptDigest } from "./submissions";
+import { receiptDigest, receiveSubmission } from "./submissions";
+import { submissionPage } from "./public-pages";
+import { guestConfig, guestPage, verifyGuest, type GuestEnv } from "./guest-intake";
 
 const canonical="https://www.browsergameradar.com";
 function secure(response:Response) {
@@ -16,7 +18,7 @@ async function equal(a:string,b:string) {
  let diff=0;for(let i=0;i<x.length;i++)diff|=x.charCodeAt(i)^y.charCodeAt(i);
  return diff===0;
 }
-type BackendEnv={DB:D1Database;BGR_GATEWAY_KEY?:string};
+type BackendEnv={DB:D1Database;BGR_GATEWAY_KEY?:string}&GuestEnv;
 export async function backendFetch(request:Request,env:BackendEnv) {
  const url=new URL(request.url);
  if(url.origin!=="https://api.browsergameradar.com")return secure(new Response("Not found",{status:404}));
@@ -26,9 +28,9 @@ export async function backendFetch(request:Request,env:BackendEnv) {
  if(!/^[a-f0-9]{64}$/.test(supplied)||!await equal(supplied,key))return secure(new Response("Not found",{status:404}));
  const route=url.pathname.replace(/\/+$/,"");
  const isOwner=request.headers.get("x-bgr-owner")==="1";
- if((route==="/submit"||route==="/review-admin")&&!isOwner)return secure(new Response("Owner login required",{status:403}));
+ if(route==="/review-admin"&&!isOwner)return secure(new Response("Owner login required",{status:403}));
  if(!["GET","HEAD","POST"].includes(request.method))return secure(new Response("Method not allowed",{status:405}));
- if(request.method==="POST"&&(request.headers.get("origin")!==canonical||!isOwner||!["/submit","/review-admin"].includes(route)))return secure(new Response("Request blocked",{status:403}));
+ if(request.method==="POST"&&(request.headers.get("origin")!==canonical||!["/submit","/review-admin","/verify-submission"].includes(route)))return secure(new Response("Request blocked",{status:403}));
  const target=new URL(canonical);target.pathname=url.pathname;target.search=url.search;
  const headers=new Headers();
  for(const name of ["content-type","accept","content-length"]) {
@@ -40,6 +42,17 @@ export async function backendFetch(request:Request,env:BackendEnv) {
  if(isOwner)headers.set("authorization","Basic "+btoa("owner:"+key));
  const internal=new Request(target.href,{method:request.method,headers,body:request.method==="POST"?request.body:null});
  try{
+  const guest=guestConfig(env,request.headers.get("x-bgr-public-origin")??"",key);
+  if(route==="/submit"||route==="/verify-submission"){
+    if(guest){
+      if(route==="/verify-submission")return secure(await verifyGuest(internal,env.DB,guest));
+      if(request.method==="GET")return secure(submissionPage(true,false,true,guest.siteKey));
+      if(request.method==="POST")return secure(await receiveSubmission(internal,env.DB,undefined,true,guest));
+      return secure(new Response("Method not allowed",{status:405}));
+    }
+    if(!isOwner||route==="/verify-submission")return secure(guestPage("Submit your game","Public submissions are not open yet. Email verification and anti-spam configuration are being completed. No administrator login is required for guest submissions.",503));
+    // Preserve the existing owner-only acceptance path until public configuration is ready.
+  }
   const result=await hostedBeta(internal,env.DB,key);
   if(result)return secure(result);
   return secure(await worker.fetch(internal,{DB:env.DB,PUBLIC_PREVIEW:"disabled",SUBMISSIONS_PILOT:"disabled",ACCOUNTS_PILOT:"disabled",LOCAL_REVIEW_ADMIN_KEY:"disabled"}));

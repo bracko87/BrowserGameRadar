@@ -1,4 +1,5 @@
 import { escapeHtml, page } from "./pages";
+import { challenge, quota, tokenFor, sendVerification, guestPage, type GuestConfig } from "./guest-intake";
 
 export const submissionGenres = ["Management","Sports","Simulation","Strategy","RPG","MMO","Action","Adventure","Racing","Puzzle","Idle & Incremental","Survival","Casual","Sandbox","Other"] as const;
 export const submissionPlatforms = ["Browser","Windows PC","macOS","Linux","Android","iOS","PlayStation","Xbox","Nintendo Switch"] as const;
@@ -151,7 +152,7 @@ export async function receiptDigest(value: string) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
   return Array.from(digest,byte=>byte.toString(16).padStart(2,"0")).join("");
 }
-export async function receiveSubmission(request: Request, db: D1Database, identity?: SubmissionIdentity, hosted = false) {
+export async function receiveSubmission(request: Request, db: D1Database, identity?: SubmissionIdentity, hosted = false, guest?: GuestConfig) {
   if (request.headers.get("origin") !== new URL(request.url).origin) {
     return result("Submission blocked","Submit from the game submission page.",403);
   }
@@ -160,19 +161,34 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     // Account identity is taken exclusively from the authenticated session.
     if (identity) form.set("email", identity.email);
     const input = validateSubmission(form, hosted);
-    const keyBytes = new TextEncoder().encode(JSON.stringify([...(hosted ? ["owner_beta"] : []),input.email,input.title.normalize("NFKC").toLowerCase()]));
+    if(guest){
+      if(!await challenge(guest,form.get("cf-turnstile-response")??""))return result("Security check required","Complete the anti-spam check and try again.",400);
+      if(!await quota(db,input.email))return result("Submission limit reached","Please try again tomorrow.",429);
+    }
+    const keyBytes = new TextEncoder().encode(JSON.stringify([...(guest ? ["public_guest"] : hosted ? ["owner_beta"] : []),input.email,input.title.normalize("NFKC").toLowerCase()]));
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",keyBytes));
     const key = Array.from(digest,byte=>byte.toString(16).padStart(2,"0")).join("");
     const receipt = identity || hosted ? null : Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,"0")).join("");
     const id=crypto.randomUUID();
-    const existing=await db.prepare("SELECT id FROM game_submissions WHERE dedupe_key=?").bind(key).first();
-    if(existing)return result("Submission already received","A matching submission already exists.",409);
+    const existing=await db.prepare("SELECT id FROM game_submissions WHERE dedupe_key=?").bind(key).first<{id:string}>();
+    if(existing){
+      if(guest){
+        await sendVerification(db,guest,existing.id,input.email);
+        return guestPage("Check your email","If this submission is awaiting verification, check your inbox for the confirmation link. An existing verified submission will remain in the review queue.",202);
+      }
+      return result("Submission already received","A matching submission already exists.",409);
+    }
+    const token=guest?await tokenFor(guest,id):null;
     try {
-      await db.batch([db.prepare("INSERT INTO game_submissions (id,dedupe_key,title,developer,contact_email,details_json,submitted_by_account_id,receipt_hash,intake_kind) VALUES (?,?,?,?,?,?,?,?,?)").bind(id,key,input.title,input.developer,input.email,JSON.stringify(input.details),identity?.id ?? null,receipt ? await receiptDigest(receipt) : null,hosted ? "owner_beta" : "local_test"),
+      await db.batch([db.prepare("INSERT INTO game_submissions (id,dedupe_key,title,developer,contact_email,details_json,submitted_by_account_id,receipt_hash,intake_kind,public_guest,verification_hash,verification_expires) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,key,input.title,input.developer,input.email,JSON.stringify(input.details),identity?.id ?? null,receipt ? await receiptDigest(receipt) : null,hosted ? "owner_beta" : "local_test",guest?1:0,token?await receiptDigest(token):null,guest?Math.floor(Date.now()/1000)+86400:null),
         ...media.map(m=>db.prepare("INSERT INTO submission_media(id,submission_id,slot,mime,data) VALUES (?,?,?,?,?)").bind(m.id,id,m.slot,m.mime,m.data))]);
     } catch (error) {
       if(await db.prepare("SELECT id FROM game_submissions WHERE dedupe_key=?").bind(key).first()) return result("Submission already received","A matching submission already exists.",409);
       throw error;
+    }
+    if(guest){
+      const sent=await sendVerification(db,guest,id,input.email);
+      return guestPage("Submission received",sent?"Check your email for the verification link. Your listing remains private until verification and administrator approval.":"Your submission was saved privately, but the verification email could not be sent. Submit the same title and email again to retry delivery.",201);
     }
     if(hosted) return page("Submission received", '<div class="wrap interior"><h1>Submission received</h1><p>Your game and images were saved to the hosted database. Your contact address is private. No verification email has been sent; owner review is required before publication.</p><p><a class="button primary" href="/review-admin">Review submission</a> <a href="/games">Browse games</a></p></div>',201);
     const message = "Your synthetic submission is stored privately and is pending email verification. No email was sent and no game was published. You can now review and publish it locally using the local review administrator.";

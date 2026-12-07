@@ -35,7 +35,7 @@ function validSession(request,password,now){
 }
 function loginPage(next,error="",status=200){
  // next is an allowlisted relative route and the error is a fixed message.
- return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Owner login | BrowserGameRadar</title><link rel="stylesheet" href="/styles.css"></head><body><header class="site-header"><div class="wrap header-inner"><a href="/">Browser Game Radar</a></div></header><main class="wrap interior"><h1>Administrator login</h1><p>Sign in to test real game submissions and review the publication queue. Public submissions and registration are not open yet.</p><form method="post" action="/owner-login" class="card info-panel submission-preview"><input type="hidden" name="next" value="'+next+'"><label>Password <input type="password" name="password" required maxlength="256" autocomplete="current-password"></label>'+(error?'<p role="alert">'+error+'</p>':'')+'<button class="button primary" type="submit">Sign in</button></form><p><a href="/">Return to homepage</a></p></main></body></html>',{status,headers:{"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});
+ return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Owner login | BrowserGameRadar</title><link rel="stylesheet" href="/styles.css"></head><body><header class="site-header"><div class="wrap header-inner"><a href="/">Browser Game Radar</a></div></header><main class="wrap interior"><h1>Administrator login</h1><p>Sign in to review and publish game submissions. Visitors do not need administrator access.</p><form method="post" action="/owner-login" class="card info-panel submission-preview"><input type="hidden" name="next" value="'+next+'"><label>Password <input type="password" name="password" required maxlength="256" autocomplete="current-password"></label>'+(error?'<p role="alert">'+error+'</p>':'')+'<button class="button primary" type="submit">Sign in</button></form><p><a href="/">Return to homepage</a></p></main></body></html>',{status,headers:{"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});
 }
 async function boundedBody(request,limit){
  const claimed=Number(request.headers.get("content-length")||0);
@@ -59,7 +59,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   if(request.method==="POST"&&request.headers.get("origin")!==url.origin)return secure(message("Request blocked.",403));
   const gatewayKey=env.BGR_GATEWAY_KEY, password=env.BGR_OWNER_PASSWORD;
   if(!/^[a-f0-9]{64}$/.test(gatewayKey??""))return secure(message("Website backend is not configured. Contact the administrator.",503));
-  const privateRoute=["/submit","/review-admin","/owner-login","/owner-logout"].includes(path);
+  const privateRoute=["/review-admin","/owner-login","/owner-logout"].includes(path);
   const ownerConfigured=typeof password==="string"&&/^[a-f0-9]{48,128}$/.test(password);
   if(privateRoute&&!ownerConfigured)return secure(message("Owner login is not configured. Contact the administrator.",503));
   const now=clock();
@@ -81,9 +81,9 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    return secure(redirect("/",cookie("",0)));
   }
   if(privateRoute&&!owner)return secure(request.method==="POST"?message("Sign in before submitting.",401):redirect("/owner-login?next="+encodeURIComponent(nextPath(path))));
-  if(request.method==="POST"&&!["/submit","/review-admin"].includes(path))return secure(message("Method not allowed",405));
+  if(request.method==="POST"&&!["/submit","/review-admin","/verify-submission"].includes(path))return secure(message("Method not allowed",405));
   const target=new URL(BACKEND);target.pathname=url.pathname;target.search=url.search;
-  const headers=new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-owner":owner?"1":"0"});
+  const headers=new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-owner":owner?"1":"0","x-bgr-public-origin":url.origin});
   for(const name of ["accept","content-type"]){const v=request.headers.get(name);if(v)headers.set(name,v);}
   let body;
   if(request.method==="POST"){
@@ -100,7 +100,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
     if(dest.origin!==CANONICAL&&dest.origin!==BACKEND)return secure(message("Invalid backend redirect",502));
     out.set("location",dest.pathname+dest.search+dest.hash);
    }
-   if(owner&&privateRoute&&response.headers.get("content-type")?.startsWith("text/html")){
+   if(owner&&(privateRoute||path==="/submit")&&response.headers.get("content-type")?.startsWith("text/html")){
     const html=await response.text();
     const logout='<div class="wrap"><form method="post" action="/owner-logout"><button type="submit" class="button secondary">Sign out</button></form></div>';
     return secure(new Response(html.replace("</header>","</header>"+logout),{status:response.status,headers:out}));

@@ -20,7 +20,7 @@ test("Netlify gateway and actual Cloudflare backend preserve submission and appr
  assert.equal((await fetch(backend+"/games")).status,404);
  assert.equal((await fetch(backend+"/review-admin",{headers:{"x-bgr-gateway-key":key,"x-bgr-owner":"0"}})).status,403);
  assert.equal((await get("/health")).status,200);
- assert.equal((await get("/submit")).status,303);
+ assert.equal((await get("/submit")).status,503);
  const login=await post("/owner-login",new URLSearchParams({password}));
  assert.equal(login.status,303);
  const cookie=login.headers.get("set-cookie").split(";")[0];
