@@ -51,6 +51,26 @@ test("approved Coming Soon catalogue is responsive and links to profiles safely"
         } finally { await page.close(); }
       });
     }
+    for (const [width, height] of viewports) {
+      await t.test(`${width}px shared page content width`, async () => {
+        const page = await browser.newPage({ viewport: { width, height } });
+        try {
+          for (const route of ["/submit", "/games/airlinerra", "/about", "/login", "/register", "/contact", "/games", "/rankings", "/coming-soon", "/game-of-the-day", "/awards", "/advertise", "/cross-promotion", "/news"]) {
+            assert.equal((await page.goto(origin + route)).status(), 200, route);
+            const geometry = await page.evaluate(() => {
+              const header = document.querySelector(".header-inner").getBoundingClientRect();
+              const main = document.querySelector("main > .wrap");
+              const rect = main?.getBoundingClientRect();
+              const form = document.querySelector("main .submission-preview")?.getBoundingClientRect();
+              const editorial = document.querySelector("main .editorial-feature")?.getBoundingClientRect();
+              const aligned = box => !box || (Math.abs(box.left - header.left) <= 1 && Math.abs(box.right - header.right) <= 1);
+              return { main: !!rect && aligned(rect), form: aligned(form), editorial: aligned(editorial), overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+            });
+            assert.deepEqual(geometry, { main: true, form: true, editorial: true, overflow: false }, route);
+          }
+        } finally { await page.close(); }
+      });
+    }
   } finally {
     await browser.close();
     await worker.stop();

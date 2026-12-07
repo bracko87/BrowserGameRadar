@@ -169,7 +169,7 @@ p { overflow-wrap: anywhere; }
 .ad-slots > div { background: #eef1f1; border: 1px dashed #99aaa9; border-radius: var(--radius); padding: .75rem 1rem; }
 .ad-slots h3 { font-size: 1rem; margin-block: .25rem; }
 .ad-slots p:last-child { color: var(--muted); font-size: .84rem; }
-.info-page { max-width: 850px; }
+.info-page { min-width: 0; }
 .info-panel { margin-block: 1rem; padding: 1rem 1.15rem; }
 .info-panel ul, .info-panel ol { margin-block: .6rem 0; padding-inline-start: 1.4rem; }
 .info-panel li + li { margin-top: .35rem; }
@@ -193,7 +193,7 @@ p { overflow-wrap: anywhere; }
 .interior > p { margin-bottom: .9rem; }
 .filter-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9rem, 16rem) auto; align-items: center; gap: .65rem; padding: .8rem; margin-bottom: 1rem; overflow: visible; }
 .results-grid { margin-top: 1rem; }
-.profile { max-width: 850px; }
+.profile { min-width: 0; }
 .profile h1 { margin: .3rem 0 .65rem; font-size: clamp(2rem, 4vw, 3rem); }
 .pills { margin-block: .9rem; display: flex; flex-wrap: wrap; gap: .45rem; }
 .pills a { display: block; padding: .18rem .55rem; background: var(--soft-green); border-radius: 4px; }
@@ -231,7 +231,7 @@ p { overflow-wrap: anywhere; }
 .public-panels .info-panel { margin-block: 1rem; }
 .public-panels .info-panel a { display: inline-block; margin-top: .5rem; }
 .section-space { margin-top: 1rem; }
-.editorial-feature { max-width: 710px; }
+.editorial-feature { width: 100%; min-width: 0; }
 .standings { width: 100%; margin-block: .65rem; border-collapse: collapse; text-align: left; }
 .standings th, .standings td { padding: .5rem .65rem; border-bottom: 1px solid var(--border); }
 .standings th { background: var(--page); font-size: .85rem; }
@@ -303,7 +303,7 @@ p { overflow-wrap: anywhere; }
 .hero-accent { color: #39df80; }
 .hero-links .hero-explore { background: #2cce73; color: #09271a; padding: .5rem .85rem; border-radius: 5px; }
 .platform-links { display: flex; flex-wrap: wrap; gap: .5rem; }
-.submission-preview { max-width: 860px; margin: 1.25rem auto; display: grid; gap: .9rem; }
+.submission-preview { width: 100%; min-width: 0; margin: 1.25rem 0; display: grid; gap: .9rem; }
 .submission-preview label { display: grid; gap: .35rem; min-width: 0; font-weight: 550; }
 .submission-preview input:not([type=checkbox]), .submission-preview textarea, .submission-preview select { width: 100%; max-width: 100%; padding: .65rem; border: 1px solid #8799a3; border-radius: 5px; font: inherit; background: white; color: #172638; }
 .submission-preview fieldset { border: 1px solid #dfe5eb; border-radius: 5px; padding: .75rem; min-width: 0; }
@@ -333,3 +333,7 @@ p { overflow-wrap: anywhere; }
 .review-gallery img { width:100%; height:auto; border-radius:5px; }
 @media(max-width:760px){.hero-inner{min-height:290px;grid-template-columns:minmax(0,1fr) minmax(130px,32%)}.hero-copy{padding:27px 0}.hero-stats{gap:.65rem .8rem}.hero-stats div{padding-left:.65rem}.hero-stats dd{font-size:1.35rem}.hero-stats dt{font-size:.64rem}.spotlight > section > .card{min-height:185px}}
 @media(max-width:520px){.hero-inner{display:flex;flex-direction:column;align-items:stretch;min-height:0}.hero-copy{padding:26px 0 10px}.hero-copy > p{max-width:100%}.radar{position:relative;right:auto;bottom:auto;width:min(64%,235px);align-self:center}.hero h1{font-size:clamp(1.7rem,6.6vw,2.1rem)}}
+
+/* Every main page shares the header/footer .wrap content boundaries. */
+.submission-preview .submission-fields { width: 100%; min-width: 0; }
+.submission-preview :is(input,textarea,select,fieldset) { min-width: 0; }
