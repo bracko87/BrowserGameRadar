@@ -17,6 +17,11 @@ test("anonymous game submission, verified email and administrator-only publicati
  assert.equal((await get("/review-admin")).status,303);
  const fields={title:"Guest sample game",developer:"Synthetic studio",email:"guest@example.com",short_description:"Guest submission integration test",genre:"Sports",platform:"Browser",status:"Released",official_url:"https://example.com/",permission:"yes"};
  assert.equal((await post("/submit",fields)).status,400);
+ for(const [token,message] of [["expired-challenge",/expired or was already used/],["bad-secret",/security key is not configured/],["wrong-host",/different website/],["wrong-action",/does not match the submission form/]]){
+  fields["cf-turnstile-response"]=token;
+  const rejected=await post("/submit",fields);
+  assert.equal(rejected.status,400);assert.match(await rejected.text(),message);
+ }
  fields["cf-turnstile-response"]="synthetic-challenge";
  const receipt=await post("/submit",fields);assert.equal(receipt.status,201);assert.match(await receipt.text(),/Check your email for the verification link/);
  assert.doesNotMatch(await (await get("/games")).text(),/Guest sample game/);

@@ -162,7 +162,8 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     if (identity) form.set("email", identity.email);
     const input = validateSubmission(form, hosted);
     if(guest){
-      if(!await challenge(guest,form.get("cf-turnstile-response")??""))return result("Security check required","Complete the anti-spam check and try again.",400);
+      const challengeError=await challenge(guest,form.get("cf-turnstile-response")??"");
+      if(challengeError)return result("Security check required",challengeError,400);
       if(!await quota(db,input.email))return result("Submission limit reached","Please try again tomorrow.",429);
     }
     const keyBytes = new TextEncoder().encode(JSON.stringify([...(guest ? ["public_guest"] : hosted ? ["owner_beta"] : []),input.email,input.title.normalize("NFKC").toLowerCase()]));

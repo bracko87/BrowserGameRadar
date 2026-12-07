@@ -5,6 +5,11 @@ const providerFetch:typeof fetch=async (input,init)=>{
  const url=typeof input==="string"?input:input instanceof URL?input.href:input.url;
  if(url==="https://challenges.cloudflare.com/turnstile/v0/siteverify"){
   const fields=new URLSearchParams(String(init?.body));
+  if(new Headers(init?.headers).get("Content-Type")!=="application/x-www-form-urlencoded")return new Response("Unexpected format",{status:400});
+  if(fields.get("response")==="expired-challenge")return Response.json({success:false,"error-codes":["timeout-or-duplicate"]});
+  if(fields.get("response")==="bad-secret")return Response.json({success:false,"error-codes":["invalid-input-secret"]});
+  if(fields.get("response")==="wrong-host")return Response.json({success:true,hostname:"other.invalid",action:"game-submit"});
+  if(fields.get("response")==="wrong-action")return Response.json({success:true,hostname:"browsergameradar.netlify.app",action:"different"});
   return Response.json({success:fields.get("response")==="synthetic-challenge",hostname:"browsergameradar.netlify.app",action:"game-submit"});
  }
  if(url==="https://api.resend.com/emails"){

@@ -14,14 +14,25 @@ export function guestConfig(env:GuestEnv,origin:string,signingKey:string,send:ty
 export function guestPage(title:string,message:string,status=200,extra=""){
  return page(title,'<div class="wrap interior"><h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(message)+'</p>'+extra+'<p><a href="/games">Browse games</a></p></div>',status);
 }
-export async function challenge(config:GuestConfig,token:string) {
- if(!token||token.length>2048)return false;
+// Return a bounded, actionable reason without logging credentials or tokens.
+export async function challenge(config:GuestConfig,token:string):Promise<string|null> {
+ if(!token||token.length>2048)return "The security check did not produce a valid token. Please complete it again.";
+ const fail=(reason:string,message:string)=>{console.warn("BGR Turnstile:",reason);return message;};
  try {
-  const r=await config.send("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",body:new URLSearchParams({secret:config.secret,response:token}),signal:AbortSignal.timeout(8000)});
-  if(!r.ok)return false;
-  const data=await r.json<{success:boolean;hostname?:string;action?:string}>();
-  return data.success===true&&data.hostname===new URL(config.origin).hostname&&data.action==="game-submit";
- }catch{return false;}
+  const r=await config.send("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({secret:config.secret,response:token}).toString(),signal:AbortSignal.timeout(8000)});
+  if(!r.ok)return fail("provider-http","The security service is temporarily unavailable. Please try again.");
+  const data=await r.json<{success:boolean;hostname?:string;action?:string;"error-codes"?:string[]}>();
+  if(data.success!==true){
+   const codes=Array.isArray(data["error-codes"])?data["error-codes"]:[];
+   if(codes.includes("invalid-input-secret")||codes.includes("missing-input-secret"))return fail("secret-configuration","The website security key is not configured correctly. Please contact the administrator.");
+   if(codes.includes("timeout-or-duplicate"))return fail("expired-or-reused","The security check expired or was already used. Please try again to get a new check.");
+   if(codes.includes("internal-error"))return fail("provider-internal","The security service is temporarily unavailable. Please try again.");
+   return fail("invalid-token","The security service rejected the check. Please try again or use a different browser.");
+  }
+  if(data.hostname!==new URL(config.origin).hostname)return fail("hostname-mismatch","The security check was issued for a different website. Open the official website and try again.");
+  if(data.action!=="game-submit")return fail("action-mismatch","The security check does not match the submission form. Refresh the page and try again.");
+  return null;
+ }catch{return fail("provider-unavailable","The security service is temporarily unavailable. Please try again.");}
 }
 export async function quota(db:D1Database,email:string) {
  const day=new Date().toISOString().slice(0,10);

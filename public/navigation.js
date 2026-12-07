@@ -57,6 +57,8 @@ if (gameSubmission instanceof HTMLFormElement) {
   const submitButton = gameSubmission.querySelector('button[type="submit"]');
   const message = gameSubmission.querySelector("#submission-upload-status");
   let busy = false;
+  const guestWidget = gameSubmission.querySelector("#guest-security-widget");
+  let widgetId = null, settleChallenge = null;
   function showUploadStatus(text, error = false) {
     message.hidden = false;
     message.textContent = text;
@@ -251,6 +253,99 @@ if (gameSubmission instanceof HTMLFormElement) {
       }
     }
   });
+  function getFreshChallenge() {
+    return new Promise((resolve, reject) => {
+      const api = window.turnstile;
+      if (!api || typeof api.render !== "function") {
+        reject(new Error("Security check is still loading or blocked. Allow challenges.cloudflare.com and try again."));
+        return;
+      }
+      let timer;
+      const finish = (error, token) => {
+        if (settleChallenge !== finish) return;
+        settleChallenge = null;
+        clearTimeout(timer);
+        if (error) reject(new Error(error));
+        else resolve(token);
+      };
+      settleChallenge = finish;
+      timer = setTimeout(() => finish("Security check timed out. Please try again."), 120000);
+      try {
+        if (widgetId === null) {
+          widgetId = api.render(guestWidget, {
+            sitekey: guestWidget.dataset.sitekey,
+            action: "game-submit",
+            execution: "execute",
+            appearance: "interaction-only",
+            "response-field": false,
+            retry: "never",
+            callback: token => settleChallenge?.(null, token),
+            "error-callback": () => { settleChallenge?.("Security check failed. Please try again."); return true; },
+            "expired-callback": () => settleChallenge?.("Security check expired. Please try again."),
+            "timeout-callback": () => settleChallenge?.("Security check timed out. Please try again.")
+          });
+        } else {
+          api.reset(widgetId);
+        }
+        api.execute(widgetId);
+      } catch {
+        finish("Unable to start the security check. Please try again.");
+      }
+    });
+  }
+  async function submitGuest() {
+    busy = true;
+    refreshSubmit();
+    try {
+      showUploadStatus("Completing security check…");
+      const token = await getFreshChallenge();
+      if (!token || !gameSubmission.reportValidity() || errors.size || pending.size ||
+          fileInputs.some(input => input.files?.[0] && prepared.get(input)?.original !== input.files[0])) {
+        throw new Error("Check the highlighted fields and submit again.");
+      }
+      const body = new FormData(gameSubmission);
+      body.set("cf-turnstile-response", token);
+      showUploadStatus("Saving your game…");
+      const response = await fetch(gameSubmission.action, {
+        method: "POST", body, credentials: "same-origin", redirect: "error", cache: "no-store"
+      });
+      const html = await response.text();
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const heading = doc.querySelector("main h1")?.textContent?.trim();
+      const detail = doc.querySelector("main p")?.textContent?.trim();
+      if (response.status !== 201 && response.status !== 202) {
+        throw new Error(detail || "Submission could not be completed (HTTP " + response.status + "). Please try again.");
+      }
+      if (!heading || !detail) throw new Error("Unexpected submission response. Check your email before retrying.");
+      // Construct a safe confirmation from text only; never inject returned HTML.
+      const confirmation = document.createElement("section");
+      confirmation.className = "card info-panel";
+      confirmation.setAttribute("role", "status");
+      confirmation.tabIndex = -1;
+      const title = document.createElement("h2");
+      title.textContent = heading;
+      const paragraph = document.createElement("p");
+      paragraph.textContent = detail;
+      const link = document.createElement("a");
+      link.href = "/games";
+      link.textContent = "Browse games";
+      confirmation.append(title, paragraph, link);
+      if (widgetId !== null) {
+        try { window.turnstile.remove(widgetId); } catch {}
+        widgetId = null;
+      }
+      gameSubmission.replaceWith(confirmation);
+      confirmation.focus();
+      confirmation.scrollIntoView({block:"center"});
+    } catch (error) {
+      showUploadStatus(error instanceof Error ? error.message : "Submission failed. Please try again.", true);
+      message.scrollIntoView({block:"nearest"});
+      // Keep every field and selected image intact. Next click obtains a new token.
+    } finally {
+      busy = false;
+      refreshSubmit();
+    }
+  }
   gameSubmission.addEventListener("submit", event => {
     if (!active || event.defaultPrevented) return;
     if (busy || pending.size) { event.preventDefault(); return; }
@@ -282,6 +377,11 @@ if (gameSubmission instanceof HTMLFormElement) {
         refreshSubmit();
         showUploadStatus("Unable to prepare selected images.", true);
       });
+      return;
+    }
+    if (guestWidget) {
+      event.preventDefault();
+      void submitGuest();
       return;
     }
     showUploadStatus("Images ready. Saving your game…");

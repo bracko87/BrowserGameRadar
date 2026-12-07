@@ -92,7 +92,8 @@
           "remote": false,
           "migrations_dir": "migrations-production"
         }
-      ]
+      ],
+      "keep_vars": true
     }
   }
 }
