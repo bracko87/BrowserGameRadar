@@ -51,7 +51,13 @@ test("guest browser submits without CAPTCHA and keeps entered fields on failure"
   assert.equal(await form.locator('[name="upload_cover"]').evaluate(e=>e.files.length),1);
   assert.equal(attempts,1);
   await form.locator('button[type="submit"]').click();
-  await page.getByRole("heading",{name:"Submission received",exact:true}).waitFor();
+  await page.getByRole("heading",{name:"Thank you for submitting your game!",exact:true}).waitFor();
+  const success=page.locator(".submission-success");
+  assert.equal(await success.getAttribute("role"),"status");
+  assert.equal(await success.evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(234, 248, 239)");
+  assert.match(await success.innerText(),/verification link/);
+  assert.match(await success.innerText(),/review your submission/);
+  assert.match(await success.innerText(),/spam or junk folder/);
   assert.equal(attempts,2);
   assert.deepEqual(externalRequests,[]);
   assert.equal(await form.count(),0);

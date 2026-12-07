@@ -348,3 +348,13 @@ p { overflow-wrap: anywhere; }
 .submission-preview .field-feedback.field-valid { color: #13743e; }
 .submission-preview [aria-invalid=true] { border-color: #b23c3c; }
 .submission-preview label:has(> input[type=checkbox]) .field-feedback { flex-basis:100%; }
+
+/* Positive, accessible guest-submission confirmation, distinct from errors. */
+.submission-success { display: flex; align-items: flex-start; gap: 1rem; padding: 1.5rem; border: 1px solid #8cc6a0; border-left: 4px solid #168447; background: #eaf8ef; color: #15552f; }
+.submission-success-icon { display: grid; place-items: center; flex: 0 0 2.5rem; height: 2.5rem; border-radius: 50%; background: #187440; color: #fff; font-size: 1.45rem; font-weight: 700; }
+.submission-success-content { min-width: 0; }
+.submission-success h2 { color: #15552f; margin: 0 0 .65rem; }
+.submission-success p { margin: .5rem 0; }
+.submission-success-reminder { font-size: .9rem; }
+.submission-success a { display: inline-block; margin-top: .5rem; color: #15552f; font-weight: 650; }
+@media (max-width: 480px) { .submission-success { padding: 1rem; gap: .75rem; } .submission-success-icon { flex-basis: 2rem; height: 2rem; font-size: 1.15rem; } }
