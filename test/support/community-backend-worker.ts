@@ -6,6 +6,7 @@ const providerFetch:typeof fetch=async(input,init)=>{
  const url=typeof input==="string"?input:input instanceof URL?input.href:input.url;
  if(url!=="https://api.resend.com/emails")return new Response("Unexpected network",{status:400});
  const body=JSON.parse(String(init?.body));
+ if(body.from!=="Browser Game Radar <sender@example.com>"||typeof body.html!=="string"||typeof body.text!=="string"||(body.subject.includes("sign-in")&&!body.html.includes("Secure sign-in")))return new Response("Missing branded email",{status:400});
  messages.push(body);
  return Response.json({id:"synthetic-"+messages.length});
 };

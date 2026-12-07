@@ -70,7 +70,7 @@ export async function hostedAuth(request:Request,db:D1Database,config:GuestConfi
    const token=randomHex(32),digest=await receiptDigest(token),t=now();
    await db.batch([db.prepare("DELETE FROM account_email_links WHERE expires_at<=?").bind(t),db.prepare("DELETE FROM community_limits WHERE (scope LIKE 'auth-email:%' AND length(period)<10 AND CAST(period AS INTEGER)<?) OR (scope='auth-global' AND period<?)").bind(Math.floor(t/600)-144,day),db.prepare("INSERT INTO account_email_links(token_hash,email,expires_at,created_at) VALUES (?,?,?,?)").bind(digest,email,t+900,t)]);
    // Fixed message and destination. The untrusted submitted address is never used as sender.
-   const sent=await mail(config,email,"Your Browser Game Radar sign-in link","Open this link to create or access your account:\n\n"+config.origin+"/account/confirm?token="+token+"\n\nThe link expires in 15 minutes. If you did not request it, ignore this email.","account-signin/"+digest);
+   const sent=await mail(config,email,"Your Browser Game Radar sign-in link","Open this link to create or access your account:\n\n"+config.origin+"/account/confirm?token="+token+"\n\nThe link expires in 15 minutes. If you did not request it, ignore this email.","account-signin/"+digest,undefined,{kind:"signin",url:config.origin+"/account/confirm?token="+token,label:"Secure sign-in"});
    if(!sent){await db.prepare("DELETE FROM account_email_links WHERE token_hash=?").bind(digest).run();return hostedMessage("Email unavailable","The sign-in email could not be sent. Please try again later.",503);}
    return hostedMessage("Check your email","We sent a secure sign-in link. Open it within 15 minutes to continue. Check your spam folder if needed.");
   }
