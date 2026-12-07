@@ -1,6 +1,7 @@
 import { catalogFilters, editorialGames, findCategory, getGame, homepageGames, listCategories, listGames, listLanguages, profileDetails, type Scope } from "./catalog";
 import { advertisePage, crossPromotionPage, directory, homepage, info, infoPages, languagePage, newsPage, profile } from "./pages";
 import { categoriesPage, editorialPage, hasPublicInformation, publicInformationPage, rankingsPage } from "./public-pages";
+import { receiveSubmission, submissionPilot } from "./submissions";
 
 const catalogRoutes = new Map<string, { title: string; scope: Scope }>([
   ["/games", { title: "Browse Games", scope: "all" }],
@@ -22,11 +23,13 @@ export default {
       "/rankings", "/categories", "/game-of-the-day", "/coming-soon"].includes(pathname)
       || Boolean(gameRoute || categoryRoute || placeholder || catalogRoute || information);
 
+    const intake = submissionPilot(request, String(env.PUBLIC_PREVIEW), String(env.SUBMISSIONS_PILOT));
     if (!known) return info("Page not found", "This page could not be found.", 404);
+    if (pathname === "/submit" && request.method === "POST" && intake) return receiveSubmission(request, env.DB);
     if (request.method !== "GET") {
       return new Response("Method not allowed", { status: 405, headers: { Allow: "GET" } });
     }
-    if (information) return publicInformationPage(pathname);
+    if (information) return publicInformationPage(pathname, intake);
     if (placeholder) return info(...placeholder);
     if (pathname === "/cross-promotion") return crossPromotionPage(searchParams);
     if (pathname === "/advertise") return advertisePage();
@@ -36,7 +39,7 @@ export default {
     const preview = String(env.PUBLIC_PREVIEW) === "enabled";
     try {
       if (pathname === "/health") {
-        await env.DB.prepare(`SELECT g.id FROM games g, categories, public_game_details, game_languages, editorial_picks, game_platforms, platforms
+        await env.DB.prepare(`SELECT g.id FROM games g, categories, public_game_details, game_languages, editorial_picks, game_platforms, platforms, game_submissions
           ${preview ? ", game_preview_details" : ""} LIMIT 0`).run();
         return Response.json({ status: "ok" }, { headers: { "Cache-Control": "no-store" } });
       }

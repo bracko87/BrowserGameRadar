@@ -23,7 +23,7 @@ export default {
       if (asset.status !== 404) return asset;
     }
 
-    const response = await worker.fetch(request, { DB: env.DB, PUBLIC_PREVIEW: "disabled" });
+    const response = await worker.fetch(request, { DB: env.DB, PUBLIC_PREVIEW: "disabled", SUBMISSIONS_PILOT: "disabled" });
     const headers = new Headers(response.headers);
     headers.set("X-Robots-Tag", indexingDirective);
     const preview = new Response(response.body, { status: response.status, headers });

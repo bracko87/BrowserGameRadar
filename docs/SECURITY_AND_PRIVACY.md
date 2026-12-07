@@ -8,3 +8,6 @@
 - Prepare German Impressum and Datenschutzerklärung, confirm operator details, and review other applicable notices, content moderation duties and any consent requirements before launch. Confirm terminal storage and access rules for any tracking or vote mechanism. [DDG § 5](https://www.gesetze-im-internet.de/ddg/__5.html) · [TDDDG § 25](https://www.gesetze-im-internet.de/ttdsg/__25.html)
 
 Package 015 requires owner approval of the legal and privacy release evidence.
+
+## Local intake pilot
+Only loopback preview with an explicit pilot flag accepts synthetic submissions; production entry always disables the flag. Contact data and unverified links stay in a private queue, not the public catalogue. There is no public queue read route. Links are not fetched. Before live activation implement verified contact, abuse throttling and challenge, retention/deletion policy, administrator authentication and audit, media validation/storage, and reviewed safe destination checks. Do not enable real contact intake until these are accepted.

@@ -1,5 +1,6 @@
 import type { Category, Game } from "./catalog";
 import { escapeHtml, gameCard, gameHref, page } from "./pages";
+import { submissionGenres, submissionPlatforms, submissionStatuses, submissionModels, submissionModes } from "./submissions";
 
 const periods = {
   daily: "Daily rankings",
@@ -79,8 +80,8 @@ const publicInformation = new Map([
 
 export function hasPublicInformation(path: string) { return publicInformation.has(path) || path === "/awards"; }
 
-export function publicInformationPage(path: string) {
-  if (path === "/submit") return submissionPage();
+export function publicInformationPage(path: string, intake = false) {
+  if (path === "/submit") return submissionPage(intake);
   if (path === "/awards") return awardsPage();
   const entry = publicInformation.get(path);
   if (!entry) throw new Error("Missing public information page");
@@ -90,41 +91,48 @@ export function publicInformationPage(path: string) {
   </div>`);
 }
 
-function submissionPage() {
-  const genres = ["Management","Sports","Simulation","Strategy","RPG","MMO","Action","Adventure","Racing","Puzzle","Idle & Incremental","Survival","Casual","Sandbox","Other"];
-  const platforms = ["Browser","Windows PC","macOS","Linux","Android","iOS","PlayStation","Xbox","Nintendo Switch"];
-  const options = (values: string[]) => values.map(value => '<option>' + escapeHtml(value) + '</option>').join("");
+function submissionPage(intake: boolean) {
+  const genres = submissionGenres;
+  const platforms = submissionPlatforms;
+  const options = (values: readonly string[]) => values.map(value => '<option>' + escapeHtml(value) + '</option>').join("");
   return page("Submit Game", `<div class="wrap interior">
     <h1>Submit your game</h1><p>Free listings for released games and projects in development.</p>
     <div class="public-panels"><section class="card info-panel"><h2>Without registration</h2><p>Submit once with a contact email. Email verification and administrator approval are required before publication.</p><a href="#submission-preview">Preview guest form</a></section>
     <section class="card info-panel"><h2>With a developer account</h2><p>Manage multiple games, news and partnerships after account creation and ownership verification.</p><a href="/register">Registration information</a></section></div>
-    <p class="card info-panel" role="status"><strong>Form preview only.</strong> Submissions, uploads and account verification are not yet enabled. Do not enter private information; nothing on this form is sent or saved.</p>
-    <section id="submission-preview" class="card info-panel submission-preview">
+    <p class="card info-panel" role="status">${intake ? "<strong>Local test submission.</strong> Use synthetic data and an email ending in .invalid. No email is sent and no game is published." : "<strong>Development placeholder — Form preview only.</strong> Submissions, uploads and account verification are not yet enabled. Do not enter private information; nothing on this form is sent or saved."}</p>
+    <form id="submission-preview" method="post" action="/submit" class="card info-panel submission-preview">
+      <fieldset ${intake ? "" : "disabled"} class="submission-fields">
       <h2>Game details</h2>
-      <label>Game title <input maxlength="120" placeholder="Your game name"></label>
-      <label>Developer / studio <input maxlength="120"></label>
-      <label>Short description <textarea rows="2" maxlength="300"></textarea></label>
-      <label>Full description <textarea rows="5" maxlength="5000"></textarea></label>
-      <fieldset><legend>Supported platforms</legend><div class="submission-options">${platforms.map(name => '<label><input type="checkbox"> ' + escapeHtml(name) + '</label>').join("")}</div></fieldset>
-      <label>Primary genre <select>${options(genres)}</select></label>
-      <fieldset><legend>Additional genres</legend><div class="submission-options">${genres.map(name => '<label><input type="checkbox"> ' + escapeHtml(name) + '</label>').join("")}</div></fieldset>
-      <label>Business model <select>${options(["Free to play","Free without purchases","One-time purchase","Subscription","Other"])}</select></label>
-      <fieldset><legend>Game modes</legend><div class="submission-options">${["Single-player","Multiplayer","Online","Offline"].map(name => '<label><input type="checkbox"> ' + name + '</label>').join("")}</div></fieldset>
-      <label>Supported languages <input placeholder="English, German, ..."></label>
-      <label>Release status <select>${options(["Released","Early Access","Beta","Alpha","Coming Soon","In Development"])}</select></label>
-      <label>Release date or expected period <input placeholder="e.g. March 2027, Q2 2027 or TBA"></label>
+      <label>Game title <input name="title" required maxlength="120" placeholder="Your game name"></label>
+      <label>Developer / studio <input name="developer" required maxlength="120"></label>
+      <label>Short description <textarea name="short_description" required rows="2" maxlength="300"></textarea></label>
+      <label>Full description <textarea name="description" rows="5" maxlength="5000"></textarea></label>
+      <fieldset><legend>Supported platforms</legend><div class="submission-options">${platforms.map(name => '<label><input type="checkbox" name="platform" value="' + escapeHtml(name) + '"> ' + escapeHtml(name) + '</label>').join("")}</div></fieldset>
+      <label>Primary genre <select name="genre">${options(genres)}</select></label>
+      <fieldset><legend>Additional genres</legend><div class="submission-options">${genres.map(name => '<label><input type="checkbox" name="additional_genre" value="' + escapeHtml(name) + '"> ' + escapeHtml(name) + '</label>').join("")}</div></fieldset>
+      <label>Business model <select name="model">${options(submissionModels)}</select></label>
+      <fieldset><legend>Game modes</legend><div class="submission-options">${submissionModes.map(name => '<label><input type="checkbox" name="mode" value="' + name + '"> ' + name + '</label>').join("")}</div></fieldset>
+      <label>Supported languages <input name="languages" maxlength="250" placeholder="English, German, ..."></label>
+      <label>Release status <select name="status">${options(submissionStatuses)}</select></label>
+      <label>Release date or expected period <input name="release_period" maxlength="100" placeholder="e.g. March 2027, Q2 2027 or TBA"></label>
       <h2>Links and media</h2>
-      <label>Official website <input type="url" placeholder="https://"></label>
-      <label>Store page (Steam, mobile store or other) <input type="url" placeholder="https://"></label>
-      <label>Trailer or gameplay video URL <input type="url" placeholder="https://"></label>
+      <label>Official website <input name="official_url" maxlength="1000" type="url" placeholder="https://"></label>
+      <label>Store page (Steam, mobile store or other) <input name="store_url" maxlength="1000" type="url" placeholder="https://"></label>
+      <label>Trailer or gameplay video URL <input name="video_url" maxlength="1000" type="url" placeholder="https://"></label>
       <label>Game logo <input type="file" accept="image/png,image/jpeg,image/webp" disabled></label>
       <label>Cover image <input type="file" accept="image/png,image/jpeg,image/webp" disabled></label>
       <label>Gameplay screenshots <input type="file" multiple accept="image/png,image/jpeg,image/webp" disabled></label>
+      <p>Local pilot: use authorized HTTPS image links; file uploads remain unavailable.</p>
+      <label>Logo URL <input name="logo_url" type="url" maxlength="1000"></label>
+      <label>Cover URL <input name="cover_url" type="url" maxlength="1000"></label>
+      ${[1,2,3].map(n => `<label>Screenshot ${n} URL <input name="screenshot_${n}" type="url" maxlength="1000"></label>`).join("")}
       <h2>Developer contact</h2>
-      <label>Contact email <input type="email" placeholder="developer@example.invalid" disabled></label>
-      <label><input type="checkbox"> I own this game or have permission to submit it.</label>
-      <button class="button primary" type="button" disabled>Submit for approval (not open)</button>
-    </section>
+      <label>Contact email <input name="email" type="email" maxlength="254" required placeholder="developer@example.invalid"></label>
+      <label><input name="permission" value="yes" type="checkbox" required> I own this game or have permission to submit it.</label>
+      <div hidden><label>Leave blank <input name="website_confirm" tabindex="-1" autocomplete="off"></label></div>
+      <button class="button primary" type="submit" ${intake ? "" : "disabled"}>${intake ? "Save local test submission" : "Submit for approval (not open)"}</button>
+      </fieldset>
+    </form>
   </div>`);
 }
 

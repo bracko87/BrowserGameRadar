@@ -1,0 +1,134 @@
+import { page } from "./pages";
+
+export const submissionGenres = ["Management","Sports","Simulation","Strategy","RPG","MMO","Action","Adventure","Racing","Puzzle","Idle & Incremental","Survival","Casual","Sandbox","Other"] as const;
+export const submissionPlatforms = ["Browser","Windows PC","macOS","Linux","Android","iOS","PlayStation","Xbox","Nintendo Switch"] as const;
+export const submissionStatuses = ["Released","Early Access","Beta","Alpha","Coming Soon","In Development"] as const;
+export const submissionModels = ["Free to play","Free without purchases","One-time purchase","Subscription","Other"] as const;
+export const submissionModes = ["Single-player","Multiplayer","Online","Offline"] as const;
+
+const maxBytes = 24 * 1024;
+class InvalidSubmission extends Error {}
+
+export function submissionPilot(request: Request, preview: string, setting: string) {
+  const host = new URL(request.url).hostname;
+  return preview === "enabled" && setting === "enabled" && ["127.0.0.1","localhost","[::1]"].includes(host);
+}
+
+async function readForm(request: Request) {
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/x-www-form-urlencoded") {
+    throw new InvalidSubmission("Unsupported submission format.");
+  }
+  const length = request.headers.get("content-length");
+  if (length && Number(length) > maxBytes) throw new InvalidSubmission("Submission is too large.");
+  const reader = request.body?.getReader();
+  if (!reader) throw new InvalidSubmission("Missing form data.");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel();
+        throw new InvalidSubmission("Submission is too large.");
+      }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  let decoded: string;
+  try { decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch { throw new InvalidSubmission("Invalid form encoding."); }
+  return new URLSearchParams(decoded);
+}
+
+export function validateSubmission(form: URLSearchParams) {
+  const field = (name: string, max: number, required = false) => {
+    const values = form.getAll(name);
+    if (values.length > 1) throw new InvalidSubmission("Repeated form field.");
+    const value = (values[0] ?? "").trim();
+    if (value.length > max || (required && !value) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) {
+      throw new InvalidSubmission("Check required fields and length limits.");
+    }
+    return value;
+  };
+  const choice = (name: string, allowed: readonly string[], required = true) => {
+    const value = field(name, 80, required);
+    if (value && !allowed.includes(value)) throw new InvalidSubmission("Invalid selection.");
+    return value;
+  };
+  const choices = (name: string, allowed: readonly string[], required = false) => {
+    const values = form.getAll(name);
+    if (values.length > allowed.length || values.some(value => !allowed.includes(value)) || (required && !values.length)) {
+      throw new InvalidSubmission("Select valid platforms, genres and game modes.");
+    }
+    return [...new Set(values)];
+  };
+  const link = (name: string) => {
+    const value = field(name, 1000);
+    if (!value) return "";
+    try {
+      const url = new URL(value);
+      if (url.protocol !== "https:" || url.username || url.password || url.port || !url.hostname.includes(".") || url.hostname.endsWith(".") || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(url.hostname)) throw new Error();
+      // Stored as unverified text only. Never fetch submitted URLs.
+      return url.href;
+    } catch { throw new InvalidSubmission("Links must be valid HTTPS addresses."); }
+  };
+  if (field("website_confirm", 100)) throw new InvalidSubmission("Submission rejected.");
+  if (field("permission", 3, true) !== "yes") throw new InvalidSubmission("Confirm permission to submit this game.");
+  const title = field("title",120,true);
+  const developer = field("developer",120,true);
+  const email = field("email",254,true).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InvalidSubmission("Enter a valid contact email.");
+  // Local pilot deliberately accepts synthetic contacts only.
+  if (!email.endsWith(".invalid")) throw new InvalidSubmission("Use a synthetic email ending in .invalid for this local pilot.");
+  const genre = choice("genre",submissionGenres);
+  const platforms = choices("platform",submissionPlatforms,true);
+  const status = choice("status",submissionStatuses);
+  const officialUrl = link("official_url");
+  const storeUrl = link("store_url");
+  if (status === "Released" && !officialUrl && !storeUrl) throw new InvalidSubmission("Released games need an official website or store page.");
+  const details = {
+    shortDescription: field("short_description",300,true),
+    description: field("description",5000),
+    platforms, genre,
+    additionalGenres: choices("additional_genre",submissionGenres).filter(value => value !== genre),
+    model: choice("model",submissionModels,false),
+    modes: choices("mode",submissionModes),
+    languages: field("languages",250),
+    status,
+    releasePeriod: field("release_period",100),
+    officialUrl, storeUrl, videoUrl: link("video_url"),
+    logoUrl: link("logo_url"), coverUrl: link("cover_url"),
+    screenshots: [link("screenshot_1"),link("screenshot_2"),link("screenshot_3")].filter(Boolean),
+    permission: true,
+  };
+  return { title, developer, email, details };
+}
+
+function result(title: string, message: string, status: number) {
+  // All messages passed here are fixed server-controlled strings.
+  return page(title, '<div class="wrap interior"><h1>'+title+'</h1><p>'+message+'</p><a href="/submit">Return to submission</a></div>', status);
+}
+
+export async function receiveSubmission(request: Request, db: D1Database) {
+  if (request.headers.get("origin") !== new URL(request.url).origin) {
+    return result("Submission blocked","Submit from the local game submission page.",403);
+  }
+  try {
+    const input = validateSubmission(await readForm(request));
+    const keyBytes = new TextEncoder().encode(JSON.stringify([input.email,input.title.normalize("NFKC").toLowerCase()]));
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",keyBytes));
+    const key = Array.from(digest,byte=>byte.toString(16).padStart(2,"0")).join("");
+    const inserted = await db.prepare("INSERT INTO game_submissions (id,dedupe_key,title,developer,contact_email,details_json) VALUES (?,?,?,?,?,?) ON CONFLICT(dedupe_key) DO NOTHING")
+      .bind(crypto.randomUUID(),key,input.title,input.developer,input.email,JSON.stringify(input.details)).run();
+    if (!inserted.meta.changes) return result("Submission already received","A matching local test submission already exists.",409);
+    return result("Test submission received","Your synthetic submission is stored privately and is pending email verification. No email was sent and no game was published.",201);
+  } catch (error) {
+    if (error instanceof InvalidSubmission) return result("Check your submission",error.message,400);
+    return result("Submission unavailable","The local submission could not be stored. Try again later.",503);
+  }
+}
