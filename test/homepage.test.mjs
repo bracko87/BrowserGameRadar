@@ -29,7 +29,7 @@ test("homepage, navigation and local catalog", async (t) => {
     const home = await worker.fetch("/");
     assert.equal(home.status, 200);
     const html = await home.text();
-    for (const heading of ["Game of the Day", "Top Browser Games", "Browse by Category",
+    for (const heading of ["Game of the Day", "Top Games", "Browse by Category",
       "Featured Games", "Recently Added Games", "Newly Published Games", "Coming Soon", "Game Directory", "Latest Game News"]) assert.ok(html.includes(heading));
     for (const category of ["sports", "management", "strategy", "simulation", "rpg", "multiplayer"]) {
       assert.ok(html.includes("/games?category=" + category));

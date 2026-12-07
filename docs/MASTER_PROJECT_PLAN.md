@@ -1,6 +1,6 @@
 # Master project plan
 
-Build a professional international platform for browser-game discovery, voting and developer partnerships. Publish 100 verified listings at launch and plan capacity for 500+. English is the initial product language. German legal pages are a launch requirement. Games run at their official destinations.
+Build a professional international platform for browser, PC, mobile and console game discovery, voting and developer partnerships. Publish 100 verified listings at launch and plan capacity for 500+. English is the initial product language. German legal pages are a launch requirement. Games run at their official destinations.
 
 Keep additional monthly operating costs at zero. Use GitHub for source control, Cloudflare Workers Free for hosting and D1 Free as the proposed database. Paid Supabase, subscriptions and automatic upgrades are out of scope. Paid infrastructure requires explicit owner approval. The owner registered browsergameradar.com. Use the existing Free zone and the canonical HTTPS www origin for the hosted preview.
 
@@ -40,3 +40,20 @@ Prerequisites below apply to package acceptance. Drafting, design and independen
 ## NEXUS-005 permanent catalogue rules
 
 Store development lifecycle separately from listing approval and website verification. Supported stages are In Development, Alpha, Beta, Early Access, Coming Soon, Released and Discontinued. A planned date never advances a game automatically. An administrator confirms an official release, records evidence and changes the stage while preserving the game ID, slug, profile and verified details. Only Released games are eligible for NEXUS-008 organic rankings. Platform ownership is disclosed and does not change vote eligibility. Upcoming games appear in Coming Soon discovery and stay out of released rankings.
+
+## Owner-approved scope expansion (2026-12-07)
+
+| Package | Scope | Prerequisites |
+| --- | --- | --- |
+| NEXUS-004D | Modern high-contrast homepage and public frontend | NEXUS-004 |
+| NEXUS-005B | Multi-platform catalogue, platform filters and store links | NEXUS-005 |
+| NEXUS-006A | Guest submission, email verification, moderation queue | NEXUS-005B |
+| NEXUS-006B | Registered developer submissions and profile management | NEXUS-006 |
+| NEXUS-006C | Ownership verification and claiming existing listings | NEXUS-006A, NEXUS-006B |
+| NEXUS-008A | Annual awards by platform and genre | NEXUS-008 |
+| NEXUS-008B | Permanent annual results and Hall of Fame | NEXUS-008A |
+| NEXUS-011A | Follow games | NEXUS-006 |
+| NEXUS-011B | Developer updates and personal feed | NEXUS-006C, NEXUS-011A |
+| NEXUS-011C | Release and news notifications | NEXUS-011B |
+
+Platform, genre, online/offline and business model are distinct classifications. Guest and registered submissions are free and enter moderation; contact details are private. Only verified owners can manage published profiles and news. Keep preview protections until acceptance. No synthetic traffic, votes or sponsored influence on rankings. No paid services without owner approval.

@@ -28,6 +28,8 @@ export interface Game {
 
 export interface Category { slug: string; name: string; is_primary?: number }
 export interface GameLanguage { code: string; name: string }
+export interface GamePlatform { slug: string; name: string }
+export const platformOptions = [["browser","Browser"],["windows","Windows PC"],["macos","macOS"],["linux","Linux"],["android","Android"],["ios","iOS"],["playstation","PlayStation"],["xbox","Xbox"],["switch","Nintendo Switch"]] as const;
 export type Scope = "all" | "recent" | "released" | "upcoming" | "coming-soon";
 
 export const pageSize = 25;
@@ -44,6 +46,7 @@ export function catalogFilters(params: URLSearchParams, category?: string) {
     query: (params.get("q") ?? "").trim().slice(0, 80),
     category: category ?? validKey("category"),
     language: validKey("language"),
+    platform: platformOptions.some(([slug]) => slug === params.get("platform")) ? params.get("platform")! : "",
     status: ["In Development", "Alpha", "Beta", "Early Access", "Coming Soon"].includes(params.get("status") ?? "") ? params.get("status")! : "",
     release: /^\d{4}-(0[1-9]|1[0-2])$/.test(params.get("release") ?? "") ? params.get("release")! : "",
     sort: params.get("sort") === "name" ? "name" as const : "newest" as const,
@@ -115,8 +118,9 @@ export async function listGames(db: D1Database, preview: boolean, filters: Catal
     ))
     AND (?4 = '' OR d.development_status = ?4)
     AND (?5 = '' OR substr(d.planned_release_date, 1, 7) = ?5)
+    AND (?8 = '' OR EXISTS (SELECT 1 FROM game_platforms gp WHERE gp.game_id = g.id AND gp.platform_slug = ?8))
     ORDER BY ${order} LIMIT ?6 OFFSET ?7`)
-    .bind(filters.query, filters.category, filters.language, filters.status, filters.release, pageSize + 1, (filters.page - 1) * pageSize).all<Game>();
+    .bind(filters.query, filters.category, filters.language, filters.status, filters.release, pageSize + 1, (filters.page - 1) * pageSize, filters.platform).all<Game>();
   return { games: results.slice(0, pageSize), hasNext: filters.page < maxPage && results.length > pageSize };
 }
 
@@ -132,7 +136,7 @@ export function getGame(db: D1Database, preview: boolean, slug: string) {
 }
 
 export async function profileDetails(db: D1Database, preview: boolean, game: Game) {
-  const [categories, languages, related] = await db.batch<Category | GameLanguage | Game>([
+  const [categories, languages, related, platforms] = await db.batch<Category | GameLanguage | Game | GamePlatform>([
     db.prepare(`SELECT c.slug, c.name, CASE WHEN c.id = d.primary_category_id THEN 1 ELSE 0 END AS is_primary
       FROM categories c JOIN game_categories gc ON c.id = gc.category_id
       LEFT JOIN public_game_details d ON d.game_id = gc.game_id
@@ -142,8 +146,9 @@ export async function profileDetails(db: D1Database, preview: boolean, game: Gam
       SELECT 1 FROM game_categories gc JOIN game_categories target ON target.category_id = gc.category_id
       WHERE gc.game_id = g.id AND target.game_id = ?1
     ) ORDER BY g.title COLLATE NOCASE, g.slug LIMIT 4`).bind(game.id),
+    db.prepare("SELECT p.slug, p.name FROM platforms p JOIN game_platforms gp ON gp.platform_slug = p.slug WHERE gp.game_id = ? ORDER BY p.name").bind(game.id),
   ]);
-  return { categories: categories.results as Category[], languages: languages.results as GameLanguage[], related: related.results as Game[] };
+  return { categories: categories.results as Category[], languages: languages.results as GameLanguage[], related: related.results as Game[], platforms: platforms.results as GamePlatform[] };
 }
 
 export async function editorialGames(db: D1Database, preview: boolean) {

@@ -20,6 +20,8 @@ test("public catalog interface and publication isolation", { timeout: 90000 }, a
       )));
     await db.batch(["01", "02"].map(id => db.prepare("INSERT INTO game_categories VALUES (?, ?)")
       .bind("test-" + id, "category-strategy")));
+    await db.prepare("INSERT INTO game_platforms VALUES (?, ?)").bind("test-01", "windows").run();
+    await db.prepare("INSERT INTO game_platforms VALUES (?, ?)").bind("test-02", "browser").run();
     await db.prepare("INSERT INTO game_languages VALUES (?, ?, ?)").bind("test-01", "en", "English").run();
     await db.prepare("INSERT INTO game_languages VALUES (?, ?, ?)").bind("test-02", "de", "German").run();
     await db.prepare("INSERT INTO editorial_picks VALUES (?, ?)").bind("2025-01-05", "test-01").run();
@@ -48,6 +50,13 @@ test("public catalog interface and publication isolation", { timeout: 90000 }, a
     assert.match(filter, /Orbit Test 02/);
     assert.doesNotMatch(filter, /Orbit Test 01|Citadel Skies/);
     assert.match(await html("/games?language=fr"), /No games match these filters/);
+    const pc = await html("/games?platform=windows");
+    assert.match(pc, /Orbit Test 01/);
+    assert.doesNotMatch(pc, /Orbit Test 02/);
+    assert.match(await html("/games/catalog-test-01"), /Windows PC/);
+    assert.match(await html("/submit"), /Without registration[\s\S]*With a developer account[\s\S]*Form preview only/);
+    assert.match(await html("/awards"), /Hall of Fame/);
+    assert.match(await html("/rankings?period=annual"), /Annual rankings/);
     assert.match(await html("/categories"), /href="\/categories\/strategy"/);
     assert.match(await html("/categories/strategy?language=en"), /Orbit Test 01/);
     await html("/categories/unknown", 404);

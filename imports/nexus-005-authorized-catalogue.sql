@@ -31,3 +31,8 @@ INSERT INTO game_categories (game_id, category_id) VALUES
   ('owner-propeloton-manager', 'category-sports'), ('owner-propeloton-manager', 'category-management'), ('owner-propeloton-manager', 'category-simulation'),
   ('owner-airlinerra', 'category-simulation'), ('owner-airlinerra', 'category-management')
 ON CONFLICT(game_id, category_id) DO NOTHING;
+
+-- Platform assignments for the three owner-approved browser titles.
+INSERT INTO game_platforms(game_id,platform_slug)
+SELECT id,'browser' FROM games WHERE id IN ('owner-tennis-legacy','owner-propeloton-manager','owner-airlinerra')
+ON CONFLICT(game_id,platform_slug) DO NOTHING;

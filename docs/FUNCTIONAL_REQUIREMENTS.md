@@ -23,3 +23,12 @@
 Submissions move from draft to submitted and then to approved, revision requested or rejected. Approved revisions publish only after approval. Published listings may be suspended and restored by administrators. Destination changes require fresh verification. Roles and ownership are enforced server-side.
 
 Voting eligibility, vote window, review eligibility and verification evidence are defined in the [decision register](TECHNICAL_ARCHITECTURE.md#decision-register).
+
+## Expanded discovery and community requirements (owner approved)
+- Support browser, PC (including Steam), mobile and console titles; allow multiple platforms, independent of genre and online/offline play.
+- Free guest submissions without account creation and registered developer self-service; verify contact and ownership before approval. Capture title, studio, descriptions, genre, platforms, business model, status, flexible release period, website/store links, screenshots, cover, logo and optional video links.
+- Guest submissions must not publish immediately; protect private contact details and provide a safe ownership claim workflow.
+- Registered players can follow released and upcoming games; release-date changes, releases and developer updates appear in their personal feed and in-platform notifications.
+- Verified developers can post news, patch notes and release announcements; published posts appear on profiles, homepage news and the news page. Moderation applies.
+- Daily, weekly, monthly, annual and all-time voting, with platform and genre filters. Annual awards and permanent Hall of Fame use eligible genuine votes only; no sponsored or synthetic influence.
+- Keep BrowserGameRadar branding, readable white headline on dark hero, unobstructed animated radar and modern system typography.

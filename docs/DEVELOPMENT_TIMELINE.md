@@ -15,3 +15,11 @@ Use gate-based planning. Dates depend on owner availability, toolchain validatio
 | Launch and expansion | NEXUS-015, NEXUS-016, NEXUS-019, optional NEXUS-017 | Owner release approval, sustained free-tier operation and measured expansion. Monthly advertising reservations require owner opt-in. |
 
 See the [dependency table](MASTER_PROJECT_PLAN.md#package-dependencies) for acceptance ordering and [package exit criteria](ACCEPTANCE_CRITERIA.md) for evidence.
+
+## Expanded implementation order
+1. Modern public UI and multi-platform data model, local migration and regression tests.
+2. Guest and registered submissions, ownership verification and administrator approval.
+3. Voting with anti-abuse controls; annual award computation, ties and permanent results.
+4. Following, developer news, personal feed and release notifications.
+5. Existing cross-promotion, advertising, analytics, SEO and launch gates.
+Free-plan budget and isolated local tests remain mandatory. No completion dates are implied.

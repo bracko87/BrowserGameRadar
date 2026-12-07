@@ -1,10 +1,10 @@
-import { pageSize, type CatalogFilters, type Category, type Game, type GameLanguage, type Scope } from "./catalog";
+import { pageSize, platformOptions, type CatalogFilters, type Category, type Game, type GameLanguage, type GamePlatform, type Scope } from "./catalog";
 import { radar } from "./radar";
 
 const navigation = [
   ["Games", "/games"], ["Categories", "/categories"], ["Rankings", "/rankings"],
   ["New Games", "/new-games"], ["Coming Soon", "/coming-soon"], ["Game of the Day", "/game-of-the-day"], ["News", "/news"],
-  ["Cross-Promotion", "/cross-promotion"], ["Advertise", "/advertise"],
+  ["Cross-Promotion", "/cross-promotion"], ["Advertise", "/advertise"], ["Game Awards", "/awards"],
 ] as const;
 
 export const infoPages = new Map<string, readonly [string, string]>([
@@ -231,10 +231,11 @@ export function homepage(categories: Category[], games: { pick: Game | null; fea
     <section class="hero">
       <div class="wrap hero-inner">
         <div class="hero-copy">
-          <h1>Discover the best browser games.</h1>
-          <p>Find games by genre, explore editorial picks and play on the official game websites.</p>
+          <h1>Your next favorite game is <span class="hero-accent">on the radar.</span></h1>
+          <p>Discover browser, PC, mobile and console games. Follow upcoming releases and support independent developers.</p>
           <nav class="hero-links" aria-label="Explore Browser Game Radar">
-            <a href="/#directory">${icon(searchIcon)} Discover</a>
+            <a class="hero-explore" href="/games">${icon(searchIcon)} Explore games</a>
+            <a href="/submit">Submit your game</a>
             <a href="/#rankings">${icon('<path d="M8 20h8m-4 0v-4M7 4h10v6a5 5 0 0 1-10 0zM7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/>')} Vote</a>
             <a href="/#game-of-the-day">${icon('<path d="m8 5 12 7-12 7z"/>')} Play</a>
           </nav>
@@ -249,10 +250,11 @@ export function homepage(categories: Category[], games: { pick: Game | null; fea
           ${editorialCarousel(games.pick, games.featured)}
         </section>
         <section id="rankings">
-          <div class="section-head"><h2>Top Browser Games</h2><a href="/rankings">All rankings ${arrow}</a></div>
+          <div class="section-head"><h2>Top Games</h2><a href="/rankings">All rankings ${arrow}</a></div>
           ${ranking(rankingPreview)}
         </section>
       </div>
+      <section id="platforms"><div class="section-head"><h2>Browse by Platform</h2><a href="/games">All games ${arrow}</a></div><div class="platform-links">${platformOptions.map(([slug,name]) => `<a class="button secondary" href="/games?platform=${slug}">${name}</a>`).join("")}</div></section>
       <section id="categories">
         <div class="section-head"><h2>Browse by Category</h2><a href="/categories">All categories ${arrow}</a></div>
         <ul class="category-grid">${categories.map(category => `<li><a href="${categoryHref(category)}">
@@ -310,10 +312,10 @@ export function directory(
   options: { path: string; title: string; scope: Scope; category?: Category },
 ) {
   const { path, title, scope, category } = options;
-  const { query, language, sort, view, status, release } = filters;
-  const filtered = Boolean(query || (!category && filters.category) || language || status || release);
+  const { query, language, platform, sort, view, status, release } = filters;
+  const filtered = Boolean(query || (!category && filters.category) || language || platform || status || release);
   const scopeCopy = {
-    all: "Browse the browser game catalog.",
+    all: "Discover games for browsers, PC, mobile and consoles.",
     recent: "Ordered by date added to the directory.",
     released: "Browse released games. Release dates are shown only when verified.",
     upcoming: "Upcoming listings may be available before a date is confirmed.",
@@ -325,6 +327,7 @@ export function directory(
     if (query) params.set("q", query);
     if (!category && filters.category) params.set("category", filters.category);
     if (language) params.set("language", language);
+    if (platform) params.set("platform", platform);
     if (status) params.set("status", status);
     if (release) params.set("release", release);
     if (sort === "name") params.set("sort", sort);
@@ -344,6 +347,8 @@ export function directory(
         <select id="category" name="category"><option value="">All categories</option>
           ${categories.map(item => `<option value="${escapeHtml(item.slug)}"${item.slug === filters.category ? " selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}
         </select>`}
+      <label class="sr-only" for="platform-filter">Platform</label>
+      <select id="platform-filter" name="platform"><option value="">All platforms</option>${platformOptions.map(([slug,name]) => `<option value="${slug}"${slug === platform ? " selected" : ""}>${name}</option>`).join("")}</select>
       <label class="sr-only" for="language-filter">Supported language</label>
       <select id="language-filter" name="language"><option value="">All languages</option>
         ${languages.map(item => `<option value="${escapeHtml(item.code)}"${item.code === language ? " selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}
@@ -396,7 +401,7 @@ function dateText(game: Game, scope: Scope) {
   return `Listed <time datetime="${date}">${date}</time>`;
 }
 
-export function profile(game: Game, details: { categories: Category[]; languages: GameLanguage[]; related: Game[] }) {
+export function profile(game: Game, details: { categories: Category[]; languages: GameLanguage[]; related: Game[]; platforms: GamePlatform[] }) {
   const website = officialWebsite(game);
   const label = gameLabel(game);
   return page(game.title, `<div class="wrap interior profile">
@@ -410,6 +415,7 @@ export function profile(game: Game, details: { categories: Category[]; languages
         <p>${escapeHtml(game.description)}</p>
         <dl class="profile-facts">
           <dt>Developer</dt><dd>${escapeHtml(game.developer ?? "Unavailable")}</dd>
+          <dt>Platforms</dt><dd>${escapeHtml(details.platforms.map(platform => platform.name).join(", ") || "Not specified")}</dd>
           <dt>Development status</dt><dd>${escapeHtml(game.development_status)}</dd>
           <dt>Planned release</dt><dd>${game.planned_release_date ? `<time datetime="${escapeHtml(game.planned_release_date)}">${escapeHtml(game.planned_release_date)}</time>` : "To be announced"}</dd>
           <dt>Platform ownership</dt><dd>${game.platform_owned === 1 ? "Owned by Next Quest Studio; promotional listing" : "Independent listing"}</dd>
@@ -429,6 +435,8 @@ export function profile(game: Game, details: { categories: Category[]; languages
     </article>
     <div class="public-panels">
       <section class="card info-panel"><h2>Voting and rankings</h2><p>Voting is unavailable. Ranking positions will appear when community voting opens.</p><a href="/rankings">Browse rankings</a></section>
+      <section class="card info-panel"><h2>Follow this game</h2><p>Get release date changes and developer updates after account features open.</p><a href="/register">Account information</a></section>
+      <section class="card info-panel"><h2>Game news and updates</h2><p>No developer announcements are published yet.</p><a href="/news">All news</a></section>
       <section class="card info-panel"><h2>Player reviews</h2><p>Reviews will be available after the review and moderation workflow is ready.</p></section>
     </div>
     <section><div class="section-head"><h2>Related games</h2></div>

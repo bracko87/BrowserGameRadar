@@ -23,3 +23,5 @@ WITH linked(game_id, slug) AS (
 INSERT OR IGNORE INTO game_categories (game_id, category_id)
 SELECT linked.game_id, categories.id
 FROM linked JOIN categories ON categories.slug = linked.slug;
+
+INSERT INTO game_platforms(game_id,platform_slug) SELECT game_id,'browser' FROM game_preview_details WHERE 1 ON CONFLICT(game_id,platform_slug) DO NOTHING;
