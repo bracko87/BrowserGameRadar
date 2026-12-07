@@ -30,7 +30,7 @@ export async function localWorker(test) {
     migrate: () => d1("migrations", "apply", "DB"),
     seedPreview: () => d1("execute", "DB", "--file", "fixtures/catalog-preview.sql"),
     importCatalogue: () => d1("execute", "DB", "--file", "imports/nexus-005-authorized-catalogue.sql"),
-    startWorker: (preview = false, intake = false, accounts = false, reviewKey = "disabled") => unstable_dev("src/worker.ts", {
+    startWorker: (preview = false, intake = false, accounts = false, reviewKey = "disabled", entry = "src/worker.ts") => unstable_dev(entry, {
       config,
       ip: "127.0.0.1",
       port: 0,

@@ -17,7 +17,7 @@ async function publish(db:D1Database,id:string,hosted=false){
  const show=(html:string,status=200)=>screen(html,status,hosted);
  const row=await db.prepare("SELECT s.id,s.title,s.developer,s.details_json,s.status,p.game_id AS published_game FROM game_submissions s LEFT JOIN submission_publications p ON p.submission_id=s.id WHERE s.id=? AND s.intake_kind=?").bind(id,hosted?"owner_beta":"local_test").first<Row>();
  if(!row||!["pending_email","pending_review"].includes(row.status))return show("<p>Submission unavailable.</p>",404);
- if(row.published_game)return show('<p>Already published locally.</p><a href="/games">View catalogue</a>',409);
+ if(row.published_game)return show('<p>Already published.</p><a href="/games">View catalogue</a>',409);
  const d=JSON.parse(row.details_json) as Details;
  if(!submissionGenres.some(x=>x===d.genre)||!d.platforms.every(p=>submissionPlatforms.some(x=>x===p)))return show("<p>Invalid stored submission.</p>",400);
  const slugBase=row.title.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60).replace(/-$/,"")||"game";
