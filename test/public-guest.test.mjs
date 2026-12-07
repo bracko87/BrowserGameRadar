@@ -13,18 +13,18 @@ test("anonymous game submission, verified email and administrator-only publicati
  const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password,BGR_PREVIEW_ORIGIN:origin},(url,options)=>{const u=new URL(url);return fetch(backend+u.pathname+u.search,options);});
  const get=(path,cookie="")=>gateway(new Request(origin+path,{headers:{cookie}}));
  const post=(path,body,cookie="")=>gateway(new Request(origin+path,{method:"POST",headers:{origin,cookie},body:new URLSearchParams(body)}));
- const form=await get("/submit");assert.equal(form.status,200);assert.match(await form.text(),/cf-turnstile/);
+ const form=await get("/submit");assert.equal(form.status,200);const htmlForm=await form.text();assert.match(htmlForm,/data-guest="true"/);assert.doesNotMatch(htmlForm,/turnstile|challenges\.cloudflare\.com/i);
  assert.equal((await get("/review-admin")).status,303);
  const fields={title:"Guest sample game",developer:"Synthetic studio",email:"guest@example.com",short_description:"Guest submission integration test",genre:"Sports",platform:"Browser",status:"Released",official_url:"https://example.com/",permission:"yes"};
- assert.equal((await post("/submit",fields)).status,400);
- for(const [token,message] of [["expired-challenge",/expired or was already used/],["bad-secret",/security key is not configured/],["wrong-host",/different website/],["wrong-action",/does not match the submission form/]]){
-  fields["cf-turnstile-response"]=token;
-  const rejected=await post("/submit",fields);
-  assert.equal(rejected.status,400);assert.match(await rejected.text(),message);
- }
- fields["cf-turnstile-response"]="synthetic-challenge";
+ const spam=await post("/submit",{...fields,website_confirm:"spam"});
+ assert.equal(spam.status,400);
+ assert.match(await spam.text(),/Submission rejected/);
  const receipt=await post("/submit",fields);assert.equal(receipt.status,201);assert.match(await receipt.text(),/Check your email for the verification link/);
  assert.doesNotMatch(await (await get("/games")).text(),/Guest sample game/);
+ // Duplicate retries never create another row or publish a listing.
+ assert.equal((await post("/submit",fields)).status,202);
+ assert.equal((await post("/submit",fields)).status,202);
+ assert.equal((await post("/submit",fields)).status,429);
  const login=await post("/owner-login",{password,next:"/review-admin"});
  const cookie=login.headers.get("set-cookie").split(";")[0];
  const queue=await get("/review-admin",cookie),html=await queue.text();

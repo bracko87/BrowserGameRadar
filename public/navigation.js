@@ -57,8 +57,7 @@ if (gameSubmission instanceof HTMLFormElement) {
   const submitButton = gameSubmission.querySelector('button[type="submit"]');
   const message = gameSubmission.querySelector("#submission-upload-status");
   let busy = false;
-  const guestWidget = gameSubmission.querySelector("#guest-security-widget");
-  let widgetId = null, settleChallenge = null;
+  const guest = gameSubmission.dataset.guest === "true";
   function showUploadStatus(text, error = false) {
     message.hidden = false;
     message.textContent = text;
@@ -253,58 +252,15 @@ if (gameSubmission instanceof HTMLFormElement) {
       }
     }
   });
-  function getFreshChallenge() {
-    return new Promise((resolve, reject) => {
-      const api = window.turnstile;
-      if (!api || typeof api.render !== "function") {
-        reject(new Error("Security check is still loading or blocked. Allow challenges.cloudflare.com and try again."));
-        return;
-      }
-      let timer;
-      const finish = (error, token) => {
-        if (settleChallenge !== finish) return;
-        settleChallenge = null;
-        clearTimeout(timer);
-        if (error) reject(new Error(error));
-        else resolve(token);
-      };
-      settleChallenge = finish;
-      timer = setTimeout(() => finish("Security check timed out. Please try again."), 120000);
-      try {
-        if (widgetId === null) {
-          widgetId = api.render(guestWidget, {
-            sitekey: guestWidget.dataset.sitekey,
-            action: "game-submit",
-            execution: "execute",
-            appearance: "interaction-only",
-            "response-field": false,
-            retry: "never",
-            callback: token => settleChallenge?.(null, token),
-            "error-callback": () => { settleChallenge?.("Security check failed. Please try again."); return true; },
-            "expired-callback": () => settleChallenge?.("Security check expired. Please try again."),
-            "timeout-callback": () => settleChallenge?.("Security check timed out. Please try again.")
-          });
-        } else {
-          api.reset(widgetId);
-        }
-        api.execute(widgetId);
-      } catch {
-        finish("Unable to start the security check. Please try again.");
-      }
-    });
-  }
   async function submitGuest() {
     busy = true;
     refreshSubmit();
     try {
-      showUploadStatus("Completing security check…");
-      const token = await getFreshChallenge();
-      if (!token || !gameSubmission.reportValidity() || errors.size || pending.size ||
+      if (!gameSubmission.reportValidity() || errors.size || pending.size ||
           fileInputs.some(input => input.files?.[0] && prepared.get(input)?.original !== input.files[0])) {
         throw new Error("Check the highlighted fields and submit again.");
       }
       const body = new FormData(gameSubmission);
-      body.set("cf-turnstile-response", token);
       showUploadStatus("Saving your game…");
       const response = await fetch(gameSubmission.action, {
         method: "POST", body, credentials: "same-origin", redirect: "error", cache: "no-store"
@@ -330,17 +286,13 @@ if (gameSubmission instanceof HTMLFormElement) {
       link.href = "/games";
       link.textContent = "Browse games";
       confirmation.append(title, paragraph, link);
-      if (widgetId !== null) {
-        try { window.turnstile.remove(widgetId); } catch {}
-        widgetId = null;
-      }
       gameSubmission.replaceWith(confirmation);
       confirmation.focus();
       confirmation.scrollIntoView({block:"center"});
     } catch (error) {
       showUploadStatus(error instanceof Error ? error.message : "Submission failed. Please try again.", true);
       message.scrollIntoView({block:"nearest"});
-      // Keep every field and selected image intact. Next click obtains a new token.
+      // Keep every field and selected image intact for a retry.
     } finally {
       busy = false;
       refreshSubmit();
@@ -379,7 +331,7 @@ if (gameSubmission instanceof HTMLFormElement) {
       });
       return;
     }
-    if (guestWidget) {
+    if (guest) {
       event.preventDefault();
       void submitGuest();
       return;

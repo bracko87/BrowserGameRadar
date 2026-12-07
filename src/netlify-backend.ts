@@ -21,7 +21,7 @@ async function equal(a:string,b:string) {
  return diff===0;
 }
 type BackendEnv={DB:D1Database;BGR_GATEWAY_KEY?:string}&GuestEnv;
-export async function backendFetch(request:Request,env:BackendEnv,providerFetch:typeof fetch=fetch) {
+export async function backendFetch(request:Request,env:BackendEnv,providerFetch:typeof fetch=(input,init)=>fetch(input,init)) {
  const url=new URL(request.url);
  if(url.origin!=="https://api.browsergameradar.com")return secure(new Response("Not found",{status:404}));
  const key=env.BGR_GATEWAY_KEY;
@@ -48,11 +48,11 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   if(route==="/submit"||route==="/verify-submission"){
     if(guest){
       if(route==="/verify-submission")return secure(await verifyGuest(internal,env.DB,guest));
-      if(request.method==="GET")return secure(submissionPage(true,false,true,guest.siteKey));
+      if(request.method==="GET")return secure(submissionPage(true,false,true,true));
       if(request.method==="POST")return secure(await receiveSubmission(internal,env.DB,undefined,true,guest));
       return secure(new Response("Method not allowed",{status:405}));
     }
-    if(!isOwner||route==="/verify-submission")return secure(guestPage("Submit your game","Public submissions are not open yet. Email verification and anti-spam configuration are being completed. No administrator login is required for guest submissions.",503));
+    if(!isOwner||route==="/verify-submission")return secure(guestPage("Submit your game","Public submissions are not open yet. Email verification configuration is being completed. No administrator login is required for guest submissions.",503));
     // Preserve the existing owner-only acceptance path until public configuration is ready.
   }
   const result=await hostedBeta(internal,env.DB,key);

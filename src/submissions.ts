@@ -1,5 +1,5 @@
 import { escapeHtml, page } from "./pages";
-import { challenge, quota, tokenFor, sendVerification, guestPage, type GuestConfig } from "./guest-intake";
+import { quota, tokenFor, sendVerification, guestPage, type GuestConfig } from "./guest-intake";
 
 export const submissionGenres = ["Management","Sports","Simulation","Strategy","RPG","MMO","Action","Adventure","Racing","Puzzle","Idle & Incremental","Survival","Casual","Sandbox","Other"] as const;
 export const submissionPlatforms = ["Browser","Windows PC","macOS","Linux","Android","iOS","PlayStation","Xbox","Nintendo Switch"] as const;
@@ -162,8 +162,6 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     if (identity) form.set("email", identity.email);
     const input = validateSubmission(form, hosted);
     if(guest){
-      const challengeError=await challenge(guest,form.get("cf-turnstile-response")??"");
-      if(challengeError)return result("Security check required",challengeError,400);
       if(!await quota(db,input.email))return result("Submission limit reached","Please try again tomorrow.",429);
     }
     const keyBytes = new TextEncoder().encode(JSON.stringify([...(guest ? ["public_guest"] : hosted ? ["owner_beta"] : []),input.email,input.title.normalize("NFKC").toLowerCase()]));
@@ -174,7 +172,11 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     const existing=await db.prepare("SELECT id FROM game_submissions WHERE dedupe_key=?").bind(key).first<{id:string}>();
     if(existing){
       if(guest){
-        await sendVerification(db,guest,existing.id,input.email);
+        const pending=await db.prepare("SELECT status,verification_expires FROM game_submissions WHERE id=? AND public_guest=1").bind(existing.id).first<{status:string;verification_expires:number|null}>();
+        if(pending?.status==="pending_email"){
+          if(!pending.verification_expires||pending.verification_expires<=Math.floor(Date.now()/1000))return result("Verification link expired","Your previous submission has an expired email link. Please contact the administrator to restart verification.",409);
+          if(!await sendVerification(db,guest,existing.id,input.email))return result("Email delivery unavailable","Your game is saved privately. Email delivery failed; retry this submission later without changing the title or contact email.",503);
+        }
         return guestPage("Check your email","If this submission is awaiting verification, check your inbox for the confirmation link. An existing verified submission will remain in the review queue.",202);
       }
       return result("Submission already received","A matching submission already exists.",409);
@@ -195,7 +197,8 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     }
     if(guest){
       const sent=await sendVerification(db,guest,id,input.email);
-      return guestPage("Submission received",sent?"Check your email for the verification link. Your listing remains private until verification and administrator approval.":"Your submission was saved privately, but the verification email could not be sent. Submit the same title and email again to retry delivery.",201);
+      if(!sent)return result("Email delivery unavailable","Your game is saved privately, but email delivery failed. Retry this submission later without changing the title or contact email.",503);
+      return guestPage("Submission received","Check your email for the verification link. Your listing remains private until verification and administrator approval.",201);
     }
     if(hosted) return page("Submission received", '<div class="wrap interior"><h1>Submission received</h1><p>Your game and images were saved to the hosted database. Your contact address is private. No verification email has been sent; owner review is required before publication.</p><p><a class="button primary" href="/review-admin">Review submission</a> <a href="/games">Browse games</a></p></div>',201);
     const message = "Your synthetic submission is stored privately and is pending email verification. No email was sent and no game was published. You can now review and publish it locally using the local review administrator.";

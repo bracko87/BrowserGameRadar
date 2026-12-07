@@ -1,38 +1,18 @@
 import { escapeHtml, page } from "./pages";
 import { receiptDigest, readForm } from "./submissions";
-export type GuestEnv={BGR_TURNSTILE_SITE_KEY?:string;BGR_TURNSTILE_SECRET?:string;BGR_RESEND_API_KEY?:string;BGR_MAIL_FROM?:string;BGR_ADMIN_EMAIL?:string;BGR_PUBLIC_INTAKE?:string};
-export type GuestConfig={siteKey:string;secret:string;mailKey:string;from:string;admin:string;origin:string;signingKey:string;send:typeof fetch};
+export type GuestEnv={BGR_RESEND_API_KEY?:string;BGR_MAIL_FROM?:string;BGR_ADMIN_EMAIL?:string;BGR_PUBLIC_INTAKE?:string};
+export type GuestConfig={mailKey:string;from:string;admin:string;origin:string;signingKey:string;send:typeof fetch};
 const canonical="https://www.browsergameradar.com";
 const staging="https://browsergameradar.netlify.app";
 const emailPattern=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-export function guestConfig(env:GuestEnv,origin:string,signingKey:string,send:typeof fetch=fetch):GuestConfig|null {
+export function guestConfig(env:GuestEnv,origin:string,signingKey:string,send:typeof fetch=(input,init)=>fetch(input,init)):GuestConfig|null {
  if(env.BGR_PUBLIC_INTAKE!=="enabled"||![canonical,staging].includes(origin))return null;
- const siteKey=env.BGR_TURNSTILE_SITE_KEY??"",secret=env.BGR_TURNSTILE_SECRET??"",mailKey=env.BGR_RESEND_API_KEY??"",from=env.BGR_MAIL_FROM??"",admin=env.BGR_ADMIN_EMAIL??"";
- if(!/^[a-zA-Z0-9_-]{10,100}$/.test(siteKey)||secret.length<20||!mailKey.startsWith("re_")||!emailPattern.test(from)||!emailPattern.test(admin)||!signingKey)return null;
- return {siteKey,secret,mailKey,from,admin,origin,signingKey,send};
+ const mailKey=env.BGR_RESEND_API_KEY??"",from=env.BGR_MAIL_FROM??"",admin=env.BGR_ADMIN_EMAIL??"";
+ if(!mailKey.startsWith("re_")||!emailPattern.test(from)||!emailPattern.test(admin)||!signingKey)return null;
+ return {mailKey,from,admin,origin,signingKey,send:(input,init)=>send(input,init)};
 }
 export function guestPage(title:string,message:string,status=200,extra=""){
  return page(title,'<div class="wrap interior"><h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(message)+'</p>'+extra+'<p><a href="/games">Browse games</a></p></div>',status);
-}
-// Return a bounded, actionable reason without logging credentials or tokens.
-export async function challenge(config:GuestConfig,token:string):Promise<string|null> {
- if(!token||token.length>2048)return "The security check did not produce a valid token. Please complete it again.";
- const fail=(reason:string,message:string)=>{console.warn("BGR Turnstile:",reason);return message;};
- try {
-  const r=await config.send("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({secret:config.secret,response:token}).toString(),signal:AbortSignal.timeout(8000)});
-  if(!r.ok)return fail("provider-http","The security service is temporarily unavailable. Please try again.");
-  const data=await r.json<{success:boolean;hostname?:string;action?:string;"error-codes"?:string[]}>();
-  if(data.success!==true){
-   const codes=Array.isArray(data["error-codes"])?data["error-codes"]:[];
-   if(codes.includes("invalid-input-secret")||codes.includes("missing-input-secret"))return fail("secret-configuration","The website security key is not configured correctly. Please contact the administrator.");
-   if(codes.includes("timeout-or-duplicate"))return fail("expired-or-reused","The security check expired or was already used. Please try again to get a new check.");
-   if(codes.includes("internal-error"))return fail("provider-internal","The security service is temporarily unavailable. Please try again.");
-   return fail("invalid-token","The security service rejected the check. Please try again or use a different browser.");
-  }
-  if(data.hostname!==new URL(config.origin).hostname)return fail("hostname-mismatch","The security check was issued for a different website. Open the official website and try again.");
-  if(data.action!=="game-submit")return fail("action-mismatch","The security check does not match the submission form. Refresh the page and try again.");
-  return null;
- }catch{return fail("provider-unavailable","The security service is temporarily unavailable. Please try again.");}
 }
 export async function quota(db:D1Database,email:string) {
  const day=new Date().toISOString().slice(0,10);
@@ -41,8 +21,9 @@ export async function quota(db:D1Database,email:string) {
   const row=await db.prepare("INSERT INTO guest_intake_limits(scope,period,attempts) VALUES (?,?,1) ON CONFLICT(scope,period) DO UPDATE SET attempts=attempts+1 WHERE attempts<? RETURNING attempts").bind(scope,day,limit).first();
   return !!row;
  };
- if(!await take("email:"+await receiptDigest(email),3))return false;
- return take("global",20);
+ // Check the global budget first to bound even new email quota records.
+ if(!await take("global",20))return false;
+ return take("email:"+await receiptDigest(email),3);
 }
 export async function tokenFor(config:GuestConfig,id:string) {
  const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(config.signingKey),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
@@ -52,8 +33,9 @@ export async function tokenFor(config:GuestConfig,id:string) {
 async function mail(config:GuestConfig,to:string,subject:string,body:string,key:string) {
  try{
   const r=await config.send("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+config.mailKey,"Content-Type":"application/json","Idempotency-Key":key},body:JSON.stringify({from:config.from,to:[to],subject,text:body}),signal:AbortSignal.timeout(8000)});
+  if(!r.ok)console.warn("BGR mail provider HTTP status:",r.status);
   return r.ok;
- }catch{return false;}
+ }catch{console.warn("BGR mail provider request failed");return false;}
 }
 export async function sendVerification(db:D1Database,config:GuestConfig,id:string,email:string) {
  const row=await db.prepare("SELECT verification_sent_at,verification_expires FROM game_submissions WHERE id=? AND public_guest=1 AND status='pending_email'").bind(id).first<{verification_sent_at:string|null;verification_expires:number|null}>();
