@@ -73,7 +73,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  for(const path of ["/","/news",profile])assert.match(await text(get(path)),/First developer announcement/);
  const edit=new FormData();
  for(const [k,v] of Object.entries({short_description:"Updated short description",description:"The game has been released.",status:"Released",release_period:"2027-04-01",video_url:"",logo_url:"",cover_url:"",screenshot_1:"",screenshot_2:"",screenshot_3:""}))edit.append(k,v);
- const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jX1sAAAAASUVORK5CYII=","base64");
+ const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGMUa3FnIAUwkaR6VMOohiGlAQDjSwEBPi8fHwAAAABJRU5ErkJggg==","base64");
  edit.append("upload_cover",new Blob([png],{type:"image/png"}),"cover.png");
  const updated=await post("/developer/edit?game=community-test-game",edit,developer);
  assert.equal(updated.status,303,await updated.text());
