@@ -29,8 +29,8 @@ test("online preview HTTP, assets and isolation", async () => {
   assert.match(home, /<meta name="robots" content="noindex">/);
   assert.match(home, /No rankings yet/);
   assert.match(home, /Visitors Today <strong>Unavailable<\/strong>/);
-  assert.match(home, /The game directory has no listings yet/);
-  assert.doesNotMatch(home, /Tennis Legacy|ProPeloton Manager|Citadel Skies|Copper Valley/);
+  for (const title of ["Tennis Legacy", "ProPeloton Manager", "Airlinerra"]) assert.ok(home.includes(title), title);
+  assert.doesNotMatch(home, /Citadel Skies|Copper Valley/);
   for (const slug of ["sports", "management", "strategy", "simulation", "rpg", "multiplayer"]) {
     assert.ok(home.includes("/games?category=" + slug), slug);
   }
@@ -46,21 +46,29 @@ test("online preview HTTP, assets and isolation", async () => {
 
   assert.deepEqual(await (await get("/health", 200)).json(), { status: "ok" });
   assert.match(await (await get("/robots.txt", 200)).text(), /^Disallow:\s*$/m);
-  assert.match(await (await get("/games", 200)).text(), /No games are available/);
+  const directory = await (await get("/games", 200)).text();
+  for (const title of ["Tennis Legacy", "ProPeloton Manager", "Airlinerra"]) assert.ok(directory.includes(title), title);
+  assert.equal((directory.match(/class="card game-card"/g) ?? []).length, 3);
   for (const [path, text] of [
     ["/games?view=list&sort=name", "List view"], ["/categories","Game Categories"],
     ["/categories/strategy","Strategy"], ["/new-games","Recently Added Games"],
-    ["/new-games/released","No verified releases"], ["/new-games/upcoming","No upcoming games"],
+    ["/new-games/released","Tennis Legacy"], ["/new-games/upcoming","ProPeloton Manager"],
+    ["/coming-soon","Airlinerra"],
     ["/game-of-the-day","No previous selections"], ["/rankings?period=winners","Previous monthly winners"],
     ["/rankings?period=category&category=sports","Sports rankings"], ["/cross-promotion?type=banner","No active offers"],
   ]) assert.ok((await (await get(path, 200)).text()).includes(text), path);
   await get("/categories/no-such-category", 404);
-  assert.match(await (await get("/games?q=tennis&category=sports", 200)).text(), /No games match these filters/);
+  assert.match(await (await get("/games?q=tennis&category=sports", 200)).text(), /Tennis Legacy/);
+  assert.match(await (await get("/games/tennis-legacy-rise-to-glory", 200)).text(), /https:\/\/tennislegacygame\.com/);
+  const airlinerra = await (await get("/games/airlinerra", 200)).text();
+  assert.match(airlinerra, /In Development/);
+  assert.match(airlinerra, /To be announced/);
+  assert.doesNotMatch(airlinerra, /href="https:\/\//);
   assert.match(await (await get("/cross-promotion", 200)).text(), /Cross-Promotion Marketplace/);
   assert.match(await (await get("/advertise", 200)).text(), /Monthly reservations/);
   assert.match(await (await get("/impressum", 200)).text(), /pending review/);
   assert.match(await (await get("/privacy", 200)).text(), /pending legal review/);
-  for (const path of ["/games/tennis-legacy", "/games/no-such-game", "/__db_test",
+  for (const path of ["/games/no-such-game", "/games/copper-valley", "/__db_test",
     "/.env", "/.dev.vars", "/wrangler.jsonc", "/fixtures/catalog-preview.sql"]) {
     const body = await (await get(path, 404)).text();
     assert.doesNotMatch(body, /browser-game-radar-prod|PUBLIC_PREVIEW|CLOUDFLARE_API_TOKEN/);
@@ -102,7 +110,13 @@ test("online desktop and mobile browsers", { timeout: 90000 }, async (t) => {
             page.waitForURL(/\/games\?q=tennis$/),
             page.getByRole("button", { name: "Search", exact: true }).click(),
           ]);
-          assert.ok(await page.getByText("No games match these filters").isVisible());
+          assert.ok(await page.getByRole("link", { name: /Tennis Legacy/ }).isVisible());
+          await page.getByRole("searchbox", { name: "Filter games by keyword" }).fill("Airlinerra");
+          await Promise.all([
+            page.waitForURL(current => current.pathname === "/games" && current.searchParams.get("q") === "Airlinerra"),
+            page.getByRole("button", { name: "Apply filters", exact: true }).click(),
+          ]);
+          assert.ok(await page.getByRole("link", { name: "Airlinerra" }).isVisible());
           assert.deepEqual(errors, []);
         } finally {
           await page.close();

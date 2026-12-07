@@ -4,7 +4,7 @@ import { localWorker } from "./support/local-worker.mjs";
 
 test("homepage, navigation and local catalog", async (t) => {
   const pilot = await localWorker(t);
-  assert.match(pilot.migrate(), /0002_catalog_preview/);
+  assert.match(pilot.migrate(), /0004_catalogue_lifecycle/);
   pilot.seedPreview();
   pilot.seedPreview();
   await pilot.withDatabase(async (db) => {
@@ -30,7 +30,7 @@ test("homepage, navigation and local catalog", async (t) => {
     assert.equal(home.status, 200);
     const html = await home.text();
     for (const heading of ["Game of the Day", "Top Browser Games", "Browse by Category",
-      "Featured Games", "Recently Added Games", "Newly Published Games", "Game Directory", "Latest Game News"]) assert.ok(html.includes(heading));
+      "Featured Games", "Recently Added Games", "Newly Published Games", "Coming Soon", "Game Directory", "Latest Game News"]) assert.ok(html.includes(heading));
     for (const category of ["sports", "management", "strategy", "simulation", "rpg", "multiplayer"]) {
       assert.ok(html.includes("/games?category=" + category));
     }
@@ -38,6 +38,7 @@ test("homepage, navigation and local catalog", async (t) => {
     assert.match(html, /Editorial selection/);
     assert.ok(html.includes('href="https://tennislegacygame.com/" rel="external">Play Now'));
     assert.match(html, /ProPeloton Manager/);
+    assert.match(html, /href="\/coming-soon"/);
     assert.match(html, /Visitors Today <strong>Unavailable<\/strong>/);
     assert.match(html, /Verified game releases will appear here/);
     assert.match(html, /By date added to the directory/);

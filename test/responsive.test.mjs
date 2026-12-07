@@ -157,7 +157,7 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
               await summary.focus();
               await page.keyboard.press("Enter");
               const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
-              for (const name of ["Games", "Cross-Promotion", "Advertise"]) {
+              for (const name of ["Games", "Coming Soon", "Cross-Promotion", "Advertise"]) {
                 assert.ok(await mobileNav.getByRole("link", { name, exact: true }).isVisible());
               }
               await page.keyboard.press("Escape");

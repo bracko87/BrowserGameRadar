@@ -18,7 +18,7 @@ Prerequisites below apply to package acceptance. Drafting, design and independen
 | NEXUS-004A | Brand identity and visual system | NEXUS-002 |
 | NEXUS-004B | Homepage implementation | NEXUS-004, NEXUS-005, NEXUS-008 |
 | NEXUS-004C | Local homepage refinement, animated radar and promotional previews | NEXUS-004A, NEXUS-004B local scope |
-| NEXUS-005 | Game database and profiles | NEXUS-003, NEXUS-004 |
+| NEXUS-005 | Verified game catalogue, lifecycle profiles and Coming Soon discovery | NEXUS-003, NEXUS-004 |
 | NEXUS-006 | Developer registration and submissions | NEXUS-005 |
 | NEXUS-007 | Administrator approval system | NEXUS-006 |
 | NEXUS-008 | Voting, rankings and anti-abuse protection | NEXUS-005, NEXUS-007 |
@@ -36,3 +36,7 @@ Prerequisites below apply to package acceptance. Drafting, design and independen
 | NEXUS-020 | Functional and geographic testing | NEXUS-010, NEXUS-012, NEXUS-018 |
 | NEXUS-021 | Cross-browser and device testing | NEXUS-020 |
 | NEXUS-022 | Automated test reporting | NEXUS-020, NEXUS-021 |
+
+## NEXUS-005 permanent catalogue rules
+
+Store development lifecycle separately from listing approval and website verification. Supported stages are In Development, Alpha, Beta, Early Access, Coming Soon, Released and Discontinued. A planned date never advances a game automatically. An administrator confirms an official release, records evidence and changes the stage while preserving the game ID, slug, profile and verified details. Only Released games are eligible for NEXUS-008 organic rankings. Platform ownership is disclosed and does not change vote eligibility. Upcoming games appear in Coming Soon discovery and stay out of released rankings.

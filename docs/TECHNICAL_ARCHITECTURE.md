@@ -42,3 +42,9 @@ The production entry point always disables preview behavior. The same applicatio
 | German legal content, retention, processing basis and transfers | NEXUS-015 | Owner review of operator details, tracking choices, provider terms and applicable obligations. Start before identity design. |
 | Monitoring cadence and safe outbound fetching | NEXUS-018 | Prove network restrictions and budget at 100 and 500 listings. |
 | Regional access and previous browser matrix | NEXUS-020 / NEXUS-021 | Confirm actual regional vantage points, available binaries/devices and documented coverage gaps. |
+
+## NEXUS-005 catalogue implementation
+
+The additive 0004 migration stores development lifecycle, listing approval and official-site verification as separate constrained fields. It preserves current game IDs/slugs, joins multiple categories through `game_categories`, and records a primary category reference for profile presentation. Public queries still bind search/filter data, cap pages at 25 results and now require `listing_status='published'` plus effective `published_at`. Coming Soon date filters accept only a year-month and bind it into indexed planned-release lookups. The three-title import uses stable owner-prefixed IDs and does not include local preview fixtures. Do not auto-transition by date. A confirmed release remains an administrator-reviewed operation with audit requirements scheduled for NEXUS-007.
+
+The NEXUS-005 production deployment is Worker version `c46a85cf-6a60-4976-88ac-9f0b1e433400`. It serves `https://www.browsergameradar.com/` on the existing two custom domains. Hosted acceptance returned HTTP 200 for listings/profiles and verified HTTP 404 for missing game routes, noindex headers, and no synthetic records. ProPeloton remains Coming Soon per the owner-provided planned date and exposes an official-site registration link; current account availability does not itself auto-promote it to Released.

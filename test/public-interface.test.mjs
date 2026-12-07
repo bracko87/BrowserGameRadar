@@ -4,19 +4,19 @@ import { localWorker } from "./support/local-worker.mjs";
 
 test("public catalog interface and publication isolation", { timeout: 90000 }, async (t) => {
   const pilot = await localWorker(t);
-  assert.match(pilot.migrate(), /0003_public_catalog/);
+  assert.match(pilot.migrate(), /0004_catalogue_lifecycle/);
   pilot.seedPreview();
   await pilot.withDatabase(async db => {
     const ids = Array.from({ length: 28 }, (_, i) => String(i + 1).padStart(2, "0"));
     await db.batch(ids.map(id => db.prepare("INSERT INTO games (id, slug, title) VALUES (?, ?, ?)")
       .bind("test-" + id, "catalog-test-" + id, "Orbit Test " + id)));
     await db.batch(ids.map(id => db.prepare(`INSERT INTO public_game_details
-      (game_id, description, developer, business_model, artwork, logo, official_url, verified_release_date, upcoming, published_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(
+      (game_id, description, developer, business_model, artwork, logo, official_url, verified_release_date, upcoming, published_at, listing_status, development_status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?)`).bind(
         "test-" + id, 'Strategy and exploration <example>', 'Studio & Lab', 'Free to play', "citadel", "citadel",
         id === "03" ? "javascript:alert(1)" : "https://example.invalid/play?q=1&a=2",
         id === "01" ? "2025-01-03" : null, id === "02" ? 1 : 0,
-        id === "28" ? null : "2025-01-" + id + "T00:00:00Z",
+        id === "28" ? null : "2025-01-" + id + "T00:00:00Z", id === "02" ? "Coming Soon" : "Released",
       )));
     await db.batch(["01", "02"].map(id => db.prepare("INSERT INTO game_categories VALUES (?, ?)")
       .bind("test-" + id, "category-strategy")));
@@ -62,7 +62,7 @@ test("public catalog interface and publication isolation", { timeout: 90000 }, a
     const released = await html("/new-games/released");
     assert.match(released, /Verified release date[\s\S]*2025-01-03/);
     assert.doesNotMatch(released, /Orbit Test 02/);
-    assert.match(await html("/new-games/upcoming"), /Orbit Test 02[\s\S]*Release date to be confirmed/);
+    assert.match(await html("/new-games/upcoming"), /Orbit Test 02[\s\S]*To be announced/);
     assert.match(await html("/new-games"), /Ordered by date added to the directory/);
     assert.match(await html("/game-of-the-day"), /Previous editorial selections[\s\S]*Orbit Test 01/);
 

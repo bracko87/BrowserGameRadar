@@ -29,6 +29,7 @@ export async function localWorker(test) {
   return {
     migrate: () => d1("migrations", "apply", "DB"),
     seedPreview: () => d1("execute", "DB", "--file", "fixtures/catalog-preview.sql"),
+    importCatalogue: () => d1("execute", "DB", "--file", "imports/nexus-005-authorized-catalogue.sql"),
     startWorker: (preview = false) => unstable_dev("src/worker.ts", {
       config,
       ip: "127.0.0.1",

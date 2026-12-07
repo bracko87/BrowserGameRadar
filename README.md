@@ -25,7 +25,7 @@ npm run test:browser
 
 The build produces a local bundle in `dist/` using Wrangler dry-run. Tests use disposable D1 state and verify Worker health, migration, persistence, search, filtering, profile routing and HTML escaping. The browser suite uses pinned Playwright 1.65.2 with installed Microsoft Edge. Set `BROWSER_CHANNEL=chrome` in the environment to use installed Chrome. Full-page screenshots are written to `.wrangler/screenshots/homepage-desktop.png` and `.wrangler/screenshots/homepage-mobile.png`. Cloudflare account credentials are unnecessary for these commands.
 
-Open `/games`, `/categories`, `/rankings`, `/new-games`, or `/game-of-the-day` to explore the public interface. Rankings, marketplace transactions, advertising reservations, login and submissions await their feature packages.
+Open `/games`, `/categories`, `/rankings`, `/new-games`, `/coming-soon`, or `/game-of-the-day` to explore the public interface. Rankings, marketplace transactions, advertising reservations, login and submissions await their feature packages.
 
 ## Production D1
 
@@ -38,13 +38,22 @@ npm exec -- wrangler d1 info browser-game-radar-prod --env production --json
 npm exec -- wrangler d1 execute DB --env production --remote --command "SELECT 1 AS connected"
 npm exec -- wrangler d1 migrations list DB --env production --remote
 npm exec -- wrangler d1 migrations apply DB --env production --remote
+npm exec -- wrangler d1 execute DB --env production --remote --file imports/nexus-005-authorized-catalogue.sql
 ```
 
-The migration list command can initialize the migration history table. Use it only after confirming the plan and target. Apply reviewed pending files only. Verify schema, migration history and table contents with read-only queries after applying. Production migration commands are independent of Worker deployment.
+The migration list command can initialize the migration history table. Use it only after confirming the plan and target. Apply reviewed pending files only. NEXUS-005 adds `0004_catalogue_lifecycle.sql` to both migration streams; apply production migrations before deploying code that reads those columns. Then run the owner-authorized catalogue import above. The SQL inserts exactly three approved records and is idempotent. Do not send `fixtures/catalog-preview.sql` to production. Verify schema, migration history and records with read-only queries after applying. Production migration commands are independent of Worker deployment. Worker rollback does not roll back data; unpublish a listing by changing its listing state after an approved recovery review.
+
+## Catalogue status and release operations
+
+`/coming-soon` filters published development-stage listings by category, stage and planned release month. `/games/tennis-legacy-rise-to-glory`, `/games/propeloton-manager` and `/games/airlinerra` are the approved profile paths. Tennis Legacy has no public verified release date recorded. ProPeloton Manager retains the supplied planned official release date of 2026-12-10 and stays out of released discovery until its release is confirmed. Airlinerra is In Development with no date or official URL published. The Coming Soon and profile artwork uses locally authored illustrations or the generic radar placeholder; no third-party art is copied.
+
+Do not automatically promote a game when a planned date passes. An authorized administrator must verify the official release, preserve the current `games.id` and slug, update the development stage to `Released`, set the legacy `upcoming` flag to 0, add a verified release date only when evidence provides one, and update the verification timestamp. The administrator approval and audit workflow is part of NEXUS-007.
+
+`/submit` describes required released/upcoming listing information but has no write form or public write endpoint. Developer registration, authenticated submission, screenshot uploads and admin review remain pending under NEXUS-006 and NEXUS-007.
 
 ## Hosted technical preview
 
-[Open BrowserGameRadar](https://www.browsergameradar.com/). The accepted NEXUS-004 deployment serves version `bb3ca8b8-46b8-453e-8637-20a6698e0749` on Cloudflare. The certificate presented on both hostnames validated on 2026-12-06 and covered `browsergameradar.com` and `*.browsergameradar.com`.
+[Open BrowserGameRadar](https://www.browsergameradar.com/). The latest NEXUS-005 preview deployment serves Worker version `c46a85cf-6a60-4976-88ac-9f0b1e433400` on Cloudflare. The certificate presented on both hostnames validated on 2026-12-06 and covered `browsergameradar.com` and `*.browsergameradar.com`.
 
 The `production` environment targets the Worker `browser-game-radar` and two Cloudflare Custom Domains. The canonical address is `https://www.browsergameradar.com`. The apex is configured to redirect to the canonical HTTPS address with status 308 and preserve the path and query string. The preview notice and `noindex` directives stay active until the official launch.
 
@@ -58,7 +67,7 @@ npm exec -- wrangler deploy --env production --dry-run --outdir .wrangler/produc
 npm exec -- wrangler deploy --env production
 ```
 
-Run `node --test test/hosted-preview.test.mjs` with installed Edge. This suite checks HTTPS on both hostnames, canonical redirects, assets, preview safeguards, and desktop and mobile layouts using read-only requests.
+Run `node --test test/hosted-preview.test.mjs` with installed Edge. This suite checks HTTPS on both hostnames, canonical redirects, assets, preview safeguards, the three authorized profiles, Coming Soon discovery, and desktop and mobile layouts using read-only requests. The NEXUS-005 hosted run passed HTTP checks and Edge 158 at 1366px and 390px. The site remains a technical preview with noindex protection.
 
 Roll back to an earlier deployable Worker version with `npm exec -- wrangler rollback VERSION_ID --env production`. Worker rollback leaves D1 data and migrations in place. If the first deployment has no prior version, remove only the two Custom Domains under Workers & Pages, browser-game-radar, Settings, Domains & Routes. Keep any removed routes out of the production config before the next deployment. Confirm the outcome with HTTPS and DNS checks. [Workers rollback documentation](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
 

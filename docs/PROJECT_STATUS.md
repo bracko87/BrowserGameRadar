@@ -1,6 +1,6 @@
 # Project status
 
-Updated 2026-12-06.
+Updated 2026-12-07.
 
 | Item | Status | Evidence |
 | --- | --- | --- |
@@ -20,6 +20,7 @@ Updated 2026-12-06.
 | NEXUS-004B | Complete locally | Type-check, dry-run build, infrastructure and homepage tests passed. Local D1 search, profiles and placeholder destinations verified. Published catalog and live rankings remain integration gates. |
 | NEXUS-004C | Complete locally | Compact homepage, animated and reduced-motion radar, editorial carousel, thumbnail catalog preview, unavailable visitor count and informational partnership and advertising pages. |
 | NEXUS-004 | Complete | Public directory, profiles, ranking periods, categories, game discovery, editorial history, partnership filters, advertising and account information deployed as preview. TypeScript, both dry runs, seven local HTTP and infrastructure tests, eight local Edge tests and five hosted checks passed. Worker version `bb3ca8b8-46b8-453e-8637-20a6698e0749`. |
-| NEXUS-005 and later packages | Pending | Verified catalog intake and approval, live voting, reviews, partnerships, visitor analytics, news publishing, reservations and the official launch remain separate work. |
+| NEXUS-005 | Complete | Applied `migrations-production/0004_catalogue_lifecycle.sql` to the existing EU D1 and imported exactly three owner-approved listings with eight category links. Read-only schema/data checks matched the migration, status constraints and six categories; no fixtures, votes, reviews, visitors or diagnostic tables exist in production. The profile and Coming Soon interface deployed as Worker version `c46a85cf-6a60-4976-88ac-9f0b1e433400`. TypeScript, local/production dry runs, all eight local functional/infrastructure tests, 15 local Edge viewport tests and five hosted checks passed. Local preview retains four fixtures and zero owner records; standard local D1 has zero games. |
+| NEXUS-006 and later packages | Pending | Authenticated developer submissions and administrator approval, live voting, reviews, partnerships, visitor analytics, news publishing, reservations and the official launch remain separate work. |
 
-Recommended next package is NEXUS-005 for verified catalog data and profile integration. See [Technical architecture](TECHNICAL_ARCHITECTURE.md) and [Development timeline](DEVELOPMENT_TIMELINE.md).
+ProPeloton Manager retains the owner-supplied Coming Soon status and planned official release date of December 10, 2026. Its official site currently offers an account-creation path, so the profile links to registration while keeping it out of released discovery until official release is confirmed. Airlinerra's official website was not verified from authorized project information, so its public URL remains unpublished. The technical-preview and noindex protections remain active. See [Database design](DATABASE_DESIGN.md), [Technical architecture](TECHNICAL_ARCHITECTURE.md) and [Development timeline](DEVELOPMENT_TIMELINE.md).

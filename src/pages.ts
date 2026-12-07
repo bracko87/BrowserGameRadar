@@ -3,7 +3,7 @@ import { radar } from "./radar";
 
 const navigation = [
   ["Games", "/games"], ["Categories", "/categories"], ["Rankings", "/rankings"],
-  ["New Games", "/new-games"], ["Game of the Day", "/game-of-the-day"], ["News", "/news"],
+  ["New Games", "/new-games"], ["Coming Soon", "/coming-soon"], ["Game of the Day", "/game-of-the-day"], ["News", "/news"],
   ["Cross-Promotion", "/cross-promotion"], ["Advertise", "/advertise"],
 ] as const;
 
@@ -118,9 +118,11 @@ function image(game: Game, className = "game-art", key = game.artwork) {
 // The pilot exposes only this source-confirmed official destination. Approval data comes later.
 function playLink(game: Game) {
   const official = officialWebsite(game);
-  return official && !game.upcoming
-    ? `<a class="button primary" href="${escapeHtml(official)}" rel="external">Play Now <span aria-hidden="true">&#8599;</span></a>`
-    : "";
+  if (!official) return "";
+  if (game.development_status === "Released") return `<a class="button primary" href="${escapeHtml(official)}" rel="external">Play Now <span aria-hidden="true">&#8599;</span></a>`;
+  if (game.development_status === "Early Access") return `<a class="button primary" href="${escapeHtml(official)}" rel="external">Play Early Access <span aria-hidden="true">&#8599;</span></a>`;
+  if (game.development_status === "Coming Soon" && game.registration_required === 1) return `<a class="button secondary" href="${escapeHtml(official)}" rel="external">Register at the official website <span aria-hidden="true">&#8599;</span></a>`;
+  return "";
 }
 
 function officialWebsite(game: Game) {
@@ -135,8 +137,11 @@ function officialWebsite(game: Game) {
 
 function gameLabel(game: Game) {
   if (game.kind === "sample") return "Fictional example";
-  if (game.kind === "promotion") return game.upcoming ? "Platform promotion &middot; Upcoming" : "Platform promotion";
-  return game.upcoming ? "Upcoming" : "";
+  const promotion = game.kind === "promotion" || game.platform_owned === 1;
+  const status = game.development_status === "Released" ? "" : escapeHtml(game.development_status);
+  if (promotion && status) return `Platform promotion &middot; ${status}`;
+  if (promotion) return "Platform-owned promotion";
+  return status;
 }
 
 export function gameCard(game: Game, showDetails = false) {
@@ -147,7 +152,7 @@ export function gameCard(game: Game, showDetails = false) {
     <div class="card-body">
       ${label ? `<p class="eyebrow">${label}</p>` : ""}
       <h3><a href="${gameHref(game)}">${escapeHtml(game.title)}</a></h3>
-      <p>${escapeHtml(game.description)}</p>
+      <p>${escapeHtml(game.short_description ?? game.description)}</p>
       ${showDetails ? `<div class="game-meta"><span>${escapeHtml(game.business_model ?? "Business model unavailable")}</span>
         <a href="${gameHref(game)}">View profile</a>${website ? ` <a href="${escapeHtml(website)}" rel="external">Official website</a>` : ""}</div>` : ""}
     </div>
@@ -220,7 +225,7 @@ function news(heading: "h2" | "h3") {
 </article>`;
 }
 
-export function homepage(categories: Category[], games: { pick: Game | null; featured: Game[]; recent: Game[]; directory: Game[] }, query: string) {
+export function homepage(categories: Category[], games: { pick: Game | null; featured: Game[]; recent: Game[]; comingSoon: Game[]; directory: Game[] }, query: string) {
   const rankingPreview = games.recent.filter(game => game.kind === "sample");
   return page("", `
     <section class="hero">
@@ -266,6 +271,10 @@ export function homepage(categories: Category[], games: { pick: Game | null; fea
           ${games.recent.length ? listingRows(games.recent) : '<p class="card empty">New listings will appear here when the catalog opens.</p>'}
         </section>
       </div>
+      <section id="coming-soon">
+        <div class="section-head"><h2>Coming Soon</h2><a href="/coming-soon">All games in development ${arrow}</a></div>
+        ${games.comingSoon.length ? `<div class="featured-grid">${games.comingSoon.map(game => gameCard(game, true)).join("")}</div>` : '<p class="card empty">No games in development are listed yet.</p>'}
+      </section>
       <section id="directory">
         <div class="section-head"><h2>Game Directory</h2><a href="/games">Browse all ${arrow}</a></div>
         <form class="preview-search" role="search" aria-label="Directory preview" action="/#directory">
@@ -301,13 +310,14 @@ export function directory(
   options: { path: string; title: string; scope: Scope; category?: Category },
 ) {
   const { path, title, scope, category } = options;
-  const { query, language, sort, view } = filters;
-  const filtered = Boolean(query || (!category && filters.category) || language);
+  const { query, language, sort, view, status, release } = filters;
+  const filtered = Boolean(query || (!category && filters.category) || language || status || release);
   const scopeCopy = {
     all: "Browse the browser game catalog.",
     recent: "Ordered by date added to the directory.",
-    released: "Release dates shown here have been verified.",
+    released: "Browse released games. Release dates are shown only when verified.",
     upcoming: "Upcoming listings may be available before a date is confirmed.",
+    "coming-soon": "Games in development, including confirmed planned dates when available.",
   }[scope];
   const defaultSort = scope === "released" ? "Latest releases" : scope === "upcoming" ? "Release date" : "Newest listed";
   function link(nextView = view, nextPage = filters.page) {
@@ -315,6 +325,8 @@ export function directory(
     if (query) params.set("q", query);
     if (!category && filters.category) params.set("category", filters.category);
     if (language) params.set("language", language);
+    if (status) params.set("status", status);
+    if (release) params.set("release", release);
     if (sort === "name") params.set("sort", sort);
     if (nextView === "list") params.set("view", nextView);
     if (nextPage > 1) params.set("page", String(nextPage));
@@ -324,7 +336,7 @@ export function directory(
   return page(title, `<div class="wrap interior">
     <h1>${escapeHtml(title)}</h1>
     <p>${scopeCopy}</p>
-    ${scope !== "all" ? `<nav class="tabs" aria-label="New games">${newGameTabs.map(([label, href]) =>
+    ${scope !== "all" ? `<nav class="tabs" aria-label="Game discovery">${[...newGameTabs, ["Coming Soon", "/coming-soon"] as const].map(([label, href]) =>
       `<a href="${href}"${href === path ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>` : ""}
     <form class="card catalog-filter" action="${escapeHtml(path)}" role="search" aria-label="Filter games">
       ${searchInput(query, "search", "Filter games by keyword")}
@@ -336,6 +348,13 @@ export function directory(
       <select id="language-filter" name="language"><option value="">All languages</option>
         ${languages.map(item => `<option value="${escapeHtml(item.code)}"${item.code === language ? " selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}
       </select>
+      ${scope === "coming-soon" ? `<label class="sr-only" for="development-status">Development status</label>
+        <select id="development-status" name="status"><option value="">All development statuses</option>
+          ${["In Development", "Alpha", "Beta", "Early Access", "Coming Soon"].map(value => `<option value="${value}"${status === value ? " selected" : ""}>${value}</option>`).join("")}
+        </select>
+        <label class="sr-only" for="planned-release">Expected release month</label>
+        <input id="planned-release" name="release" type="month" value="${escapeHtml(release)}" aria-label="Expected release month">
+      ` : ""}
       <label class="sr-only" for="catalog-sort">Sort by</label>
       <select id="catalog-sort" name="sort">
         <option value="newest">${defaultSort}</option>
@@ -353,7 +372,7 @@ export function directory(
       ${result.games.map(game => `<div>${gameCard(game, true)}<p class="listing-date">${dateText(game, scope)}</p></div>`).join("")}
     </div>` : `<p class="card empty">${filtered ? "No games match these filters."
       : filters.page > 1 ? "No games are available on this page."
-      : scope === "released" ? "No verified releases are available yet."
+      : scope === "released" ? "No released games are listed yet."
       : scope === "upcoming" ? "No upcoming games are listed yet."
       : "No games are available in this catalog yet."}</p>`}
     ${result.hasNext || filters.page > 1 ? `<nav class="pagination" aria-label="Game result pages">
@@ -365,9 +384,13 @@ export function directory(
 }
 
 function dateText(game: Game, scope: Scope) {
-  if (scope === "released" || scope === "upcoming") {
+  if (scope === "released") {
     const date = game.verified_release_date;
-    return date ? `Verified release date <time datetime="${escapeHtml(date)}">${escapeHtml(date)}</time>` : "Release date to be confirmed";
+    return date ? `Verified release date <time datetime="${escapeHtml(date)}">${escapeHtml(date)}</time>` : "Release date not confirmed";
+  }
+  if (scope === "upcoming" || scope === "coming-soon") {
+    const date = game.planned_release_date;
+    return date ? `Planned release <time datetime="${escapeHtml(date)}">${escapeHtml(date)}</time>` : "To be announced";
   }
   const date = escapeHtml(game.listing_date.slice(0, 10));
   return `Listed <time datetime="${date}">${date}</time>`;
@@ -387,13 +410,20 @@ export function profile(game: Game, details: { categories: Category[]; languages
         <p>${escapeHtml(game.description)}</p>
         <dl class="profile-facts">
           <dt>Developer</dt><dd>${escapeHtml(game.developer ?? "Unavailable")}</dd>
+          <dt>Development status</dt><dd>${escapeHtml(game.development_status)}</dd>
+          <dt>Planned release</dt><dd>${game.planned_release_date ? `<time datetime="${escapeHtml(game.planned_release_date)}">${escapeHtml(game.planned_release_date)}</time>` : "To be announced"}</dd>
+          <dt>Platform ownership</dt><dd>${game.platform_owned === 1 ? "Owned by Next Quest Studio; promotional listing" : "Independent listing"}</dd>
+          <dt>Registration</dt><dd>${game.registration_required === null ? "Unavailable" : game.registration_required ? "Required to play" : "Not required to play"}</dd>
+          <dt>Guest access</dt><dd>${game.guest_access === null ? "Unavailable" : game.guest_access ? "Available" : "Not available"}</dd>
+          <dt>Multiplayer</dt><dd>${game.multiplayer_availability === null ? "Unavailable" : game.multiplayer_availability ? "Available" : "Not available"}</dd>
           <dt>Business model</dt><dd>${escapeHtml(game.business_model ?? "Unavailable")}</dd>
           <dt>Supported languages</dt><dd>${escapeHtml(details.languages.map(language => language.name).join(", ") || "Unavailable")}</dd>
-          <dt>Release date</dt><dd>${game.verified_release_date ? `<time datetime="${escapeHtml(game.verified_release_date)}">${escapeHtml(game.verified_release_date)}</time> (verified)` : "Awaiting verification"}</dd>
+          <dt>Release date</dt><dd>${game.verified_release_date ? `<time datetime="${escapeHtml(game.verified_release_date)}">${escapeHtml(game.verified_release_date)}</time> (verified)` : "Not verified"}</dd>
+          <dt>Website verification</dt><dd>${game.website_verification_status === "verified" ? `Verified${game.last_verified_at ? ` on ${escapeHtml(game.last_verified_at.slice(0, 10))}` : ""}` : "Pending"}</dd>
           <dt>Listing date</dt><dd>${escapeHtml(game.listing_date.slice(0, 10))}</dd>
           <dt>Official website</dt><dd>${website ? `<a href="${escapeHtml(website)}" rel="external">${escapeHtml(new URL(website).hostname)}</a>` : "Unavailable"}</dd>
         </dl>
-        <ul class="pills" aria-label="Game categories">${details.categories.map(category => `<li><a href="${categoryHref(category)}">${escapeHtml(category.name)}</a></li>`).join("")}</ul>
+        <ul class="pills" aria-label="Game categories">${details.categories.map(category => `<li><a href="${categoryHref(category)}">${category.is_primary ? "Primary: " : ""}${escapeHtml(category.name)}</a></li>`).join("")}</ul>
         ${playLink(game) || '<p class="muted">No play link is available for this listing.</p>'}
       </div>
     </article>

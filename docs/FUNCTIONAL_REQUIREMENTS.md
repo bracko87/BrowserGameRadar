@@ -2,7 +2,7 @@
 
 | ID | Required behavior | Delivery |
 | --- | --- | --- |
-| FR-01 | Browse published listings, search names and descriptions, filter by category and supported attributes, and paginate results. Each profile shows metadata, reviews and a link to the approved official destination. | NEXUS-004, NEXUS-005, NEXUS-007 |
+| FR-01 | Browse published listings, search names and descriptions, filter by category and supported attributes, and paginate results. Profiles show verified metadata, development and publication status, primary and additional categories, ownership disclosure, reviews and an approved official destination when verified. | NEXUS-004, NEXUS-005, NEXUS-007 |
 | FR-02 | Homepage provides header search, category discovery, a manually controlled editorial carousel, community rankings and a compact directory preview. Keep catalog intake dates separate from verified game release dates. Unpublished games are excluded at launch. | NEXUS-004B, NEXUS-004C, NEXUS-011 |
 | FR-03 | Eligible players can vote and receive a clear accepted or duplicate result. Publish weekly, monthly, category and all-time rankings with stable tie-breaking and a previous monthly winners view. Use UTC month boundaries. | NEXUS-008 |
 | FR-04 | Developers register and authenticate, manage owned submissions and approved listing changes, and see review status and reasons in the Developer Control Center. | NEXUS-006 |
@@ -17,6 +17,8 @@
 | FR-13 | Launch with 100 distinct verified games, then support 500+ listings with measured budget headroom. | NEXUS-013, NEXUS-016 |
 | FR-14 | Show an unavailable Visitors Today state until privacy-reviewed daily aggregates from genuine visits are available. Exclude synthetic tests and automated activity from public counts. | NEXUS-004C, NEXUS-010 |
 | FR-15 | Preview monthly inventory for a premium homepage banner, sponsored game slot, ranking page promotion, category sponsorship and game profile advertising. Future reservations use monthly windows following owner approval and placement review. Label activated sponsorships and exclude paid placement from organic ranking calculations. Pricing, reservations and payment remain pending. | NEXUS-004C, NEXUS-017 |
+| FR-16 | List Released games separately from recently added listings and provide a Coming Soon directory for In Development, Alpha, Beta, Early Access and Coming Soon entries. Filter by category, stage and planned release month. Unknown release dates remain unannounced. | NEXUS-005 |
+| FR-17 | Keep development lifecycle, publication approval and destination verification independent. Publishing requires owner/administrator approval. A planned date cannot change lifecycle automatically; a confirmed release preserves the existing ID, slug, profile and verified metadata. Only Released listings qualify for organic community rankings. | NEXUS-005, NEXUS-007, NEXUS-008 |
 
 Submissions move from draft to submitted and then to approved, revision requested or rejected. Approved revisions publish only after approval. Published listings may be suspended and restored by administrators. Destination changes require fresh verification. Roles and ownership are enforced server-side.
 

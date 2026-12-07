@@ -13,6 +13,10 @@ Sources for the published limits. [Workers limits](https://developers.cloudflare
 
 Plan for other workloads sharing account limits. Initially investigate at 70% consumption and pause optional work at 85%. Check measured row costs including index updates and retry writes. One daily check per title gives 100 or 500 scheduled checks before redirects and retries. The proposed ceiling of five due targets per tick every five minutes allows up to 1,440 daily attempts before competing work and runtime limits. Validate real CPU, query and network costs before committing to cadence.
 
+## NEXUS-005 infrastructure confirmation
+
+The authenticated read-only subscriptions endpoint was rechecked before the production migration and deployment on 2026-12-06. It returned only `Cloudflare Free Plan`; no paid plan or add-on was activated. The existing D1 remained in EU region EEUR and the production Worker uses the existing Free-compatible binding. The package added no recurring subscription cost. Production schema/import writes were limited to the approved additive migration and three catalogue records. Local and hosted test traffic is not surfaced as genuine visitor analytics; the public counter remains unavailable.
+
 Model daily usage as dynamic requests plus scheduled jobs, indexed read cost times traffic and write amplification per vote, click, delivery and check. Reuse cached public pages and ranking snapshots, keep click storage aggregated, and bound test runs and retries. When D1 rejects writes, preserve verified click-throughs, signal vote failures and pause optional capture. Worker invocation exhaustion can still block dynamic routes at the platform. Record quota consumption and verify free settings again at setup and launch.
 
 ## Pilot cost

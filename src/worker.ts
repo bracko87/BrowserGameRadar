@@ -7,6 +7,7 @@ const catalogRoutes = new Map<string, { title: string; scope: Scope }>([
   ["/new-games", { title: "Recently Added Games", scope: "recent" }],
   ["/new-games/released", { title: "Newly Released Games", scope: "released" }],
   ["/new-games/upcoming", { title: "Upcoming Games", scope: "upcoming" }],
+  ["/coming-soon", { title: "Coming Soon", scope: "coming-soon" }],
 ]);
 
 export default {
@@ -18,7 +19,7 @@ export default {
     const catalogRoute = catalogRoutes.get(pathname);
     const information = hasPublicInformation(pathname);
     const known = ["/", "/health", "/news", "/language", "/cross-promotion", "/advertise",
-      "/rankings", "/categories", "/game-of-the-day"].includes(pathname)
+      "/rankings", "/categories", "/game-of-the-day", "/coming-soon"].includes(pathname)
       || Boolean(gameRoute || categoryRoute || placeholder || catalogRoute || information);
 
     if (!known) return info("Page not found", "This page could not be found.", 404);
