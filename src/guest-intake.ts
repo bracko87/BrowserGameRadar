@@ -1,8 +1,8 @@
 import { escapeHtml, page } from "./pages";
 import { receiptDigest } from "./submissions";
 import { emailHtml, type MailDesign } from "./email-design";
-export type GuestEnv={BGR_RESEND_API_KEY?:string;BGR_MAIL_PROVIDER?:string;BGR_MAILERSEND_API_KEY?:string;BGR_MAIL_FROM?:string;BGR_ADMIN_EMAIL?:string;BGR_SUPPORT_EMAIL?:string;BGR_PUBLIC_INTAKE?:string};
-export type GuestConfig={provider?:"resend"|"mailersend";mailKey:string;from:string;admin:string;support?:string;origin:string;signingKey:string;send:typeof fetch};
+export type GuestEnv={BGR_RESEND_API_KEY?:string;BGR_MAIL_PROVIDER?:string;BGR_MAILERSEND_API_KEY?:string;BGR_BREVO_API_KEY?:string;BGR_MAIL_FROM?:string;BGR_ADMIN_EMAIL?:string;BGR_SUPPORT_EMAIL?:string;BGR_PUBLIC_INTAKE?:string};
+export type GuestConfig={provider?:"resend"|"mailersend"|"brevo";mailKey:string;from:string;admin:string;support?:string;origin:string;signingKey:string;send:typeof fetch};
 const canonical="https://www.browsergameradar.com";
 const staging="https://browsergameradar.netlify.app";
 const emailPattern=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -11,6 +11,11 @@ export function guestConfig(env:GuestEnv,origin:string,signingKey:string,send:ty
  const provider=env.BGR_MAIL_PROVIDER??"resend",admin=env.BGR_ADMIN_EMAIL??"";
  const support=(env.BGR_SUPPORT_EMAIL??"").trim();
  if(!emailPattern.test(admin)||!signingKey)return null;
+ if(provider==="brevo"){
+  const mailKey=(env.BGR_BREVO_API_KEY??"").trim();
+  if(!mailKey||support!=="support@browsergameradar.com")return null;
+  return {provider,mailKey,from:"noreply@browsergameradar.com",admin,support,origin,signingKey,send:(input,init)=>send(input,init)};
+ }
  if(provider==="mailersend"){
   const mailKey=(env.BGR_MAILERSEND_API_KEY??"").trim();
   // Do not fall back to a differently branded sender. Activate only after DNS and alias checks.
@@ -43,6 +48,17 @@ export async function tokenFor(config:GuestConfig,id:string) {
 }
 export async function mail(config:GuestConfig,to:string,subject:string,body:string,key:string,replyTo?:string,design?:MailDesign) {
  try{
+  if(config.provider==="brevo"){
+   const reply=replyTo??config.support;
+   const response=await config.send("https://api.brevo.com/v3/smtp/email",{
+    method:"POST",headers:{"api-key":config.mailKey,"Content-Type":"application/json",Accept:"application/json"},
+    body:JSON.stringify({sender:{email:config.from,name:"Browser Game Radar"},to:[{email:to}],subject,textContent:body,...(design?{htmlContent:emailHtml(body,design)}:{}),...(reply?{replyTo:{email:reply,name:"Browser Game Radar"}}:{}),headers:{IdempotencyKey:key}}),
+    signal:AbortSignal.timeout(8000)
+   });
+   if(response.status!==201){console.warn("BGR Brevo not accepted; HTTP status:",response.status);return false;}
+   const result=await response.json() as {messageId?:unknown};
+   return typeof result.messageId==="string"&&result.messageId.length>0;
+  }
   if(config.provider==="mailersend"){
    const reply=replyTo??config.support;
    const response=await config.send("https://api.mailersend.com/v1/email",{

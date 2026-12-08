@@ -2,17 +2,17 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {localWorker} from "./support/local-worker.mjs";
 import {createGateway} from "../netlify/functions/site.mjs";
-for(const provider of ["resend","mailersend"])test("anonymous game submission, direct administrator notification and moderated publication ("+provider+")",{timeout:120000},async t=>{
+for(const provider of ["resend","mailersend","brevo"])test("anonymous game submission, direct administrator notification and moderated publication ("+provider+")",{timeout:120000},async t=>{
  const pilot=await localWorker(t);assert.match(pilot.migrate(),/0011_public_guest/);
  pilot.importCatalogue();
- const worker=await pilot.startWorker(false,false,false,"disabled",provider==="mailersend"?"test/support/mailersend-backend-worker.ts":"test/support/guest-backend-worker.ts");
+ const worker=await pilot.startWorker(false,false,false,"disabled",provider==="brevo"?"test/support/brevo-backend-worker.ts":provider==="mailersend"?"test/support/mailersend-backend-worker.ts":"test/support/guest-backend-worker.ts");
  try{
  const backend="http://127.0.0.1:"+worker.port,origin="https://browsergameradar.netlify.app";
  const key="a".repeat(64),password="b".repeat(48);
  const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password,BGR_ADMIN_EMAIL:"administrator@example.com",BGR_PREVIEW_ORIGIN:origin},(url,options)=>{const u=new URL(url);return fetch(backend+u.pathname+u.search,options);});
  const get=(path,cookie="")=>gateway(new Request(origin+path,{headers:{cookie}}));
  const post=(path,body,cookie="")=>gateway(new Request(origin+path,{method:"POST",headers:{origin,cookie},body:new URLSearchParams(body)}));
- if(provider==="mailersend")assert.deepEqual(await (await fetch(backend+"/__test-provider")).json(),{accepted:false,paused:false,missing:true});
+ if(provider!=="resend")assert.deepEqual(await (await fetch(backend+"/__test-provider")).json(),{accepted:false,paused:false,missing:true});
  const form=await get("/submit");assert.equal(form.status,200);const htmlForm=await form.text();assert.match(htmlForm,/data-guest="true"/);assert.doesNotMatch(htmlForm,/turnstile|challenges\.cloudflare\.com/i);
  assert.equal((await get("/review-admin")).status,303);
  const fields={title:"Guest sample game",developer:"Synthetic studio",email:"guest@example.com",short_description:"Guest submission integration test",genre:"Sports",platform:"Browser",status:"Released",official_url:"https://example.com/",permission:"yes"};
