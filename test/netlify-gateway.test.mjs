@@ -138,3 +138,19 @@ test("production visitor tracking is off; legacy analytics cookie expires",async
  assert.equal(calls[1].has("x-bgr-visitor-key"),false);
  assert.equal(calls[1].get("cookie"),"__Host-bgr-user="+"b".repeat(64));
 });
+
+test("owner-selected passphrase and session rotation",async()=>{
+ const passphrase=["synthetic","orchard","trail","42!"].join(" ");
+ const configured={...env,BGR_OWNER_PASSWORD:passphrase};
+ const gateway=createGateway(configured,async()=>new Response("backend"));
+ assert.equal((await gateway(req("/owner-login"))).status,200);
+ assert.equal((await gateway(post("/owner-login",{email:"other@example.com",password:passphrase}))).status,401);
+ const login=await gateway(post("/owner-login",{email:"administrator@example.com",password:passphrase}));
+ assert.equal(login.status,303);
+ const session=login.headers.get("set-cookie").split(";")[0];
+ assert.equal((await gateway(req("/review-admin",{headers:{cookie:session}}))).status,200);
+ const rotated=createGateway({...configured,BGR_OWNER_PASSWORD:passphrase+" changed"},async()=>new Response("backend"));
+ assert.equal((await rotated(req("/review-admin",{headers:{cookie:session}}))).status,303);
+ const weak=createGateway({...configured,BGR_OWNER_PASSWORD:"short"},async()=>new Response("backend"));
+ assert.equal((await weak(req("/owner-login"))).status,503);
+});

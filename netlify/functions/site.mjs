@@ -76,10 +76,12 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   if(!/^[a-f0-9]{64}$/.test(gatewayKey??""))return secure(message("Website backend is not configured. Contact the administrator.",503));
   const privateRoute=["/review-admin","/owner-login","/owner-logout"].includes(path)||path.startsWith("/admin-media/");
   const adminEmail=(env.BGR_ADMIN_EMAIL??"").trim().toLowerCase();
-  const ownerConfigured=typeof password==="string"&&/^[a-f0-9]{48,128}$/.test(password);
+  // Permit long owner-selected passphrases; retain existing hexadecimal credentials.
+  const ownerConfigured=typeof password==="string"&&password.length>=16&&password.length<=256&&password===password.trim()&&![...password].some(c=>c.charCodeAt(0)<32||c.charCodeAt(0)===127);
+  const ownerSessionKey=ownerConfigured?hash(gatewayKey,"owner-session-v3:"+JSON.stringify([adminEmail,password])):"";
   if(privateRoute&&!ownerConfigured)return secure(message("Owner login is not configured. Contact the administrator.",503));
   const now=clock();
-  const owner=ownerConfigured&&validSession(request,password,now);
+  const owner=ownerConfigured&&validSession(request,ownerSessionKey,now);
   if(path.startsWith("/internal/"))return secure(message("Not found",404));
   if(path==="/owner-login"){
    if(request.method==="GET")return secure(loginPage(nextPath(url.searchParams.get("next")), "",200,true));
@@ -101,7 +103,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
     }catch{return secure(loginPage(next,"Administrator identity is not available.",503,true));}
    }
    const payload=(now+lifetime)+"."+randomBytes(16).toString("hex");
-   return secure(redirect(next,cookie(payload+"."+hash(password,"bgr-owner-session-v2:"+payload),lifetime)));
+   return secure(redirect(next,cookie(payload+"."+hash(ownerSessionKey,"bgr-owner-session-v2:"+payload),lifetime)));
   }
   if(path==="/owner-logout"){
    if(request.method!=="POST")return secure(message("Method not allowed",405));
