@@ -25,7 +25,7 @@ async function equal(a:string,b:string) {
  let diff=0;for(let i=0;i<x.length;i++)diff|=x.charCodeAt(i)^y.charCodeAt(i);
  return diff===0;
 }
-type BackendEnv={DB:D1Database;BGR_GATEWAY_KEY?:string;BGR_ACCOUNTS_LIVE?:string}&GuestEnv;
+type BackendEnv={DB:D1Database;BGR_GATEWAY_KEY?:string;BGR_ACCOUNTS_LIVE?:string;BGR_RELEASE_COMMIT?:string}&GuestEnv;
 export async function backendFetch(request:Request,env:BackendEnv,providerFetch:typeof fetch=(input,init)=>fetch(input,init), demoVotes=false) {
  const url=new URL(request.url);
  if(url.origin!=="https://api.browsergameradar.com")return secure(new Response("Not found",{status:404}));
@@ -83,4 +83,10 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   return secure(await accountNavigation(community??await worker.fetch(internal,{DB:env.DB,PUBLIC_PREVIEW:"disabled",SUBMISSIONS_PILOT:"disabled",ACCOUNTS_PILOT:"disabled",LOCAL_REVIEW_ADMIN_KEY:"disabled",VOTES_LIVE:live?"enabled":"disabled"}),account));
  }catch{return secure(new Response("Backend temporarily unavailable",{status:503}));}
 }
-export default {fetch(request,env){return backendFetch(request,env);}} satisfies ExportedHandler<BackendEnv>;
+export default {async fetch(request,env){
+ const response=await backendFetch(request,env);
+ const commit=env.BGR_RELEASE_COMMIT??"";
+ if(!/^[a-f0-9]{40}$/.test(commit))return response;
+ const headers=new Headers(response.headers);headers.set("x-bgr-backend-release",commit);
+ return new Response(response.body,{status:response.status,headers});
+}} satisfies ExportedHandler<BackendEnv>;

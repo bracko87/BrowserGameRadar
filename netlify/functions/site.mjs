@@ -157,6 +157,8 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    }
    const response=await upstreamFetch(target.href,{method:request.method,headers,body,redirect:"manual",signal:AbortSignal.timeout(25000)});
    const out=new Headers(response.headers);
+   out.delete("x-bgr-gateway-release");
+   if(/^[a-f0-9]{40}$/.test(env.BGR_RELEASE_COMMIT??""))out.set("x-bgr-gateway-release",env.BGR_RELEASE_COMMIT);
    // Never forward upstream cookies, transport encoding, or authentication challenges.
    for(const name of ["set-cookie","www-authenticate","content-encoding","content-length","transfer-encoding","connection"])out.delete(name);
    const userSet=response.headers.get("set-cookie")??"";
