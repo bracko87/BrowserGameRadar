@@ -30,7 +30,7 @@ test("homepage, navigation and local catalog", async (t) => {
     assert.equal(home.status, 200);
     const html = await home.text();
     for (const heading of ["Game of the Day", "Top Games", "Browse by Category",
-      "Featured Games", "Recently Added Games", "Newly Published Games", "Coming Soon", "Latest Game News"]) assert.ok(html.includes(heading));
+      "Featured Games", "Recently Added Games", "Coming Soon", "Latest Game News"]) assert.ok(html.includes(heading));
     for (const category of ["sports", "management", "strategy", "simulation", "rpg", "multiplayer"]) {
       assert.ok(html.includes("/games?category=" + category));
     }
@@ -42,12 +42,13 @@ test("homepage, navigation and local catalog", async (t) => {
     assert.match(html, /Visitors Today <strong>Unavailable<\/strong>/);
     assert.match(html, /Listed games/);
     assert.doesNotMatch(html, /Browse by Platform|id="directory"|Pause radar/);
-    assert.match(html, /By date added to the directory/);
+    assert.doesNotMatch(html, /By date added to the directory|Newly Published Games|All categories →/);
+    assert.match(html, /home-category-grid/);
+    assert.match(html, /category=idle-incremental/);
     const rankings = html.slice(html.indexOf('<section id="rankings">'), html.indexOf('<section id="categories">'));
-    assert.match(rankings, /Unranked catalog examples/);
-    assert.match(rankings, /class="rank-thumb"/);
-    assert.match(rankings, /Vote unavailable/);
-    assert.doesNotMatch(rankings, /Tennis Legacy|ProPeloton Manager|<button/);
+    assert.match(rankings, /No rankings yet/);
+    assert.doesNotMatch(rankings, /rank-thumb|Vote unavailable|Tennis Legacy|ProPeloton Manager|<button/);
+    assert.match(html, /id="recent"[\s\S]*home-game-banner/);
     const marketplace = await worker.fetch("/cross-promotion");
     assert.equal(marketplace.status, 200);
     assert.match(await marketplace.text(), /Website banner exchanges[\s\S]*Reciprocal game recommendations[\s\S]*Promotional campaign exchanges[\s\S]*administrator reviews/);

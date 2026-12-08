@@ -111,7 +111,7 @@ test("responsive layout, keyboard access and navigation", { timeout: 180000 }, a
                 [".hero h1", ".hero"], [".hero-copy > p:not(.eyebrow)", ".hero"],
                 [".hero-submit", ".hero-submit"], [".header-search button", ".header-search button"],
                 [".site-header .wordmark", ".site-header"], [".wordmark strong", ".site-header"],
-                [".card-body p:not(.eyebrow)", ".carousel"], [".rank-status p", ".ranking-card"],
+                [".card-body p:not(.eyebrow)", ".carousel"], [".rank-status p", ".rank-status"],
               ].map(([fg, bg]) => {
                 const a = luminance(getComputedStyle(document.querySelector(fg)).color);
                 const b = luminance(getComputedStyle(document.querySelector(bg)).backgroundColor);
@@ -119,7 +119,10 @@ test("responsive layout, keyboard access and navigation", { timeout: 180000 }, a
               });
             });
             for (const { selector, ratio } of contrasts) assert.ok(ratio >= 4.5, selector + " contrast " + ratio);
-            assert.equal(await page.locator(".ranking-card thead th").count(), 4);
+            assert.equal(await page.locator(".ranking-card thead th").count(), 0);
+            assert.ok(await page.locator(".home-category-grid a").count() > 6);
+            assert.ok(await page.locator("#recent .home-game-banner").count() > 0);
+            assert.equal(await page.locator("#coming-soon").count(), 1);
             assert.ok(await page.getByText("No rankings yet").isVisible());
 
             if (width >= 1366) {
@@ -129,7 +132,7 @@ test("responsive layout, keyboard access and navigation", { timeout: 180000 }, a
               assert.ok(await page.locator(".hero-stats").isVisible());
             }
             assert.ok(await page.locator(".hero-radar").isVisible());
-            assert.ok(await page.locator(".rank-thumb").first().isVisible());
+            assert.ok(await page.locator("#recent .banner-art").first().isVisible());
 
             if (width === 1920 || width === 390) {
               await page.locator(".radar-sweep").evaluate(el => {

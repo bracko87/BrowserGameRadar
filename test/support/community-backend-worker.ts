@@ -23,5 +23,5 @@ export default {async fetch(request:Request,env:Env){
  }
  const target=new URL("https://api.browsergameradar.com");
  target.pathname=u.pathname;target.search=u.search;
- return backendFetch(new Request(target.href,request),{DB:env.DB,BGR_GATEWAY_KEY:key,BGR_PUBLIC_INTAKE:"enabled",BGR_ACCOUNTS_LIVE:"enabled",BGR_RESEND_API_KEY:"re_synthetic",BGR_MAIL_FROM:"sender@example.com",BGR_ADMIN_EMAIL:"administrator@example.com"},providerFetch);
+ return backendFetch(new Request(target.href,request),{DB:env.DB,BGR_GATEWAY_KEY:key,BGR_PUBLIC_INTAKE:"enabled",BGR_ACCOUNTS_LIVE:"enabled",BGR_RESEND_API_KEY:"re_synthetic",BGR_MAIL_FROM:"sender@example.com",BGR_ADMIN_EMAIL:"administrator@example.com"},providerFetch,true);
 }};

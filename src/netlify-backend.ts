@@ -25,7 +25,7 @@ async function equal(a:string,b:string) {
  return diff===0;
 }
 type BackendEnv={DB:D1Database;BGR_GATEWAY_KEY?:string;BGR_ACCOUNTS_LIVE?:string}&GuestEnv;
-export async function backendFetch(request:Request,env:BackendEnv,providerFetch:typeof fetch=(input,init)=>fetch(input,init)) {
+export async function backendFetch(request:Request,env:BackendEnv,providerFetch:typeof fetch=(input,init)=>fetch(input,init), demoVotes=false) {
  const url=new URL(request.url);
  if(url.origin!=="https://api.browsergameradar.com")return secure(new Response("Not found",{status:404}));
  const key=env.BGR_GATEWAY_KEY;
@@ -76,7 +76,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   }
   const result=await hostedBeta(internal,env.DB,key);
   if(result)return secure(result);
-  const community=live?await communityPublic(internal,env.DB,account):null;
+  const community=live?await communityPublic(internal,env.DB,account,demoVotes):null;
   return secure(await accountNavigation(community??await worker.fetch(internal,{DB:env.DB,PUBLIC_PREVIEW:"disabled",SUBMISSIONS_PILOT:"disabled",ACCOUNTS_PILOT:"disabled",LOCAL_REVIEW_ADMIN_KEY:"disabled"}),account));
  }catch{return secure(new Response("Backend temporarily unavailable",{status:503}));}
 }

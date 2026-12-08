@@ -1,4 +1,4 @@
-import { pageSize, platformOptions, type CatalogFilters, type Category, type Game, type GameLanguage, type GamePlatform, type Scope } from "./catalog";
+import { pageSize, platformOptions, type CatalogFilters, type Category, type Game, type RankedGame, type GameLanguage, type GamePlatform, type Scope } from "./catalog";
 import { radar } from "./radar";
 
 const navigation = [
@@ -19,15 +19,6 @@ const english = locales[0];
 const artwork = new Map([
   ["tennis", "/art/tennis.svg"], ["cycling", "/art/cycling.svg"],
   ["citadel", "/art/citadel.svg"], ["valley", "/art/valley.svg"],
-]);
-
-const icons = new Map([
-  ["sports", '<circle cx="12" cy="12" r="8"/><path d="M5 8c5 1 10 5 11 11M8 5c1 5 5 10 11 11"/>'],
-  ["management", '<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V4h6v3M4 12h16m-10 0v2h4v-2"/>'],
-  ["strategy", '<path d="M7 4h3v3h4V4h3v6l-2 2 2 7H7l2-7-2-2zM5 20h14"/>'],
-  ["simulation", '<path d="M12 3 3.5 8v8L12 21l8.5-5V8zM3.5 8l8.5 5 8.5-5M12 13v8"/>'],
-  ["rpg", '<path d="m13 13 6-7 1-3-3 1-7 6m-4 3 5 5M8 15l-4 5m8-3 3-3-5-5-3 3"/>'],
-  ["multiplayer", '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2"/>'],
 ]);
 
 const searchIcon = '<circle cx="10.6" cy="10.6" r="5.6"/><path d="m15 15 4.5 4.5"/>';
@@ -170,22 +161,21 @@ function visitorCounter(aggregate: number | null) {
   return `<p class="visitor-counter">Visitors Today <strong>${aggregate === null ? "Unavailable" : new Intl.NumberFormat(english.tag).format(aggregate)}</strong></p>`;
 }
 
-function ranking(games: Game[]) {
-  return `<div class="card ranking-card">
-    <div class="rank-status"><strong>No rankings yet</strong>
-      <p>Voting opens in a future release.${games.length ? " The rows below are unranked catalog examples." : ""}</p>
-    </div>
-    ${games.length ? `<table>
-      <caption class="sr-only">Unranked catalog examples</caption>
-      <thead><tr><th scope="col">Rank</th><th scope="col">Game</th><th scope="col">Votes</th><th scope="col">Action</th></tr></thead>
-      <tbody>${games.map(game => `<tr>
-        <td aria-label="Unranked">&mdash;</td>
-        <th scope="row"><div class="rank-game">${image(game, "rank-thumb")}<span>${escapeHtml(game.title)}</span></div></th>
-        <td aria-label="Unavailable">&mdash;</td>
-        <td><div class="rank-actions"><a href="${gameHref(game)}" aria-label="View ${escapeHtml(game.title)}">View Game</a><span>Vote unavailable</span></div></td>
-      </tr>`).join("")}</tbody>
-    </table>` : ""}
-    <div class="rank-footer"><a href="/games">Explore the game directory ${arrow}</a></div>
+function homeGameBanners(games: Game[], categories: Category[], ranked = false) {
+  const tag = ranked ? "ol" : "ul";
+  return `<${tag} class="home-game-banners${ranked ? " ranked-banners" : ""}">${games.map((game, index) => {
+    const category = categories.find(item => item.slug === game.primary_category)?.name ?? "Uncategorized";
+    const votes = ranked ? (game as RankedGame).total_votes : null;
+    return `<li><a class="home-game-banner" href="${gameHref(game)}">
+      ${image(game, "banner-art")}
+      <span class="banner-copy"><strong>${escapeHtml(game.title)}</strong><small>${escapeHtml(category)}</small>${votes === null ? "" : `<small class="banner-votes">#${index + 1} &middot; ${new Intl.NumberFormat(english.tag).format(votes)} votes</small>`}</span>
+    </a></li>`;
+  }).join("")}</${tag}>`;
+}
+
+function ranking(games: RankedGame[], categories: Category[], demoVotes: boolean) {
+  return `<div class="home-ranking">${demoVotes && games.length ? '<p class="demo-vote-note">Sample votes &middot; local testing only</p>' : ""}
+    ${games.length ? homeGameBanners(games, categories, true) : '<div class="card rank-status"><strong>No rankings yet</strong><p>All-time rankings will appear when genuine voting data is available.</p></div>'}
   </div>`;
 }
 
@@ -226,7 +216,6 @@ function news(heading: "h2" | "h3") {
 }
 
 export function homepage(categories: Category[], games: Awaited<ReturnType<typeof import("./catalog").homepageGames>>, communityNews?:string) {
-  const rankingPreview = games.released.filter(game => game.kind === "sample");
   return page("", `
     <section class="hero">
       <div class="wrap hero-inner">
@@ -250,32 +239,24 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
           ${editorialCarousel(games.pick, games.featured)}
         </section>
         <section id="rankings">
-          <div class="section-head"><h2>Top Games</h2><a href="/rankings">All rankings ${arrow}</a></div>
-          ${ranking(rankingPreview)}
+          <div class="section-head"><h2>Top Games</h2><a href="/rankings?period=all-time">All rankings ${arrow}</a></div>
+          ${ranking(games.ranked, categories, games.demoVotes)}
         </section>
       </div>
       <section id="categories">
-        <div class="section-head"><h2>Browse by Category</h2><a href="/categories">All categories ${arrow}</a></div>
-        <ul class="category-grid">${categories.slice(0,6).map(category => `<li><a href="${categoryHref(category)}">
-          <span class="category-icon">${icon(icons.get(category.slug) ?? '<circle cx="12" cy="12" r="7"/>')}</span>
-          <span>${escapeHtml(category.name)}</span><span class="category-arrow" aria-hidden="true">&rsaquo;</span>
-        </a></li>`).join("")}</ul>
+        <div class="section-head"><h2>Browse by Category</h2></div>
+        <ul class="category-grid home-category-grid">${categories.map(category => `<li><a href="${categoryHref(category)}">${escapeHtml(category.name)}</a></li>`).join("")}</ul>
       </section>
       <div class="discovery-grid">
-        <section id="new-games">
-          <div class="section-head"><h2>Newly Published Games</h2><a href="/new-games/released">Recent releases ${arrow}</a></div>
-          ${games.released.length ? listingRows(games.released) : '<p class="card empty">No released games are listed yet.</p>'}
-        </section>
         <section id="recent">
           <div class="section-head"><h2>Recently Added Games</h2><a href="/new-games">All recent games ${arrow}</a></div>
-          <p class="section-note">By date added to the directory.</p>
-          ${games.recent.length ? listingRows(games.recent) : '<p class="card empty">New listings will appear here when the catalog opens.</p>'}
+          ${games.recent.length ? homeGameBanners(games.recent, categories) : '<p class="card empty">New listings will appear here when the catalog opens.</p>'}
+        </section>
+        <section id="coming-soon">
+          <div class="section-head"><h2>Coming Soon</h2><a href="/coming-soon">All upcoming games ${arrow}</a></div>
+          ${games.comingSoon.length ? homeGameBanners(games.comingSoon, categories) : '<p class="card empty">No games in development are listed yet.</p>'}
         </section>
       </div>
-      <section id="coming-soon">
-        <div class="section-head"><h2>Coming Soon</h2><a href="/coming-soon">All games in development ${arrow}</a></div>
-        ${games.comingSoon.length ? `<div class="featured-grid">${games.comingSoon.map(game => gameCard(game, true)).join("")}</div>` : '<p class="card empty">No games in development are listed yet.</p>'}
-      </section>
       <section id="featured">
         <div class="section-head"><h2>Featured Games</h2><span class="tag">Platform promotions</span></div>
         ${games.featured.length ? `<div class="featured-grid">${games.featured.map(game => gameCard(game)).join("")}</div>` : '<p class="card empty">No featured games yet.</p>'}

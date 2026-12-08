@@ -20,5 +20,7 @@ export function demoSeedSql(){
  statements.push("INSERT OR IGNORE INTO editorial_picks(selected_on,game_id) SELECT date('now'),g.id FROM games g JOIN public_game_details d ON d.game_id=g.id WHERE g.id='owner-tennis-legacy' AND d.listing_status='published' AND d.development_status='Released'");
  // Refresh only the known original seed description, not later local user edits.
  statements.push("UPDATE public_game_details SET description="+quote(tennis.description)+",short_description="+quote(tennis.shortDescription)+" WHERE game_id='owner-tennis-legacy' AND description="+quote("Create your own professional tennis player, develop your skills, compete in international tournaments and rise through the world rankings."));
+ // One stable random demonstration total per published local game; never overwrite existing totals.
+ statements.push("INSERT OR IGNORE INTO game_vote_totals(game_id,demo_only,total_votes) SELECT g.id,1,25+(random() & 1023) FROM games g JOIN public_game_details d ON d.game_id=g.id WHERE d.listing_status='published' AND d.published_at IS NOT NULL AND d.published_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now')");
  return statements.join(";\n")+";";
 }

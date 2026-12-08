@@ -1,6 +1,6 @@
 import { escapeHtml, page, homepage, profile, newsPage } from "./pages";
-import { catalogFilters, getGame, homepageGames, listCategories, profileDetails, type Game } from "./catalog";
-import { submissionPage } from "./public-pages";
+import { catalogFilters, getGame, homepageGames, listCategories, profileDetails, rankedGames, type Game } from "./catalog";
+import { rankingsPage, submissionPage } from "./public-pages";
 import { readForm, receiveSubmission, InvalidSubmission, submissionStatuses, submissionInput } from "./submissions";
 import { field, hostedView, hostedMessage, go, communityLimit, type HostedAccount } from "./hosted-accounts";
 import { type GuestConfig } from "./guest-intake";
@@ -175,13 +175,14 @@ export async function communityRoute(request:Request,db:D1Database,account:Hoste
   return fail("Page not found.",404);
  }catch(e){if(e instanceof InvalidSubmission)return fail(e.message);return fail("This action could not be completed. Please try again.",503);}
 }
-export async function communityPublic(request:Request,db:D1Database,account:HostedAccount|null):Promise<Response|null>{
+export async function communityPublic(request:Request,db:D1Database,account:HostedAccount|null,demoVotes=false):Promise<Response|null>{
  if(request.method!=="GET")return null;
  const url=new URL(request.url),path=url.pathname;
  if(path==="/"){
-  const [categories,games,latest,members]=await Promise.all([listCategories(db),homepageGames(db,false,catalogFilters(url.searchParams).query),latestNews(db,undefined,3),db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").first<{n:number}>()]);
+  const [categories,games,latest,members]=await Promise.all([listCategories(db),homepageGames(db,false,catalogFilters(url.searchParams).query,demoVotes),latestNews(db,undefined,3),db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").first<{n:number}>()]);
   return homepage(categories.results,{...games,members:members?.n??0},newsCards(latest,true));
  }
+ if(path==="/rankings"&&url.searchParams.get("period")==="all-time")return rankingsPage((await listCategories(db)).results,url.searchParams,await rankedGames(db,false,demoVotes,100),demoVotes);
  if(path==="/news"){
   const requested=Number(url.searchParams.get("page")??"1"),n=Number.isSafeInteger(requested)?Math.max(1,Math.min(400,requested)):1;
   const items=await latestNews(db,undefined,21,(n-1)*20);

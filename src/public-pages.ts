@@ -1,4 +1,4 @@
-import type { Category, Game } from "./catalog";
+import type { Category, Game, RankedGame } from "./catalog";
 import { escapeHtml, gameCard, gameHref, page } from "./pages";
 import { submissionGenres, submissionPlatforms, submissionStatuses, submissionModels, submissionModes } from "./submissions";
 
@@ -12,7 +12,7 @@ const periods = {
   winners: "Previous monthly winners",
 } as const;
 
-export function rankingsPage(categories: Category[], params: URLSearchParams) {
+export function rankingsPage(categories: Category[], params: URLSearchParams, allTime: RankedGame[] = [], demoVotes = false) {
   const request = params.get("period") ?? "weekly";
   const period = Object.hasOwn(periods, request) ? request as keyof typeof periods : "weekly";
   const category = categories.find(item => item.slug === params.get("category"));
@@ -20,7 +20,7 @@ export function rankingsPage(categories: Category[], params: URLSearchParams) {
 
   return page("Rankings", `<div class="wrap interior">
     <h1>Game Rankings</h1>
-    <p>Community rankings will be available when voting opens. <a href="/awards">Annual Game Awards and Hall of Fame</a>.</p>
+    <p>${period === "all-time" && allTime.length ? (demoVotes ? "Sample votes · local testing only." : "All-time eligible community vote totals.") : "Community rankings will be available when voting opens."} <a href="/awards">Annual Game Awards and Hall of Fame</a>.</p>
     <nav class="tabs" aria-label="Ranking periods">${Object.entries(periods).map(([key, title]) =>
       `<a href="/rankings?period=${key}"${key === period ? ' aria-current="page"' : ""}>${title}</a>`).join("")}</nav>
     ${period === "category" ? `<form class="inline-filter" action="/rankings">
@@ -36,7 +36,7 @@ export function rankingsPage(categories: Category[], params: URLSearchParams) {
       <table class="standings">
         <caption class="sr-only">${escapeHtml(heading)}</caption>
         <thead><tr><th scope="col">${period === "winners" ? "Month" : "Position"}</th><th scope="col">Game</th><th scope="col">Votes</th></tr></thead>
-        <tbody><tr><td colspan="3">${period === "winners" ? "Previous monthly winners will appear after the first voting cycle." : "No rankings yet. Community voting is being prepared."}</td></tr></tbody>
+        <tbody>${period === "all-time" && allTime.length ? allTime.map((game, i) => `<tr><td>${i + 1}</td><th scope="row"><a href="${gameHref(game)}">${escapeHtml(game.title)}</a></th><td>${new Intl.NumberFormat("en").format(game.total_votes)}</td></tr>`).join("") : `<tr><td colspan="3">${period === "winners" ? "Previous monthly winners will appear after the first voting cycle." : "No rankings yet. Community voting is being prepared."}</td></tr>`}</tbody>
       </table>
       <a href="/games">Browse games</a>
     </section>

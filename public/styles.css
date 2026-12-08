@@ -394,3 +394,25 @@ p { overflow-wrap: anywhere; }
   background: #ffe47c;
   color: #19232c;
 }
+
+/* Homepage discovery banners. The image is full strength to 30% of the
+   card and fades to white by 70%; the title remains over the white end. */
+.home-game-banners{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.home-game-banners li{min-width:0}
+.home-game-banner{position:relative;display:flex;align-items:center;min-height:75px;overflow:hidden;isolation:isolate;border:1px solid var(--border);border-radius:10px;background:#fff;color:var(--text);text-decoration:none;padding:10px 12px 10px 61%;box-shadow:0 2px 8px #12293608}
+.home-game-banner .banner-art{position:absolute;inset:0 auto 0 0;width:80%;height:100%;object-fit:cover;object-position:center;z-index:-1;mask-image:linear-gradient(to right,#000 0%,#000 37.5%,transparent 87.5%);-webkit-mask-image:linear-gradient(to right,#000 0%,#000 37.5%,transparent 87.5%)}
+.home-game-banner .banner-copy{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere;line-height:1.28}
+.home-game-banner strong{font-size:.92rem;color:var(--text)}
+.home-game-banner small{font-size:.76rem;color:var(--muted)}
+.home-game-banner .banner-votes{font-size:.72rem;font-weight:650;color:var(--action)}
+.home-game-banner:hover{border-color:#81a691}
+.home-game-banner:hover strong{text-decoration:underline;color:var(--action)}
+.home-game-banner:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+.home-ranking{display:grid;gap:8px}
+.home-ranking .rank-status{min-height:75px}
+.demo-vote-note{font-size:.76rem;color:var(--muted);margin:0}
+.home-content .home-category-grid{grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:7px}
+.home-content .home-category-grid a{justify-content:center;text-align:center;min-height:34px;padding:6px 8px;font-size:.81rem;border-radius:7px}
+@media(max-width:680px){.home-content .home-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.home-game-banner{min-height:80px;padding-left:56%}}
+@media(max-width:380px){.home-content .home-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(forced-colors:active){.home-game-banner .banner-art{display:none}.home-game-banner{padding:10px 12px}}
