@@ -1,17 +1,26 @@
 import { escapeHtml, page } from "./pages";
 import { receiptDigest } from "./submissions";
 import { emailHtml, type MailDesign } from "./email-design";
-export type GuestEnv={BGR_RESEND_API_KEY?:string;BGR_MAIL_FROM?:string;BGR_ADMIN_EMAIL?:string;BGR_SUPPORT_EMAIL?:string;BGR_PUBLIC_INTAKE?:string};
-export type GuestConfig={mailKey:string;from:string;admin:string;support?:string;origin:string;signingKey:string;send:typeof fetch};
+export type GuestEnv={BGR_RESEND_API_KEY?:string;BGR_MAIL_PROVIDER?:string;BGR_MAILERSEND_API_KEY?:string;BGR_MAIL_FROM?:string;BGR_ADMIN_EMAIL?:string;BGR_SUPPORT_EMAIL?:string;BGR_PUBLIC_INTAKE?:string};
+export type GuestConfig={provider?:"resend"|"mailersend";mailKey:string;from:string;admin:string;support?:string;origin:string;signingKey:string;send:typeof fetch};
 const canonical="https://www.browsergameradar.com";
 const staging="https://browsergameradar.netlify.app";
 const emailPattern=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function guestConfig(env:GuestEnv,origin:string,signingKey:string,send:typeof fetch=(input,init)=>fetch(input,init)):GuestConfig|null {
  if(env.BGR_PUBLIC_INTAKE!=="enabled"||![canonical,staging].includes(origin))return null;
- const mailKey=env.BGR_RESEND_API_KEY??"",from=env.BGR_MAIL_FROM??"",admin=env.BGR_ADMIN_EMAIL??"";
- if(!mailKey.startsWith("re_")||!emailPattern.test(from)||!emailPattern.test(admin)||!signingKey)return null;
+ const provider=env.BGR_MAIL_PROVIDER??"resend",admin=env.BGR_ADMIN_EMAIL??"";
  const support=(env.BGR_SUPPORT_EMAIL??"").trim();
- return {mailKey,from,admin,support:emailPattern.test(support)?support:undefined,origin,signingKey,send:(input,init)=>send(input,init)};
+ if(!emailPattern.test(admin)||!signingKey)return null;
+ if(provider==="mailersend"){
+  const mailKey=(env.BGR_MAILERSEND_API_KEY??"").trim();
+  // Do not fall back to a differently branded sender. Activate only after DNS and alias checks.
+  if(!mailKey||support!=="support@browsergameradar.com")return null;
+  return {provider,mailKey,from:"noreply@browsergameradar.com",admin,support,origin,signingKey,send:(input,init)=>send(input,init)};
+ }
+ if(provider!=="resend")return null;
+ const mailKey=env.BGR_RESEND_API_KEY??"",from=env.BGR_MAIL_FROM??"";
+ if(!mailKey.startsWith("re_")||!emailPattern.test(from))return null;
+ return {provider,mailKey,from,admin,support:emailPattern.test(support)?support:undefined,origin,signingKey,send:(input,init)=>send(input,init)};
 }
 export function guestPage(title:string,message:string,status=200,extra=""){
  return page(title,'<div class="wrap interior"><h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(message)+'</p>'+extra+'<p><a href="/games">Browse games</a></p></div>',status);
@@ -34,6 +43,18 @@ export async function tokenFor(config:GuestConfig,id:string) {
 }
 export async function mail(config:GuestConfig,to:string,subject:string,body:string,key:string,replyTo?:string,design?:MailDesign) {
  try{
+  if(config.provider==="mailersend"){
+   const reply=replyTo??config.support;
+   const response=await config.send("https://api.mailersend.com/v1/email",{
+    method:"POST",headers:{Authorization:"Bearer "+config.mailKey,"Content-Type":"application/json",Accept:"application/json"},
+    body:JSON.stringify({from:{email:config.from,name:"Browser Game Radar"},to:[{email:to}],subject,text:body,...(design?{html:emailHtml(body,design)}:{}),...(reply?{reply_to:{email:reply,name:"Browser Game Radar"}}:{})}),
+    signal:AbortSignal.timeout(8000)
+   });
+   // Suppressed recipients can return 202 without a message ID. Paused sends are not successful.
+   const accepted=response.status===202&&!!response.headers.get("x-message-id")&&response.headers.get("x-send-paused")!=="true";
+   if(!accepted)console.warn("BGR MailerSend not queued; HTTP status:",response.status);
+   return accepted;
+  }
   const r=await config.send("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+config.mailKey,"Content-Type":"application/json","Idempotency-Key":key},body:JSON.stringify({from:"Browser Game Radar <"+config.from+">",to:[to],subject,text:body,...(design?{html:emailHtml(body,design)}:{}),...(replyTo?{reply_to:replyTo}:{})}),signal:AbortSignal.timeout(8000)});
   if(!r.ok)console.warn("BGR mail provider HTTP status:",r.status);
   return r.ok;
