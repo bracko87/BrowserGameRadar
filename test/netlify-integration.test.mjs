@@ -40,6 +40,7 @@ test("Netlify gateway and actual Cloudflare backend preserve submission and appr
  const publication=await post("/review-admin",new URLSearchParams({action:"publish",confirm:"yes",id}),cookie);
  assert.equal(publication.status,201,await publication.text());
  const profile=await (await get("/games/tennis-legacy-rise-to-glory")).text();
+ const home=await (await get("/")).text();assert.match(home,/id="game-of-the-day"[\s\S]*Gateway integration test/);
  assert.match(profile,/Gateway integration test/);
  assert.doesNotMatch(profile,/owner-netlify@example.com/);
  const media=profile.match(/src="(\/review-media\/[a-f0-9-]{36})"/)[1];

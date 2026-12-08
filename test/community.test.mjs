@@ -3,7 +3,8 @@ import {test} from "node:test";
 import {localWorker} from "./support/local-worker.mjs";
 import {createGateway} from "../netlify/functions/site.mjs";
 test("hosted registration, moderated owner rights, edits, news, following and notifications",{timeout:120000},async t=>{
- const pilot=await localWorker(t);assert.match(pilot.migrate(),/0013_hosted_community/);pilot.importCatalogue();
+ const pilot=await localWorker(t);assert.match(pilot.migrate(),/0014_password_accounts/);pilot.importCatalogue();
+ await pilot.withDatabase(async db=>{await db.prepare("INSERT INTO accounts(id,email,display_name,role,password_salt,password_hash,password_iterations,email_verified_at) VALUES (?,?,?,?,?,?,?,?)").bind("legacy-reader","reader@example.com","Test Reader","developer","a".repeat(32),"b".repeat(64),600000,new Date().toISOString()).run();});
  const worker=await pilot.startWorker(false,false,false,"disabled","test/support/community-backend-worker.ts");
  try{
  const backend="http://127.0.0.1:"+worker.port,origin="https://browsergameradar.netlify.app";
@@ -106,9 +107,23 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const out=await post("/logout",{},developer);
  assert.equal(out.status,303);assert.match(out.headers.get("set-cookie"),/Max-Age=0/);
  assert.equal((await get("/account",developer)).status,303);
+ const recovery=await post("/forgot-password",{email:"developer@example.com"});
+ assert.equal(recovery.status,200);
+ const reset=(await mail()).filter(m=>m.to[0]==="developer@example.com"&&m.subject.includes("account setup")).at(-1);
+ const resetToken=reset.text.match(/token=([a-f0-9]{64})/)[1];
+ assert.match(await text(get("/account/confirm?token="+resetToken)),/Choose a new password/);
+ const changed=await post("/account/confirm",{token:resetToken,password:"replacement-passphrase-2027",remember:"yes"});
+ assert.equal(changed.status,303,await changed.text());
+ const changedCookie=changed.headers.get("set-cookie").split(";")[0];
+ assert.equal((await get("/account",direct.headers.get("set-cookie").split(";")[0])).status,303);
+ assert.match(await text(get("/developer/games",changedCookie)),/Community test game/);
+ assert.equal((await post("/login",{identifier:"developer",password:"synthetic-passphrase-2027"})).status,401);
+ assert.equal((await post("/login",{identifier:"developer",password:"replacement-passphrase-2027",remember:"yes"})).status,303);
+ assert.equal((await post("/account/confirm",{token:resetToken,password:"another-passphrase-2027"})).status,410);
  }finally{await worker.stop();}
  await pilot.withDatabase(async db=>{
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE email_verified_at IS NOT NULL AND role='developer'").first()).n,2);
+  assert.equal((await db.prepare("SELECT username FROM accounts WHERE id='legacy-reader'").first()).username,"reader");
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM game_owners").first()).n,1);
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM game_news").first()).n,1);
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM game_follows").first()).n,0);
