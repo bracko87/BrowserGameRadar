@@ -131,3 +131,6 @@ On Windows/Edge 158 the owner reported 20 passing browser assertions, zero asser
 
 ### Site-wide radar background (2026-12-08)
 Replaced the unapproved repeating CSS radar pattern with the owner-selected generated full-frame radar artwork, optimized as a 1200 × 675 WebP asset. One viewport-sized fixed background layer uses 10% opacity and no repetition; white cards and the existing dark brand surfaces remain unchanged. Decorative layer ignores pointer events and is disabled in forced-colors and print. No database or backend changes. Production publication requested by owner; deployed website visual acceptance remains pending.
+
+### Radar visibility and header submit control (2026-12-08)
+Owner's local screenshot showed the pale artwork was barely distinguishable. Increased the decorative layer opacity from 0.10 to 0.55 because the source artwork is already translucent and low-contrast. Retained single fixed non-repeating image, unchanged content card surfaces and forced-colors/print behavior. The yellow header Submit Game action now uses the Register control's compact padding and shared corner radius, with equivalent mobile menu styling. CSS-only review branch; local visual verification and production publication remain pending.
