@@ -135,6 +135,35 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.doesNotMatch(html,/developer@example.com/);
  const media=html.match(/src="(\/review-media\/[a-f0-9-]{36})"/)[1];
  assert.equal((await get(media)).headers.get("content-type"),"image/png");
+ // Administrator may edit any published catalogue listing, not only a submission.
+ assert.match(await text(get("/review-admin",admin)),/Manage published games/);
+ const managed=await text(get("/review-admin?section=games",admin));
+ assert.match(managed,/Airlinerra/);assert.match(managed,/Edit game/);
+ const adminEdit="/review-admin?game=airlinerra";
+ assert.equal((await get(adminEdit,reader)).status,303);
+ const editPage=await text(get(adminEdit,admin));
+ assert.match(editPage,/Edit Airlinerra/);assert.match(editPage,/1600 × 700 px/);
+ const changes=new FormData();
+ for(const [k,v] of Object.entries({title:"Airlinerra",developer:"Next Quest Studio",short_description:"Admin updated short text",description:"Administrator updated the published catalogue.",category:"simulation",additional_category:"management",platform:"browser",status:"In Development",model:"",release_period:"",official_url:"",store_url:"",video_url:""}))changes.append(k,v);
+ changes.append("upload_cover",new Blob([png],{type:"image/png"}),"admin-cover.png");
+ assert.equal((await post(adminEdit,changes,reader)).status,401);
+ assert.equal((await post(adminEdit,changes,admin,"https://other.invalid")).status,403);
+ const saved=await post(adminEdit,changes,admin);
+ assert.equal(saved.status,303,await saved.text());
+ assert.match(await text(get(saved.headers.get("location"),admin)),/Game changes saved successfully/);
+ const edited=await text(get("/games/airlinerra"));
+ assert.match(edited,/Administrator updated the published catalogue/);
+ const adminMedia=edited.match(/src="(\/review-media\/[a-f0-9-]{36})"/)[1];
+ assert.equal((await get(adminMedia)).headers.get("content-type"),"image/png");
+ changes.delete("upload_cover");
+ changes.set("description","Second administrator text update.");
+ assert.equal((await post(adminEdit,changes,admin)).status,303);
+ assert.ok((await text(get("/games/airlinerra"))).includes(adminMedia));
+ changes.set("remove_cover","yes");
+ assert.equal((await post(adminEdit,changes,admin)).status,303);
+ assert.equal((await get(adminMedia)).status,404);
+ assert.match(await text(get("/rankings?period=all-time")),/1,005 votes/);
+
  const inbox=await text(get("/account/notifications",reader));
  assert.match(inbox,/First developer announcement/);assert.match(inbox,/Release information updated: Released/);assert.match(inbox,/New ·/);
  const readThrough=inbox.match(/name="read_through" value="([^"]+)"/)[1];
