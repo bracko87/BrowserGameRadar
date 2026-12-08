@@ -377,26 +377,6 @@ p { overflow-wrap: anywhere; }
 
 .managed-cover{width:100%;aspect-ratio:16/7;object-fit:cover;border-radius:8px;background:#172e3b}.managed-placeholder{display:grid;place-items:center;background:linear-gradient(135deg,#102334,#21483e)}.managed-placeholder img{width:44px;height:44px}
 
-/* Full-frame generated radar artwork: stronger visibility for the already pale image. */
-:root {
-  --page: #f2f5f5;
-}
-body {
-  isolation: isolate;
-}
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: url("/art/radar-background.webp") center center / cover no-repeat;
-  opacity: .55;
-}
-@media (forced-colors: active), print {
-  body::before { display: none; }
-}
-
 /* Align the header submit action with the compact Register control. */
 .site-header .desktop-account a[href="/submit"] {
   padding: .35rem .65rem;
