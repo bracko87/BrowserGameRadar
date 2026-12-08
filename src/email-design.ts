@@ -12,8 +12,13 @@ export function emailHtml(body:string,design:MailDesign){
  // Only server-built, first-party HTTPS destinations are allowed as buttons.
  let target="";
  try{const u=new URL(design.url??"");if(["https://www.browsergameradar.com","https://browsergameradar.netlify.app"].includes(u.origin)&&!u.username&&!u.password)target=u.href;}catch{}
+ // For sign-in only, omit the duplicate standalone URL from HTML when a valid button exists.
+ // The original body remains unchanged in the transport's plain-text alternative.
+ const htmlBody=design.kind==="signin"&&target&&design.label
+  ?body.split(/\r?\n/).filter(line=>line.trim()!==target).join("\n").replace(/\n{3,}/g,"\n\n").replace("Open this link to create or access your account:","Use the secure button below to create or access your account.")
+  :body;
  // Preserve administrator-edited text verbatim, but render all submitted content as text.
- const content=body.trim().split(/\r?\n\s*\r?\n/).map(p=>'<p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#304454;overflow-wrap:anywhere;">'+esc(p).replace(/\r?\n/g,"<br>")+"</p>").join("");
+ const content=htmlBody.trim().split(/\r?\n\s*\r?\n/).map(p=>'<p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#304454;overflow-wrap:anywhere;">'+esc(p).replace(/\r?\n/g,"<br>")+"</p>").join("");
  const button=target&&design.label?'<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:24px 0 8px;"><tr><td bgcolor="#176b40" style="border-radius:6px;"><a href="'+esc(target)+'" style="display:inline-block;padding:13px 22px;color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none;">'+esc(design.label)+'</a></td></tr></table>':"";
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"></head><body style="margin:0;padding:0;background:#f1f3f5;font-family:Arial,Helvetica,sans-serif;color:#142532;">'+
  '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f1f3f5"><tr><td align="center" style="padding:28px 12px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background:#ffffff;border:1px solid #dce3e6;border-radius:10px;">'+
