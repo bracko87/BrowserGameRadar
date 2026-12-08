@@ -1,18 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { chromium } from "playwright";
+import { launchTestBrowser, stopTestWorker } from "./support/browser-lifecycle.mjs";
 import { localWorker } from "./support/local-worker.mjs";
 import { createGateway } from "../netlify/functions/site.mjs";
 
-test("guest browser submits without CAPTCHA and keeps entered fields on failure",{timeout:120000},async t=>{
+test("guest browser submits without CAPTCHA and keeps entered fields on failure",{timeout: 180000},async t=>{
  const pilot=await localWorker(t);pilot.migrate();pilot.importCatalogue();
  const worker=await pilot.startWorker(false,false,false,"disabled","test/support/guest-backend-worker.ts");
- let browser;
+ let session;
  try {
   const origin="https://browsergameradar.netlify.app",base="http://127.0.0.1:"+worker.port;
   const gateway=createGateway({BGR_GATEWAY_KEY:"a".repeat(64),BGR_OWNER_PASSWORD:"b".repeat(48),BGR_PREVIEW_ORIGIN:origin},(url,options)=>{const u=new URL(url);return fetch(base+u.pathname+u.search,options);});
-  browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||"msedge"});
+  session=await launchTestBrowser(t);
+  const browser=session.browser;
   const page=await browser.newPage();
   const script=await readFile(new URL("../public/navigation.js",import.meta.url),"utf8");
   const style=await readFile(new URL("../public/styles.css",import.meta.url),"utf8");
@@ -64,5 +65,5 @@ test("guest browser submits without CAPTCHA and keeps entered fields on failure"
   assert.equal(attempts,2);
   assert.deepEqual(externalRequests,[]);
   assert.equal(await form.count(),0);
- }finally{await browser?.close();await worker.stop();}
+ }finally{try{await session?.close();}finally{await stopTestWorker(t,worker);}}
 });

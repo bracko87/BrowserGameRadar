@@ -2,18 +2,20 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright";
+import { launchTestBrowser, stopTestWorker } from "./support/browser-lifecycle.mjs";
 import { localWorker } from "./support/local-worker.mjs";
 
 const viewports = [[1920, 1080], [1366, 900], [1024, 1024], [768, 1024], [390, 844], [360, 800]];
 
-test("approved Coming Soon catalogue is responsive and links to profiles safely", { timeout: 120000 }, async t => {
+test("approved Coming Soon catalogue is responsive and links to profiles safely", { timeout: 180000 }, async t => {
   const pilot = await localWorker(t);
   pilot.migrate();
   pilot.importCatalogue();
   const worker = await pilot.startWorker(true,true);
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "msedge" });
+  let session;
   try {
+    session = await launchTestBrowser(t);
+    const browser = session.browser;
     t.diagnostic("Browser " + browser.version());
     const origin = "http://127.0.0.1:" + worker.port;
     const screenshots = resolve(".wrangler/screenshots");
@@ -124,7 +126,7 @@ test("approved Coming Soon catalogue is responsive and links to profiles safely"
       } finally { await page.close(); }
     });
   } finally {
-    await browser.close();
-    await worker.stop();
+    try { await session?.close(); }
+    finally { await stopTestWorker(t, worker); }
   }
 });

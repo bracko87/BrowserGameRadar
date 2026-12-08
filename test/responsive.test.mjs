@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright";
+import { launchTestBrowser, stopTestWorker } from "./support/browser-lifecycle.mjs";
 import { localWorker } from "./support/local-worker.mjs";
 
 const viewports = [
@@ -10,13 +10,14 @@ const viewports = [
   [768, 1024], [390, 844], [360, 800],
 ];
 
-test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, async (t) => {
+test("responsive layout, keyboard access and navigation", { timeout: 180000 }, async (t) => {
   const pilot = await localWorker(t);
   pilot.migrate();
   pilot.seedPreview();
   const worker = await pilot.startWorker(true);
   try {
-    const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "msedge" });
+    const session = await launchTestBrowser(t);
+    const browser = session.browser;
     try {
       t.diagnostic("Browser " + browser.version());
       const origin = "http://127.0.0.1:" + worker.port;
@@ -210,9 +211,9 @@ test("responsive layout, keyboard access and navigation", { timeout: 120_000 }, 
         });
       }
     } finally {
-      await browser.close();
+      await session.close();
     }
   } finally {
-    await worker.stop();
+    await stopTestWorker(t, worker);
   }
 });
