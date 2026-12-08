@@ -376,3 +376,23 @@ p { overflow-wrap: anywhere; }
 .auth-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,430px);max-width:980px;gap:40px;align-items:center;padding-block:64px}.auth-intro{background:linear-gradient(145deg,#112532,#1e473c);color:white;border-radius:16px;padding:38px;display:grid;gap:20px}.auth-intro .eyebrow{color:#8fdfa9}.auth-intro h1{font-size:clamp(2rem,4vw,3rem);letter-spacing:-.04em}.auth-intro>p{color:#d8e6e2}.auth-benefits{display:grid;gap:12px;margin-top:8px;font-size:.95rem;color:#c5ead3}.auth-card{padding:30px;display:grid;gap:15px;box-shadow:0 12px 40px #1426320d;border-radius:16px}.auth-card h2{font-size:1.75rem}.auth-description,.auth-hint{color:var(--muted);font-size:.92rem}.auth-form{display:grid;gap:15px}.auth-form label:not(.remember-control){display:grid;gap:6px;font-size:.9rem;font-weight:650}.auth-form input:not([type=checkbox]){width:100%;border:1px solid #aebcc4;border-radius:8px;min-height:44px;padding:10px 12px;background:white;font:inherit}.auth-form .remember-control{display:flex;align-items:center;gap:8px;font-size:.86rem}.auth-form .button{width:100%}.auth-footer{border-top:1px solid var(--border);padding-top:16px;display:grid;gap:12px;font-size:.88rem}.auth-footer p{font-size:.8rem;color:var(--muted)}@media(max-width:760px){.auth-layout{grid-template-columns:1fr;gap:16px;padding-block:22px}.auth-intro{padding:22px}.auth-benefits{display:none}.auth-intro h1{font-size:1.65rem}.auth-card{padding:22px}}
 
 .managed-cover{width:100%;aspect-ratio:16/7;object-fit:cover;border-radius:8px;background:#172e3b}.managed-placeholder{display:grid;place-items:center;background:linear-gradient(135deg,#102334,#21483e)}.managed-placeholder img{width:44px;height:44px}
+
+/* Full-frame generated radar artwork, with 90% transparency. */
+:root {
+  --page: #f2f5f5;
+}
+body {
+  isolation: isolate;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("/art/radar-background.webp") center center / cover no-repeat;
+  opacity: .10;
+}
+@media (forced-colors: active), print {
+  body::before { display: none; }
+}
