@@ -1,10 +1,11 @@
 // Email-safe layout: table structure and inline styles, no script, remote assets or tracking.
 const esc=(v:string)=>v.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]??c));
-export type MailDesign={kind:"approved"|"rejected"|"admin"|"signin";url?:string;label?:string;game?:string};
+export type MailDesign={kind:"approved"|"rejected"|"admin"|"signin"|"setup";url?:string;label?:string;game?:string};
 const themes={
  approved:{tag:"GAME APPROVED",heading:"Your game is now live!",color:"#176b40",bg:"#e9f6ed"},
  rejected:{tag:"SUBMISSION REVIEW",heading:"An update on your submission",color:"#855b17",bg:"#fff4de"},
  admin:{tag:"ADMINISTRATOR NOTICE",heading:"A new game awaits review",color:"#176b40",bg:"#e9f6ed"},
+ setup:{tag:"ACCOUNT SECURITY",heading:"Set your account password",color:"#176b40",bg:"#e9f6ed"},
  signin:{tag:"ACCOUNT SECURITY",heading:"Sign in to My Game Radar",color:"#176b40",bg:"#e9f6ed"}
 };
 export function emailHtml(body:string,design:MailDesign){
@@ -14,8 +15,8 @@ export function emailHtml(body:string,design:MailDesign){
  try{const u=new URL(design.url??"");if(["https://www.browsergameradar.com","https://browsergameradar.netlify.app"].includes(u.origin)&&!u.username&&!u.password)target=u.href;}catch{}
  // For sign-in only, omit the duplicate standalone URL from HTML when a valid button exists.
  // The original body remains unchanged in the transport's plain-text alternative.
- const htmlBody=design.kind==="signin"&&target&&design.label
-  ?body.split(/\r?\n/).filter(line=>line.trim()!==target).join("\n").replace(/\n{3,}/g,"\n\n").replace("Open this link to create or access your account:","Use the secure button below to create or access your account.")
+ const htmlBody=(design.kind==="signin"||design.kind==="setup")&&target&&design.label
+  ?body.split(/\r?\n/).filter(line=>line.trim()!==target).join("\n").replace(/\n{3,}/g,"\n\n").replace("Open this link to create or access your account:","Use the secure button below to create or access your account.").replace("Open this link to set or reset your password:","Use the secure button below to set or reset your password.")
   :body;
  // Preserve administrator-edited text verbatim, but render all submitted content as text.
  const content=htmlBody.trim().split(/\r?\n\s*\r?\n/).map(p=>'<p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#304454;overflow-wrap:anywhere;">'+esc(p).replace(/\r?\n/g,"<br>")+"</p>").join("");

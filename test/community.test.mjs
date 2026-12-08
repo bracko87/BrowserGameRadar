@@ -15,26 +15,35 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const mail=async()=>await (await fetch(backend+"/__test-mail")).json();
  async function login(email,name){
   assert.equal((await post("/register",{email})).status,200);
-  const sent=(await mail()).filter(m=>m.to[0]===email&&m.subject.includes("sign-in")).at(-1);
+  const sent=(await mail()).filter(m=>m.to[0]===email&&m.subject.includes("account setup")).at(-1);
   assert.ok(sent);
   const token=sent.text.match(/token=([a-f0-9]{64})/)[1];
   assert.equal((await get("/account/confirm?token="+token)).status,200);
   assert.equal((await get("/account/confirm?token="+token)).status,200);
-  const accepted=await post("/account/confirm",{token,display_name:name});
+  const accepted=await post("/account/confirm",{token,display_name:name,username:email.split("@")[0],password:"synthetic-passphrase-2027",remember:"yes"});
   assert.equal(accepted.status,303,await accepted.text());
   const cookie=accepted.headers.get("set-cookie");
-  assert.match(cookie,/^__Host-bgr-user=[a-f0-9]{64}; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=604800$/);
+  assert.match(cookie,/^__Host-bgr-user=[a-f0-9]{64}; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=2592000$/);
   assert.equal((await post("/account/confirm",{token})).status,410);
   return cookie.split(";")[0];
  }
  assert.equal((await get("/account")).status,303);
  assert.equal((await get("/developer/submit")).status,303);
- assert.match(await text(get("/register")),/single-use sign-in link/);
+ assert.match(await text(get("/register")),/Verify your email once/);
  assert.equal((await post("/register",{email:"bad@example.invalid"})).status,400);
  assert.equal((await post("/register",{email:"no@example.com"},"","https://other.invalid")).status,403);
  assert.equal((await get("/internal/admin-email-check")).status,404);
  const developer=await login("developer@example.com","Test Developer");
  const reader=await login("reader@example.com","Test Reader");
+ const mailCount=(await mail()).length;
+ const direct=await post("/login",{identifier:"DEVELOPER",password:"synthetic-passphrase-2027",remember:"yes"});
+ assert.equal(direct.status,303);assert.match(direct.headers.get("set-cookie"),/Max-Age=2592000$/);
+ const byEmail=await post("/login",{identifier:"developer@example.com",password:"synthetic-passphrase-2027"});
+ assert.equal(byEmail.status,303);assert.doesNotMatch(byEmail.headers.get("set-cookie"),/Max-Age/);
+ assert.equal((await post("/login",{identifier:"developer",password:"incorrect"})).status,401);
+ assert.equal((await mail()).length,mailCount);
+ assert.match(await text(get("/account",direct.headers.get("set-cookie").split(";")[0])),/Test Developer/);
+
  assert.match(await text(get("/account",developer)),/Test Developer/);
  assert.equal((await get("/review-admin",developer)).status,303);
  assert.equal((await post("/owner-login",{email:"reader@example.com",password})).status,401);

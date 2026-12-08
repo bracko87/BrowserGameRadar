@@ -6,8 +6,8 @@ const providerFetch:typeof fetch=async(input,init)=>{
  const url=typeof input==="string"?input:input instanceof URL?input.href:input.url;
  if(url!=="https://api.resend.com/emails")return new Response("Unexpected network",{status:400});
  const body=JSON.parse(String(init?.body));
- if(body.from!=="Browser Game Radar <sender@example.com>"||typeof body.html!=="string"||typeof body.text!=="string"||(body.subject.includes("sign-in")&&!body.html.includes("Secure sign-in")))return new Response("Missing branded email",{status:400});
- if(body.subject.includes("sign-in")){
+ if(body.from!=="Browser Game Radar <sender@example.com>"||typeof body.html!=="string"||typeof body.text!=="string"||(body.subject.includes("account setup")&&!body.html.includes("Set password")))return new Response("Missing branded email",{status:400});
+ if(body.subject.includes("account setup")){
   const url=body.text.match(/https:\/\/[^\s]+\/account\/confirm\?token=[a-f0-9]{64}/)?.[0];
   if(!url||!body.html.includes('href="'+url+'"')||body.html.includes(">"+url+"<")||body.html.replace(/<[^>]*>/g,"").includes(url)||!body.html.includes("15 minutes")||!body.html.includes("Use the secure button below"))return new Response("Invalid sign-in layout",{status:400});
  }

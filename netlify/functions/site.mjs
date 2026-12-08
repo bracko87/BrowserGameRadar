@@ -28,7 +28,7 @@ const message=(text,status)=>new Response(text,{status,headers:{"Content-Type":"
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{Location:path,...(cookie?{"Set-Cookie":cookie}:{})}});
 const nextPath=value=>value==="/submit"?"/submit":"/review-admin";
 const userCookie="__Host-bgr-user";
-const userPost=new Set(["/register","/login","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction"]);
+const userPost=new Set(["/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction"]);
 const cookie=(value,age)=>COOKIE+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+age;
 function validSession(request,password,now){
  const found=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+"="));
@@ -123,7 +123,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    // Never forward upstream cookies, transport encoding, or authentication challenges.
    for(const name of ["set-cookie","www-authenticate","content-encoding","content-length","transfer-encoding","connection"])out.delete(name);
    const userSet=response.headers.get("set-cookie")??"";
-   if(request.method==="POST"&&["/account/confirm","/logout"].includes(path)&&response.status===303&&/^__Host-bgr-user=([a-f0-9]{64}|); Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=(604800|0)$/.test(userSet))out.set("set-cookie",userSet);
+   if(request.method==="POST"&&["/account/confirm","/login","/logout"].includes(path)&&response.status===303&&/^__Host-bgr-user=([a-f0-9]{64}|); Path=\/; Secure; HttpOnly; SameSite=Strict(?:; Max-Age=(604800|2592000|0))?$/.test(userSet))out.set("set-cookie",userSet);
    if(out.has("location")){
     const dest=new URL(out.get("location"),CANONICAL);
     if(dest.origin!==CANONICAL&&dest.origin!==BACKEND)return secure(message("Invalid backend redirect",502));
