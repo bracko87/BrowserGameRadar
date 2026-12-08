@@ -53,15 +53,10 @@ function loginPage(register:boolean,recovery=false){
 }
 type Credential={id:string;email:string;username:string|null;role:string;disabled_at:string|null;email_verified_at:string|null;password_salt:string;password_hash:string;password_iterations:number};
 const validUser=(v:string)=>/^[a-z0-9][a-z0-9_.-]{2,23}$/.test(v);
-function passwordField(form:URLSearchParams,minimum:number){
- const values=form.getAll("password"),v=values[0]??"";
- if(values.length!==1||v.length<minimum||v.length>128||v.includes("\0"))throw new InvalidSubmission(minimum===12?"Choose a password with 12–128 characters.":"Enter your password.");
- return v;
-}
-async function hashPassword(password:string,salt:string,count=iterations){
- const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
- const bytes=Uint8Array.from(salt.match(/../g)??[],x=>parseInt(x,16));
- return Array.from(new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:bytes,iterations:count},key,256)),x=>x.toString(16).padStart(2,"0")).join("");
+function digestField(form:URLSearchParams,name:string,length:number){
+ const value=field(form,name,length);
+ if(value.length!==length||!/^[a-f0-9]+$/.test(value))throw new InvalidSubmission("Check account credentials.");
+ return value;
 }
 function equalHash(a:string,b:string){let n=a.length^b.length;for(let i=0;i<64;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0;}
 async function credentialLimit(db:D1Database,identifier:string){
@@ -69,6 +64,27 @@ async function credentialLimit(db:D1Database,identifier:string){
  if(!await communityLimit(db,"password-global",window,200))return false;
  await db.prepare("DELETE FROM community_limits WHERE (scope='password-global' OR scope LIKE 'password-id:%') AND CAST(period AS INTEGER)<?").bind(slot-144).run();
  return communityLimit(db,"password-id:"+await receiptDigest(identifier),window,5);
+}
+// Called only over the authenticated server-to-server gateway. No hashes are returned.
+export async function credentialPreflight(request:Request,db:D1Database){
+ try{
+  const form=await readForm(request),operation=field(form,"operation",10);
+  if(operation==="login"){
+   const identifier=field(form,"identifier",254).toLowerCase();
+   if(!await credentialLimit(db,identifier))return new Response("Try again later.",{status:429});
+   const account=await db.prepare("SELECT password_salt FROM accounts WHERE "+(identifier.includes("@")?"email=?":"username=? COLLATE NOCASE")+" AND username IS NOT NULL AND email_verified_at IS NOT NULL AND disabled_at IS NULL AND role IN ('player','developer')").bind(identifier).first<{password_salt:string}>();
+   // Use a random dummy salt for unknown accounts. Public failure is identical.
+   return Response.json({salt:account?.password_salt??randomHex(16)});
+  }
+  if(operation==="setup"){
+   const token=digestField(form,"token",64);
+   const link=await db.prepare("SELECT email FROM account_email_links WHERE token_hash=? AND expires_at>?").bind(await receiptDigest(token),now()).first<{email:string}>();
+   if(!link)return new Response("Link expired or used. Request a new link.",{status:410});
+   if(!await credentialLimit(db,link.email))return new Response("Try again later.",{status:429});
+   return Response.json({salt:randomHex(16)});
+  }
+  return new Response("Invalid request.",{status:400});
+ }catch{return new Response("Account unavailable.",{status:503});}
 }
 export const hostedAuthPaths=new Set(["/register","/login","/forgot-password","/account/confirm","/logout"]);
 export async function hostedAuth(request:Request,db:D1Database,config:GuestConfig) {
@@ -93,13 +109,11 @@ export async function hostedAuth(request:Request,db:D1Database,config:GuestConfi
   }
   const form=await readForm(request);
   if(path==="/login"){
-   const identifier=field(form,"identifier",254).toLowerCase(),password=passwordField(form,1);
+   const identifier=field(form,"identifier",254).toLowerCase(),actual=digestField(form,"password_digest",64),salt=digestField(form,"password_salt",32);
    if(field(form,"website_confirm",100,false))throw new InvalidSubmission("Check your details.");
-   if(!await credentialLimit(db,identifier))return hostedMessage("Sign-in limit reached","Try again later.",429);
    const account=await db.prepare("SELECT * FROM accounts WHERE "+(identifier.includes("@")?"email=?":"username=? COLLATE NOCASE")).bind(identifier).first<Credential>();
    const allowed=!!account&&!!account.username&&!!account.email_verified_at&&!account.disabled_at&&["player","developer"].includes(account.role);
-   const actual=await hashPassword(password,allowed&&account?account.password_salt:"00000000000000000000000000000000",allowed&&account?account.password_iterations:iterations);
-   if(!allowed||!account||!equalHash(actual,account.password_hash))return hostedMessage("Sign-in unsuccessful","Incorrect username, email or password. Use password recovery if you have not set a password yet.",401);
+   if(!allowed||!account||salt!==account.password_salt||!equalHash(actual,account.password_hash))return hostedMessage("Sign-in unsuccessful","Incorrect username, email or password. Use password recovery if you have not set a password yet.",401);
    const keep=form.get("remember")==="yes",session=randomHex(32),t=now(),previous=userSession(request);
    const steps=[db.prepare("DELETE FROM account_sessions WHERE expires_at<=?").bind(t)];
    if(previous)steps.push(db.prepare("DELETE FROM account_sessions WHERE token_hash=?").bind(await receiptDigest(previous)));
@@ -133,11 +147,10 @@ export async function hostedAuth(request:Request,db:D1Database,config:GuestConfi
    const existing=await db.prepare("SELECT * FROM accounts WHERE email=?").bind(link.email).first<Credential>();
    if(existing&&(existing.disabled_at||!["player","developer"].includes(existing.role)))return hostedMessage("Account unavailable","Contact the administrator.",403);
    const username=existing?.username??field(form,"username",24).toLowerCase();
-   const name=field(form,"display_name",80,false)||username,password=passwordField(form,12);
+   const name=field(form,"display_name",80,false)||username,salt=digestField(form,"password_salt",32),hash=digestField(form,"password_digest",64);
    if(!validUser(username)||/[\r\n\t]/.test(name))throw new InvalidSubmission("Choose a username of 3–24 letters, numbers, dots, underscores or hyphens.");
    if(await db.prepare("SELECT 1 FROM accounts WHERE username=? COLLATE NOCASE AND email<>?").bind(username,link.email).first())return hostedMessage("Username unavailable","Go back and choose a different username.",409);
-   if(!await credentialLimit(db,link.email))return hostedMessage("Too many attempts","Try again later.",429);
-   const salt=randomHex(16),hash=await hashPassword(password,salt),stamp=new Date().toISOString(),at=now(),keep=form.get("remember")==="yes",session=randomHex(32);
+   const stamp=new Date().toISOString(),at=now(),keep=form.get("remember")==="yes",session=randomHex(32);
    // All credential changes, session revocation and token consumption are atomic.
    const proof="EXISTS(SELECT 1 FROM account_email_links WHERE token_hash=? AND email=? AND expires_at>?)";
    const allowed="email=? AND password_hash=? AND disabled_at IS NULL AND role IN ('player','developer')";

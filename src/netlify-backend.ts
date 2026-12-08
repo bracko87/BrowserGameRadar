@@ -5,7 +5,7 @@ import { receiptDigest, receiveSubmission } from "./submissions";
 import { submissionPage } from "./public-pages";
 import { hostedReviewAdmin, privateReviewMedia } from "./review-admin";
 import { guestConfig, guestPage, verifyGuest, type GuestEnv } from "./guest-intake";
-import { hostedAuthPaths, hostedAuth, hostedAccount, userSession } from "./hosted-accounts";
+import { hostedAuthPaths, hostedAuth, hostedAccount, userSession, credentialPreflight } from "./hosted-accounts";
 import { communityPaths, communityPostPaths, communityRoute, communityPublic, accountNavigation } from "./community";
 
 const canonical="https://www.browsergameradar.com";
@@ -36,7 +36,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
  const isOwner=request.headers.get("x-bgr-owner")==="1";
  if((route==="/review-admin"||route.startsWith("/admin-media/"))&&!isOwner)return secure(new Response("Owner login required",{status:403}));
  if(!["GET","HEAD","POST"].includes(request.method))return secure(new Response("Method not allowed",{status:405}));
- if(request.method==="POST"&&(request.headers.get("origin")!==canonical||!(["/submit","/review-admin","/verify-submission","/internal/admin-email-check"].includes(route)||hostedAuthPaths.has(route)||communityPostPaths.has(route))))return secure(new Response("Request blocked",{status:403}));
+ if(request.method==="POST"&&(request.headers.get("origin")!==canonical||!(["/submit","/review-admin","/verify-submission","/internal/admin-email-check","/internal/credential-preflight"].includes(route)||hostedAuthPaths.has(route)||communityPostPaths.has(route))))return secure(new Response("Request blocked",{status:403}));
  const target=new URL(canonical);target.pathname=url.pathname;target.search=url.search;
  const headers=new Headers();
  for(const name of ["content-type","accept","content-length"]) {
@@ -57,6 +57,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
    return secure(new Response(null,{status:candidate.length<=254&&await equal(candidate,expected)?204:401}));
   }
   const live=env.BGR_ACCOUNTS_LIVE==="enabled"&&!!guest;
+  if(route==="/internal/credential-preflight")return secure(live&&request.method==="POST"?await credentialPreflight(internal,env.DB):new Response("Not found",{status:404}));
   const account=live?await hostedAccount(internal,env.DB):null;
   if(live&&guest&&hostedAuthPaths.has(route))return secure(await accountNavigation(await hostedAuth(internal,env.DB,guest),account));
   if(live&&guest&&communityPaths.has(route))return secure(await accountNavigation(await communityRoute(internal,env.DB,account,guest),account));

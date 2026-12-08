@@ -1,5 +1,7 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual, pbkdf2 } from "node:crypto";
 
+import { promisify } from "node:util";
+const derivePassword=promisify(pbkdf2);
 const CANONICAL="https://www.browsergameradar.com";
 const BACKEND="https://api.browsergameradar.com";
 const COOKIE="__Host-bgr-owner";
@@ -118,6 +120,25 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    try{body=await boundedBody(request,maxBody);}catch{return secure(message("Combined upload exceeds 3 MiB. Check the image compression results.",413));}
   }
   try{
+   if(request.method==="POST"&&["/login","/account/confirm"].includes(path)){
+    if(!headers.get("content-type")?.startsWith("application/x-www-form-urlencoded")||body.length>8192)return secure(message("Invalid account form.",400));
+    const form=new URLSearchParams(new TextDecoder().decode(body));
+    // Reject caller-supplied derived credentials, even when no plaintext password was submitted.
+    if(form.has("password_digest")||form.has("password_salt"))return secure(message("Invalid account form.",400));
+    if(form.has("password")){
+     const values=form.getAll("password"),pw=values[0]??"",setup=path==="/account/confirm";
+     if(values.length!==1||pw.length<(setup?12:1)||pw.length>128||pw.includes("\0"))return secure(message(setup?"Choose a password with 12–128 characters.":"Enter your password.",400));
+     const field=setup?"token":"identifier",v=form.getAll(field);
+     if(v.length!==1||!v[0].trim()||v[0].length>254)return secure(message("Check your account details.",400));
+     const check=await upstreamFetch(BACKEND+"/internal/credential-preflight",{method:"POST",headers:new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-public-origin":url.origin,origin:CANONICAL,"content-type":"application/x-www-form-urlencoded"}),body:new URLSearchParams({operation:setup?"setup":"login",[field]:v[0]}).toString(),redirect:"manual",signal:AbortSignal.timeout(8000)});
+     if(check.status!==200)return secure(message(check.status===429?"Too many attempts. Try again later.":check.status===410?"Link expired or used. Request a new link.":"Account unavailable. Try again.",[429,410].includes(check.status)?check.status:503));
+     const {salt}=await check.json();
+     if(typeof salt!=="string"||!/^[a-f0-9]{32}$/.test(salt))return secure(message("Account unavailable.",503));
+     const digest=(await derivePassword(pw,Buffer.from(salt,"hex"),600000,32,"sha256")).toString("hex");
+     form.delete("password");form.set("password_salt",salt);form.set("password_digest",digest);
+     body=new TextEncoder().encode(form.toString());
+    }
+   }
    const response=await upstreamFetch(target.href,{method:request.method,headers,body,redirect:"manual",signal:AbortSignal.timeout(25000)});
    const out=new Headers(response.headers);
    // Never forward upstream cookies, transport encoding, or authentication challenges.

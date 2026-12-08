@@ -42,6 +42,10 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.equal(byEmail.status,303);assert.doesNotMatch(byEmail.headers.get("set-cookie"),/Max-Age/);
  assert.equal((await post("/login",{identifier:"developer",password:"incorrect"})).status,401);
  assert.equal((await mail()).length,mailCount);
+ assert.match(await text(get("/account",developer)),/account-identity[^>]*>developer</);
+ assert.equal((await post("/forgot-password",{email:"unknown@example.com"})).status,200);
+ assert.equal((await mail()).length,mailCount);
+
  assert.match(await text(get("/account",direct.headers.get("set-cookie").split(";")[0])),/Test Developer/);
 
  assert.match(await text(get("/account",developer)),/Test Developer/);

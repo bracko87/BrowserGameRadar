@@ -110,3 +110,14 @@ test("user sessions are narrowly forwarded and cannot impersonate owner",async()
  assert.equal((await gateway(req("/review-admin",{headers:{cookie:session}}))).status,303);
  assert.equal((await gateway(post("/internal/admin-email-check",{}))).status,404);
 });
+
+test("public clients cannot supply precomputed password digests or access credential preflight",async()=>{
+ let calls=0;
+ const gateway=createGateway(env,async()=>{calls++;return new Response("unexpected");});
+ for(const path of ["/login","/account/confirm"]){
+  const res=await gateway(post(path,{password_digest:"a".repeat(64),password_salt:"b".repeat(32)}));
+  assert.equal(res.status,400);
+ }
+ assert.equal((await gateway(post("/internal/credential-preflight",{}))).status,404);
+ assert.equal(calls,0);
+});
