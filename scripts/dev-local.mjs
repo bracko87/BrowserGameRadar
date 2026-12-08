@@ -6,6 +6,7 @@ import { resolve, relative, isAbsolute, extname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGateway } from "../netlify/functions/site.mjs";
+import { demoSeedSql, demoPassword } from "./dev-local-seed.mjs";
 
 const root=resolve(import.meta.dirname,"..");
 process.chdir(root);
@@ -32,6 +33,7 @@ function d1(...args){
 console.log("Initializing isolated local D1 database (no production access)...");
 d1("migrations","apply","DB");
 d1("execute","DB","--file","imports/nexus-005-authorized-catalogue.sql");
+d1("execute","DB","--command",demoSeedSql());
 
 const {unstable_dev}=await import("wrangler");
 const worker=await unstable_dev("test/support/community-backend-worker.ts",{
@@ -130,5 +132,6 @@ try{
   console.log("Website: "+localOrigin);
   console.log("Test email inbox: "+localOrigin+"/__dev-mail");
   console.log("Local admin: "+localOrigin+"/owner-login (administrator@example.com; password: "+ownerPassword+")");
+  console.log("Local demo users: demo-developer / demo-player; initial password: "+demoPassword);
   console.log("Use test accounts only. No live database or email provider is connected. Ctrl+C stops the local server.");
 }catch(e){console.error(e.message);await stop();process.exitCode=1;}
