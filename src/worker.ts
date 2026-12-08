@@ -1,6 +1,6 @@
-import { catalogFilters, editorialGames, findCategory, getGame, homepageGames, listCategories, listGames, listLanguages, profileDetails, rankedGames, type Scope } from "./catalog";
+import { catalogFilters, findCategory, getGame, homepageGames, listCategories, listGames, listLanguages, profileDetails, rankingPageGames, type Scope } from "./catalog";
 import { advertisePage, crossPromotionPage, directory, homepage, info, infoPages, languagePage, newsPage, profile } from "./pages";
-import { categoriesPage, editorialPage, hasPublicInformation, publicInformationPage, rankingsPage } from "./public-pages";
+import { categoriesPage, hasPublicInformation, publicInformationPage, rankingsPage } from "./public-pages";
 import { receiveSubmission, submissionPilot } from "./submissions";
 import { accountPaths, accountRoute } from "./accounts";
 import { developerPaths, developerRoute } from "./ownership";
@@ -52,7 +52,7 @@ export default {
     const preview = String(env.PUBLIC_PREVIEW) === "enabled";
     try {
       if (pathname === "/health") {
-        await env.DB.prepare(`SELECT g.id FROM games g, categories, public_game_details, game_languages, editorial_picks, game_platforms, platforms, game_submissions, accounts, account_sessions, game_ownership_claims, game_owners, submission_publications, submission_media, game_vote_totals
+        await env.DB.prepare(`SELECT g.id FROM games g, categories, public_game_details, game_languages, editorial_picks, game_platforms, platforms, game_submissions, accounts, account_sessions, game_ownership_claims, game_owners, submission_publications, submission_media, game_vote_totals, game_vote_events, daily_visitors
           ${preview ? ", game_preview_details" : ""} LIMIT 0`).run();
         return Response.json({ status: "ok" }, { headers: { "Cache-Control": "no-store" } });
       }
@@ -70,14 +70,11 @@ export default {
         const [games, categories, languages] = await Promise.all([
           listGames(env.DB, preview, filters, scope), listCategories(env.DB), listLanguages(env.DB, preview),
         ]);
-        return directory(games, categories.results, languages.results, filters, { path: pathname, title, scope, category: category ?? undefined });
+        return directory(games, categories.results, languages.results, filters, { path: pathname, title, scope, category: category ?? undefined, voteEnabled: !preview && (env as Env & {VOTES_LIVE?:string}).VOTES_LIVE==="enabled", voteStatus:searchParams.get("vote")??undefined });
       }
       if (pathname === "/categories") return categoriesPage((await listCategories(env.DB)).results);
-      if (pathname === "/rankings") return rankingsPage((await listCategories(env.DB)).results, searchParams, searchParams.get("period") === "all-time" ? await rankedGames(env.DB, preview, false, 100) : []);
-      if (pathname === "/game-of-the-day") {
-        const editorial = await editorialGames(env.DB, preview);
-        return editorialPage(editorial.current, editorial.previous);
-      }
+      if (pathname === "/rankings") return rankingsPage((await listCategories(env.DB)).results, searchParams, await rankingPageGames(env.DB,preview,searchParams));
+      if (pathname === "/game-of-the-day") return new Response(null,{status:301,headers:{Location:"/#game-of-the-day"}});
       const query = catalogFilters(searchParams).query;
       const [categories, games] = await Promise.all([
         listCategories(env.DB), homepageGames(env.DB, preview, query),

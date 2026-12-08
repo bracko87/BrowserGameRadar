@@ -163,14 +163,43 @@ export async function editorialGames(db: D1Database, preview: boolean) {
   return { current: current ?? fallback, previous: results.filter(game => game !== current) };
 }
 
-export type RankedGame = Game & { total_votes: number };
+export type RankedGame = Game & { total_votes: number; ranking_month?: string };
 
 // Demo totals are never selected by production callers. Only the local test entry opts in.
-export async function rankedGames(db: D1Database, preview: boolean, demoVotes = false, limit = 5) {
+export async function rankedGames(db: D1Database, preview: boolean, demoVotes = false, limit = 5, offset = 0, period = "all-time", category = "") {
   const rows = gameRows(preview).replace("SELECT g.id", "SELECT v.total_votes, g.id");
-  return (await db.prepare(`${rows} JOIN game_vote_totals v ON v.game_id=g.id
-    WHERE ${visible(preview)} AND v.demo_only=? AND v.total_votes>0
-    ORDER BY v.total_votes DESC, g.title COLLATE NOCASE, g.slug LIMIT ?`).bind(demoVotes ? 1 : 0, Math.min(100, Math.max(1, limit))).all<RankedGame>()).results;
+  const dates:Record<string,string> = {
+    daily:"vote_day=date('now')",
+    weekly:"vote_day>=date('now','-6 days') AND vote_day<=date('now')",
+    monthly:"vote_day>=date('now','start of month') AND vote_day<=date('now')",
+    annual:"vote_day>=date('now','start of year') AND vote_day<=date('now')",
+  };
+  const counted = Object.hasOwn(dates,period)
+    ? "SELECT game_id,count(*) AS total_votes FROM game_vote_events WHERE demo_only=?1 AND "+dates[period]+" GROUP BY game_id"
+    : "SELECT game_id,total_votes FROM game_vote_totals WHERE demo_only=?1";
+  const source = period==="winners"
+    ? `WITH monthly AS (SELECT game_id,substr(vote_day,1,7) AS vote_month,count(*) AS total_votes
+       FROM game_vote_events WHERE demo_only=?1 AND vote_day<date('now','start of month') GROUP BY game_id,vote_month),
+       winners AS (SELECT m.*,row_number() OVER(PARTITION BY vote_month ORDER BY total_votes DESC,g.title COLLATE NOCASE,g.slug) AS place
+       FROM monthly m JOIN games g ON g.id=m.game_id JOIN public_game_details d ON d.game_id=g.id WHERE ${published})
+       ${rows.replace("SELECT v.total_votes","SELECT v.vote_month AS ranking_month,v.total_votes")} JOIN winners v ON v.game_id=g.id
+       WHERE ${visible(preview)} AND v.place=1 AND (?2='' OR EXISTS(SELECT 1 FROM game_categories gc JOIN categories c ON c.id=gc.category_id WHERE gc.game_id=g.id AND c.slug=?2))
+       ORDER BY v.vote_month DESC LIMIT ?3 OFFSET ?4`
+    : `WITH votes AS (${counted}) ${rows} JOIN votes v ON v.game_id=g.id
+       WHERE ${visible(preview)} AND v.total_votes>0 AND (?2='' OR EXISTS(SELECT 1 FROM game_categories gc JOIN categories c ON c.id=gc.category_id WHERE gc.game_id=g.id AND c.slug=?2))
+       ORDER BY v.total_votes DESC,g.title COLLATE NOCASE,g.slug LIMIT ?3 OFFSET ?4`;
+  return (await db.prepare(source).bind(demoVotes?1:0,period==="category"?category:"",Math.min(100,Math.max(1,limit)),Math.max(0,offset)).all<RankedGame>()).results;
+}
+
+export function rankingPageNumber(params:URLSearchParams) {
+  const raw=params.get("page")??"";
+  return /^[1-9]\d{0,3}$/.test(raw)?Math.min(Number(raw),1000):1;
+}
+export async function rankingPageGames(db:D1Database,preview:boolean,params:URLSearchParams,demoVotes=false) {
+  const requested=params.get("period")??"all-time";
+  const period=["daily","weekly","monthly","annual","all-time","category","winners"].includes(requested)?requested:"all-time";
+  const category=params.get("category")??"";
+  return rankedGames(db,preview,demoVotes,16,(rankingPageNumber(params)-1)*15,period,category==="idle-incremental"?"":category);
 }
 
 export async function homepageGames(db: D1Database, preview: boolean, _query: string, demoVotes = false) {

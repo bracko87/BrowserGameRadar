@@ -73,7 +73,7 @@ test("public catalog interface and publication isolation", { timeout: 90000 }, a
     assert.doesNotMatch(released, /Orbit Test 02/);
     assert.match(await html("/new-games/upcoming"), /Orbit Test 02[\s\S]*To be announced/);
     assert.match(await html("/new-games"), /Ordered by date added to the directory/);
-    assert.match(await html("/game-of-the-day"), /Previous editorial selections[\s\S]*Orbit Test 01/);
+    const editorialRedirect=await worker.fetch("/game-of-the-day");assert.equal(editorialRedirect.status,301);assert.equal(editorialRedirect.headers.get("location"),"/#game-of-the-day");
 
     for (const [period, heading] of [["weekly", "Weekly rankings"], ["monthly", "Monthly rankings"],
       ["all-time", "All-time rankings"], ["category&category=strategy", "Strategy rankings"], ["winners", "Previous monthly winners"]]) {

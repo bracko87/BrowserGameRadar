@@ -2,8 +2,8 @@ import { pageSize, platformOptions, type CatalogFilters, type Category, type Gam
 import { radar } from "./radar";
 
 const navigation = [
-  ["Games", "/games"], ["Categories", "/categories"], ["Rankings", "/rankings"],
-  ["New Games", "/new-games"], ["Coming Soon", "/coming-soon"], ["Game of the Day", "/game-of-the-day"], ["News", "/news"],
+  ["Games", "/games"], ["Rankings", "/rankings"],
+  ["New Games", "/new-games"], ["Coming Soon", "/coming-soon"], ["News", "/news"],
   ["Cross-Promotion", "/cross-promotion"], ["Advertise", "/advertise"], ["Game Awards", "/awards"],
 ] as const;
 
@@ -135,7 +135,7 @@ function gameLabel(game: Game) {
   return status;
 }
 
-export function gameCard(game: Game, showDetails = false) {
+export function gameCard(game: Game, showDetails = false, voteReturn?: string) {
   const website = showDetails ? officialWebsite(game) : null;
   const label = gameLabel(game);
   return `<article class="card game-card">
@@ -144,8 +144,8 @@ export function gameCard(game: Game, showDetails = false) {
       ${label ? `<p class="eyebrow">${label}</p>` : ""}
       <h3><a href="${gameHref(game)}">${escapeHtml(game.title)}</a></h3>
       <p>${escapeHtml(game.short_description ?? game.description)}</p>
-      ${showDetails ? `<div class="game-meta"><span>${escapeHtml(game.business_model ?? "Business model unavailable")}</span>
-        <a href="${gameHref(game)}">View profile</a>${website ? ` <a href="${escapeHtml(website)}" rel="external">Official website</a>` : ""}</div>` : ""}
+      ${showDetails ? `<div class="game-meta"><span>${escapeHtml(game.business_model ?? "Business model unavailable")}</span></div>
+        <div class="game-card-actions"><a href="${gameHref(game)}">View profile</a>${website ? `<a href="${escapeHtml(website)}" rel="external">Official website</a>` : ""}${voteReturn ? `<form method="post" action="/game/vote"><input type="hidden" name="game" value="${escapeHtml(game.slug)}"><input type="hidden" name="return" value="${escapeHtml(voteReturn)}"><button class="button primary vote-button" type="submit" aria-label="Vote for ${escapeHtml(game.title)}">Vote</button></form>` : ""}</div>` : ""}
     </div>
   </article>`;
 }
@@ -161,14 +161,14 @@ function visitorCounter(aggregate: number | null) {
   return `<p class="visitor-counter">Visitors Today <strong>${aggregate === null ? "Unavailable" : new Intl.NumberFormat(english.tag).format(aggregate)}</strong></p>`;
 }
 
-function homeGameBanners(games: Game[], categories: Category[], ranked = false) {
+export function homeGameBanners(games: Game[], categories: Category[], ranked = false) {
   const tag = ranked ? "ol" : "ul";
   return `<${tag} class="home-game-banners${ranked ? " ranked-banners" : ""}">${games.map(game => {
     const category = categories.find(item => item.slug === game.primary_category)?.name ?? "Uncategorized";
     const votes = ranked ? (game as RankedGame).total_votes : null;
     return `<li><a class="home-game-banner" href="${gameHref(game)}" title="${escapeHtml(game.title)}">
       ${image(game, "banner-art")}
-      <span class="banner-copy"><strong class="banner-title">${escapeHtml(game.title)}</strong><span class="banner-meta"><small class="banner-category">${escapeHtml(category)}</small>${votes === null ? "" : `<small class="banner-votes">${new Intl.NumberFormat(english.tag).format(votes)} votes</small>`}</span></span>
+      <span class="banner-copy"><strong class="banner-title">${escapeHtml(game.title)}</strong><span class="banner-meta"><small class="banner-category">${escapeHtml(category)}${ranked && (game as RankedGame).ranking_month ? " · "+escapeHtml((game as RankedGame).ranking_month!) : ""}</small>${votes === null ? "" : `<small class="banner-votes">${new Intl.NumberFormat(english.tag).format(votes)} votes</small>`}</span></span>
     </a></li>`;
   }).join("")}</${tag}>`;
 }
@@ -215,7 +215,7 @@ function news(heading: "h2" | "h3") {
 </article>`;
 }
 
-export function homepage(categories: Category[], games: Awaited<ReturnType<typeof import("./catalog").homepageGames>>, communityNews?:string) {
+export function homepage(categories: Category[], games: Awaited<ReturnType<typeof import("./catalog").homepageGames>>, communityNews?:string, stats?:{visitors:number;total:number;today:number}) {
   return page("", `
     <section class="hero">
       <div class="wrap hero-inner">
@@ -224,10 +224,11 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
           <p>Discover browser, PC, mobile and console games. Follow upcoming releases and support independent developers.</p>
           <nav class="hero-links" aria-label="Explore Browser Game Radar">
             <a class="hero-submit" href="/submit">Submit your game</a>
-            <a href="/#rankings">${icon('<path d="M8 20h8m-4 0v-4M7 4h10v6a5 5 0 0 1-10 0zM7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/>')} Vote</a>
+            <a href="/games">${icon('<path d="M8 20h8m-4 0v-4M7 4h10v6a5 5 0 0 1-10 0zM7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/>')} Vote</a>
             <a href="/#game-of-the-day">${icon('<path d="m8 5 12 7-12 7z"/>')} Play</a>
           </nav>
           <dl class="hero-stats"><div><dt>Listed games</dt><dd>${games.counts.total}</dd></div><div><dt>Released</dt><dd>${games.counts.released}</dd></div><div><dt>Upcoming</dt><dd>${games.counts.upcoming}</dd></div><div><dt>Members</dt><dd>${games.members === null ? "&mdash;" : games.members}</dd></div></dl>
+          <p class="hero-activity"><span>Visitors today <strong>${stats?.visitors.toLocaleString("en")??"&mdash;"}</strong></span><span>Total votes <strong>${stats?.total.toLocaleString("en")??"&mdash;"}</strong></span><span>Votes today <strong>${stats?.today.toLocaleString("en")??"&mdash;"}</strong></span></p>
         </div>
         ${radar}
       </div>
@@ -272,16 +273,12 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
     </div>`);
 }
 
-const newGameTabs = [
-  ["Recently Added", "/new-games"], ["Newly Released", "/new-games/released"], ["Upcoming", "/new-games/upcoming"],
-] as const;
-
 export function directory(
   result: { games: Game[]; hasNext: boolean },
   categories: Category[],
   languages: GameLanguage[],
   filters: CatalogFilters,
-  options: { path: string; title: string; scope: Scope; category?: Category },
+  options: { path: string; title: string; scope: Scope; category?: Category; voteEnabled?: boolean; voteStatus?: string },
 ) {
   const { path, title, scope, category } = options;
   const { query, language, platform, sort, view, status, release } = filters;
@@ -311,8 +308,7 @@ export function directory(
   return page(title, `<div class="wrap interior">
     <h1>${escapeHtml(title)}</h1>
     <p>${scopeCopy}</p>
-    ${scope !== "all" ? `<nav class="tabs" aria-label="Game discovery">${[...newGameTabs, ["Coming Soon", "/coming-soon"] as const].map(([label, href]) =>
-      `<a href="${href}"${href === path ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>` : ""}
+    ${options.voteStatus==="accepted"?'<p class="vote-feedback" role="status">Thanks! Your vote has been counted.</p>':options.voteStatus==="already"?'<p class="vote-feedback" role="status">You have already voted for this game today.</p>':""}
     <form class="card catalog-filter" action="${escapeHtml(path)}" role="search" aria-label="Filter games">
       ${searchInput(query, "search", "Filter games by keyword")}
       ${category ? "" : `<label class="sr-only" for="category">Category</label>
@@ -346,7 +342,7 @@ export function directory(
       ${filtered ? `<a href="${escapeHtml(path)}">Clear filters</a>` : ""}
     </nav>
     ${result.games.length ? `<div class="catalog-results ${view}" aria-label="Game results">
-      ${result.games.map(game => `<div>${gameCard(game, true)}<p class="listing-date">${dateText(game, scope)}</p></div>`).join("")}
+      ${result.games.map(game => `<div>${gameCard(game, true, options.voteEnabled ? link(view,filters.page).replaceAll("&amp;","&") : undefined)}<p class="listing-date">${dateText(game, scope)}</p></div>`).join("")}
     </div>` : `<p class="card empty">${filtered ? "No games match these filters."
       : filters.page > 1 ? "No games are available on this page."
       : scope === "released" ? "No released games are listed yet."

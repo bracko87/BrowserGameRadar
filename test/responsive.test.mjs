@@ -168,9 +168,10 @@ test("responsive layout, keyboard access and navigation", { timeout: 180000 }, a
               assert.equal(await menu.evaluate(el => el.open), false);
               assert.ok(await summary.evaluate(el => el.matches(":focus-visible")));
               await page.keyboard.press("Enter");
-              await mobileNav.getByRole("link", { name: "Categories", exact: true }).click();
+              assert.equal(await mobileNav.getByRole("link", { name: "Categories", exact: true }).count(),0);
+              await mobileNav.getByRole("link", { name: "Games", exact: true }).click();
               assert.equal(new URL(page.url()).pathname, "/categories");
-              assert.ok(await page.getByRole("heading", { name: "Game Categories" }).isVisible());
+              assert.ok(await page.getByRole("heading", { name: "Browse Games" }).isVisible());
               await page.goto(origin);
               assert.equal(await menu.evaluate(el => el.open), false);
             } else {

@@ -1,5 +1,5 @@
-import type { Category, Game, RankedGame } from "./catalog";
-import { escapeHtml, gameCard, gameHref, page } from "./pages";
+import { rankingPageNumber, type Category, type Game, type RankedGame } from "./catalog";
+import { escapeHtml, gameCard, gameHref, page, homeGameBanners } from "./pages";
 import { submissionGenres, submissionPlatforms, submissionStatuses, submissionModels, submissionModes } from "./submissions";
 
 const periods = {
@@ -13,14 +13,16 @@ const periods = {
 } as const;
 
 export function rankingsPage(categories: Category[], params: URLSearchParams, allTime: RankedGame[] = [], demoVotes = false) {
-  const request = params.get("period") ?? "weekly";
-  const period = Object.hasOwn(periods, request) ? request as keyof typeof periods : "weekly";
+  const request = params.get("period") ?? "all-time";
+  const period = Object.hasOwn(periods, request) ? request as keyof typeof periods : "all-time";
   const category = categories.find(item => item.slug === params.get("category"));
   const heading = period === "category" && category ? `${category.name} rankings` : periods[period];
+  const pageNumber=rankingPageNumber(params), hasNext=allTime.length>15&&pageNumber<1000;
+  const pageLink=(n:number)=>{const p=new URLSearchParams({period,page:String(n)});if(period==="category"&&category)p.set("category",category.slug);return "/rankings?"+escapeHtml(p.toString());};
 
   return page("Rankings", `<div class="wrap interior">
     <h1>Game Rankings</h1>
-    <p>${period === "all-time" && allTime.length ? (demoVotes ? "Sample votes · local testing only." : "All-time eligible community vote totals.") : "Community rankings will be available when voting opens."} <a href="/awards">Annual Game Awards and Hall of Fame</a>.</p>
+    <p>${demoVotes ? "Local test rankings." : "Community vote rankings."} <a href="/awards">Annual Game Awards and Hall of Fame</a>.</p>
     <nav class="tabs" aria-label="Ranking periods">${Object.entries(periods).map(([key, title]) =>
       `<a href="/rankings?period=${key}"${key === period ? ' aria-current="page"' : ""}>${title}</a>`).join("")}</nav>
     ${period === "category" ? `<form class="inline-filter" action="/rankings">
@@ -33,11 +35,8 @@ export function rankingsPage(categories: Category[], params: URLSearchParams, al
     </form>` : ""}
     <section class="card info-panel">
       <h2>${escapeHtml(heading)}</h2>
-      <table class="standings">
-        <caption class="sr-only">${escapeHtml(heading)}</caption>
-        <thead><tr><th scope="col">${period === "winners" ? "Month" : "Position"}</th><th scope="col">Game</th><th scope="col">Votes</th></tr></thead>
-        <tbody>${period === "all-time" && allTime.length ? allTime.map((game, i) => `<tr><td>${i + 1}</td><th scope="row"><a href="${gameHref(game)}">${escapeHtml(game.title)}</a></th><td>${new Intl.NumberFormat("en").format(game.total_votes)}</td></tr>`).join("") : `<tr><td colspan="3">${period === "winners" ? "Previous monthly winners will appear after the first voting cycle." : "No rankings yet. Community voting is being prepared."}</td></tr>`}</tbody>
-      </table>
+      ${allTime.length ? homeGameBanners(allTime.slice(0,15),categories,true) : `<p class="empty">${period==="winners"?"Previous monthly winners will appear after the first voting cycle.":"No rankings yet."}</p>`}
+      <nav class="pagination" aria-label="Ranking pages">${pageNumber>1?`<a class="button secondary" href="${pageLink(pageNumber-1)}">Previous page</a>`:""}<span>Page ${pageNumber} &middot; 15 games per page</span>${hasNext?`<a class="button secondary" href="${pageLink(pageNumber+1)}">Next page</a>`:""}</nav>
       <a href="/games">Browse games</a>
     </section>
   </div>`);
