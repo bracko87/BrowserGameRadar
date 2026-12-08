@@ -377,29 +377,22 @@ p { overflow-wrap: anywhere; }
 
 .managed-cover{width:100%;aspect-ratio:16/7;object-fit:cover;border-radius:8px;background:#172e3b}.managed-placeholder{display:grid;place-items:center;background:linear-gradient(135deg,#102334,#21483e)}.managed-placeholder img{width:44px;height:44px}
 
-/* Site-wide radar watermark: decorative only, behind opaque content panels. */
+/* Full-frame generated radar artwork, with 90% transparency. */
 :root {
   --page: #f2f5f5;
 }
 body {
-  background-color: var(--page);
-  background-image:
-    radial-gradient(circle at center,
-      transparent 0 49px, rgb(19 116 62 / 8%) 49px 50px,
-      transparent 50px 99px, rgb(19 116 62 / 8%) 99px 100px,
-      transparent 100px 149px, rgb(19 116 62 / 8%) 149px 150px,
-      transparent 150px 189px, rgb(19 116 62 / 8%) 189px 190px,
-      transparent 190px),
-    linear-gradient(90deg, transparent calc(50% - .5px), rgb(18 41 54 / 5%) 50%, transparent calc(50% + .5px)),
-    linear-gradient(0deg, transparent calc(50% - .5px), rgb(18 41 54 / 5%) 50%, transparent calc(50% + .5px)),
-    conic-gradient(from 25deg at 50% 50%, rgb(25 156 80 / 3%) 0deg, transparent 42deg, transparent 360deg);
-  background-size: 520px 520px;
-  background-position: center top;
-  background-repeat: repeat;
+  isolation: isolate;
 }
-@media (max-width: 600px) {
-  body { background-size: 400px 400px; }
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("/art/radar-background.webp") center center / cover no-repeat;
+  opacity: .10;
 }
 @media (forced-colors: active), print {
-  body { background-image: none; }
+  body::before { display: none; }
 }
