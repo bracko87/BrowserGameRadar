@@ -1,0 +1,134 @@
+// Production-like local development. Never uses the production database or real email.
+import { execFileSync } from "node:child_process";
+import { mkdir, readFile, stat } from "node:fs/promises";
+import { createServer } from "node:http";
+import { resolve, relative, isAbsolute, extname, join } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { createGateway } from "../netlify/functions/site.mjs";
+
+const root=resolve(import.meta.dirname,"..");
+process.chdir(root);
+const port=8787;
+const localOrigin="http://127.0.0.1:"+port;
+const syntheticOrigin="https://browsergameradar.netlify.app";
+const apiOrigin="https://api.browsergameradar.com";
+const key="a".repeat(64), ownerPassword="b".repeat(48);
+const state=resolve(".wrangler/full-local");
+const config=resolve("wrangler.jsonc");
+const publicDir=resolve("public");
+const allowedHosts=new Set(["127.0.0.1:"+port,"localhost:"+port]);
+const contentTypes={".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".ico":"image/x-icon",".txt":"text/plain; charset=utf-8",".woff2":"font/woff2"};
+const escape=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+for(const name of Object.keys(process.env))if(/^(CLOUDFLARE_|CF_|WRANGLER_)/i.test(name))delete process.env[name];
+process.env.XDG_CONFIG_HOME=join(state,"config");
+process.env.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV="false";
+process.env.WRANGLER_SEND_METRICS="false";
+
+await mkdir(state,{recursive:true});
+function d1(...args){
+  execFileSync(process.execPath,[resolve("node_modules/wrangler/bin/wrangler.js"),"d1",...args,"--config",config,"--local","--persist-to",state],{stdio:["ignore","inherit","inherit"],timeout:120000});
+}
+console.log("Initializing isolated local D1 database (no production access)...");
+d1("migrations","apply","DB");
+d1("execute","DB","--file","imports/nexus-005-authorized-catalogue.sql");
+
+const {unstable_dev}=await import("wrangler");
+const worker=await unstable_dev("test/support/community-backend-worker.ts",{
+  config,ip:"127.0.0.1",port:0,local:true,persistTo:state,inspect:false,envFiles:[],
+  vars:{PUBLIC_PREVIEW:"disabled",SUBMISSIONS_PILOT:"disabled",ACCOUNTS_PILOT:"disabled",LOCAL_REVIEW_ADMIN_KEY:"disabled"},
+  experimental:{disableDevRegistry:true,disableExperimentalWarning:true,watch:false},
+});
+const backend="http://127.0.0.1:"+worker.port;
+const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:ownerPassword,BGR_ADMIN_EMAIL:"administrator@example.com",BGR_PREVIEW_ORIGIN:syntheticOrigin},(url,options)=>{
+  const u=new URL(url);
+  if(u.origin!==apiOrigin)throw new Error("Local gateway refused external upstream");
+  return fetch(backend+u.pathname+u.search,options);
+});
+
+function localCookies(value){
+  return value.split(";").map(s=>s.trim()).filter(s=>/^bgr-dev-(user|owner)=/.test(s)).map(s=>s.replace(/^bgr-dev-/,"__Host-bgr-")).join("; ");
+}
+function plain(message,status=200){return new Response(message,{status,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff","x-frame-options":"DENY"}});}
+async function staticFile(path){
+  let name;
+  try{name=decodeURIComponent(path);}catch{return null;}
+  if(name.includes("\\")||name.includes("\0")||name.split("/").some(part=>part===".."||part.startsWith(".")||part.startsWith("_")))return null;
+  const type=contentTypes[extname(name).toLowerCase()];
+  if(!type)return null;
+  const file=resolve(publicDir,"."+name), rel=relative(publicDir,file);
+  if(!rel||rel.startsWith("..")||isAbsolute(rel))return null;
+  try{if(!(await stat(file)).isFile())return null;return new Response(await readFile(file),{headers:{"content-type":type,"cache-control":"no-store","x-content-type-options":"nosniff","x-robots-tag":"noindex, nofollow"}});}
+  catch(e){if(e.code==="ENOENT"||e.code==="ENOTDIR")return null;throw e;}
+}
+async function inbox(origin){
+  const response=await fetch(backend+"/__test-mail",{signal:AbortSignal.timeout(8000)});
+  if(!response.ok)return plain("Local mail inbox unavailable",503);
+  const items=await response.json();
+  const messages=items.slice().reverse().map(m=>{
+    const body=String(m.text??"").replaceAll(syntheticOrigin,origin).replaceAll("https://www.browsergameradar.com",origin);
+    const token=body.match(/\/account\/confirm\?token=([a-f0-9]{64})/);
+    const action=token?'<p><a href="/account/confirm?token='+token[1]+'">Open local verification / recovery link</a></p>':"";
+    return "<article><h2>"+escape(m.subject)+"</h2><p>To: "+escape((m.to??[]).join(", "))+"</p><pre>"+escape(body)+"</pre>"+action+"</article>";
+  }).join("<hr>");
+  return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><title>Local test mail</title><link rel="stylesheet" href="/styles.css"><main class="wrap interior"><h1>Local test mail</h1><p>No real emails are sent. Messages disappear when the local backend stops.</p><p><a href="/__dev-mail">Refresh inbox</a> · <a href="/register">Register</a> · <a href="/login">Sign in</a></p>'+(messages||"<p>No messages yet.</p>")+'</main></html>',{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-frame-options":"DENY","referrer-policy":"no-referrer","content-security-policy":"default-src 'none'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'"}});
+}
+async function handle(req){
+  if(!allowedHosts.has(req.headers.host))return plain("Local host required",421);
+  const origin="http://"+req.headers.host;
+  if(!req.url?.startsWith("/")||req.url.startsWith("//")||req.url.includes("\\"))return plain("Invalid request",400);
+  const url=new URL(req.url,origin);
+  if(url.origin!==origin)return plain("Invalid request",400);
+  if(!["GET","HEAD","POST"].includes(req.method))return plain("Method not allowed",405);
+  if(req.method==="POST"&&req.headers.origin!==origin)return plain("Request blocked",403);
+  if(url.pathname==="/__dev-mail"&&req.method==="GET")return inbox(origin);
+  if(url.pathname.startsWith("/__")||url.pathname.startsWith("/internal/"))return plain("Not found",404);
+  if(req.method==="GET"||req.method==="HEAD"){
+    const asset=await staticFile(url.pathname);
+    if(asset)return asset;
+  }
+  const headers=new Headers();
+  for(const name of ["accept","content-type","content-length"])if(typeof req.headers[name]==="string")headers.set(name,req.headers[name]);
+  const cookies=localCookies(req.headers.cookie??"");
+  if(cookies)headers.set("cookie",cookies);
+  if(req.method==="POST")headers.set("origin",syntheticOrigin);
+  const target=new URL(syntheticOrigin);target.pathname=url.pathname;target.search=url.search;
+  const request=new Request(target,{method:req.method,headers,...(req.method==="POST"?{body:Readable.toWeb(req),duplex:"half"}:{})});
+  return gateway(request);
+}
+const server=createServer(async(req,res)=>{
+  try{
+    const response=await handle(req);
+    const headers=new Headers(response.headers);
+    const setCookie=headers.get("set-cookie");
+    if(setCookie){
+      // Adapt only local test sessions to loopback HTTP; production cookie rules are unchanged.
+      headers.delete("set-cookie");
+      if(/^__Host-bgr-(user|owner)=/.test(setCookie))headers.set("set-cookie",setCookie.replace(/^__Host-bgr-/,"bgr-dev-").replace(/; Secure(?=;|$)/,""));
+    }
+    res.writeHead(response.status,Object.fromEntries(headers));
+    if(req.method==="HEAD"||!response.body){if(response.body)await response.body.cancel();res.end();}
+    else await pipeline(Readable.fromWeb(response.body),res);
+  }catch(e){console.error("Local request failed:",e.message);if(!res.headersSent)res.writeHead(500,{"content-type":"text/plain"});if(!res.destroyed)res.end("Local application error. Check CMD output.");}
+});
+let stopping=false;
+async function stop(){
+  if(stopping)return;stopping=true;
+  server.close();server.closeAllConnections();
+  const timer=setTimeout(()=>process.exit(1),10000);timer.unref();
+  try{await worker.stop();}finally{clearTimeout(timer);}
+}
+process.once("SIGINT",()=>{void stop();});
+process.once("SIGTERM",()=>{void stop();});
+try{
+  await new Promise((ok,fail)=>{server.once("error",fail);server.listen(port,"127.0.0.1",ok);});
+  for(const [path,needle] of [["/health",'"ok"'],["/","Browser"],["/games","Tennis Legacy"],["/login","Welcome back"],["/register","Create your account"]]){
+    const response=await fetch(localOrigin+path,{signal:AbortSignal.timeout(15000)});
+    if(!response.ok||!(await response.text()).includes(needle))throw new Error("Startup smoke check failed: "+path+" (HTTP "+response.status+")");
+  }
+  console.log("Local full-stack smoke checks passed: health, homepage, games, login, registration.");
+  console.log("Website: "+localOrigin);
+  console.log("Test email inbox: "+localOrigin+"/__dev-mail");
+  console.log("Local admin: "+localOrigin+"/owner-login (administrator@example.com; password: "+ownerPassword+")");
+  console.log("Use test accounts only. No live database or email provider is connected. Ctrl+C stops the local server.");
+}catch(e){console.error(e.message);await stop();process.exitCode=1;}
