@@ -39,7 +39,8 @@ test("homepage, navigation and local catalog", async (t) => {
     assert.ok(html.includes('href="https://tennislegacygame.com/" rel="external">Play Now'));
     assert.match(html, /ProPeloton Manager/);
     assert.match(html, /href="\/coming-soon"/);
-    assert.match(html, /Visitors Today <strong>Unavailable<\/strong>/);
+    assert.match(html, /Visitors today <strong>&mdash;<\/strong>/);
+    assert.match(html, /Total votes <strong>&mdash;<\/strong>/);
     assert.match(html, /Listed games/);
     assert.doesNotMatch(html, /Browse by Platform|id="directory"|Pause radar/);
     assert.doesNotMatch(html, /By date added to the directory|Newly Published Games|All categories →/);

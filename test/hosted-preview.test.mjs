@@ -28,7 +28,7 @@ test("online preview HTTP, assets and isolation", async () => {
   assert.match(home, /Technical preview/);
   assert.match(home, /<meta name="robots" content="noindex">/);
   assert.match(home, /No rankings yet/);
-  assert.match(home, /Visitors Today <strong>Unavailable<\/strong>/);
+  assert.match(home, /Visitors today <strong>/);
   for (const title of ["Tennis Legacy", "ProPeloton Manager", "Airlinerra"]) assert.ok(home.includes(title), title);
   assert.doesNotMatch(home, /Citadel Skies|Copper Valley/);
   for (const slug of ["sports", "management", "strategy", "simulation", "rpg", "multiplayer"]) {
@@ -54,7 +54,7 @@ test("online preview HTTP, assets and isolation", async () => {
     ["/categories/strategy","Strategy"], ["/new-games","Recently Added Games"],
     ["/new-games/released","Tennis Legacy"], ["/new-games/upcoming","ProPeloton Manager"],
     ["/coming-soon","Airlinerra"],
-    ["/game-of-the-day","No previous selections"], ["/rankings?period=winners","Previous monthly winners"],
+    ["/rankings?period=winners","Previous monthly winners"],
     ["/rankings?period=category&category=sports","Sports rankings"], ["/cross-promotion?type=banner","No active offers"],
   ]) assert.ok((await (await get(path, 200)).text()).includes(text), path);
   await get("/categories/no-such-category", 404);

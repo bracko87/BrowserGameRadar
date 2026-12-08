@@ -17,7 +17,7 @@ const catalogRoutes = new Map<string, { title: string; scope: Scope }>([
 export default {
   // The router also receives a constructed Request from the authenticated Netlify
   // backend. It uses standard HTTP properties only, not incoming Cloudflare cf metadata.
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env & { VOTES_LIVE?: string }): Promise<Response> {
     const { pathname, searchParams } = new URL(request.url);
     const gameRoute = /^\/games\/([a-z0-9-]{1,80})$/.exec(pathname);
     const categoryRoute = /^\/categories\/([a-z0-9-]{1,80})$/.exec(pathname);
@@ -70,7 +70,7 @@ export default {
         const [games, categories, languages] = await Promise.all([
           listGames(env.DB, preview, filters, scope), listCategories(env.DB), listLanguages(env.DB, preview),
         ]);
-        return directory(games, categories.results, languages.results, filters, { path: pathname, title, scope, category: category ?? undefined, voteEnabled: !preview && (env as typeof env & {VOTES_LIVE?:string}).VOTES_LIVE==="enabled", voteStatus:searchParams.get("vote")??undefined });
+        return directory(games, categories.results, languages.results, filters, { path: pathname, title, scope, category: category ?? undefined, voteEnabled: !preview && env.VOTES_LIVE==="enabled", voteStatus:searchParams.get("vote")??undefined });
       }
       if (pathname === "/categories") return categoriesPage((await listCategories(env.DB)).results);
       if (pathname === "/rankings") return rankingsPage((await listCategories(env.DB)).results, searchParams, await rankingPageGames(env.DB,preview,searchParams));

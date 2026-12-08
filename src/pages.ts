@@ -87,7 +87,7 @@ export function page(title: string, content: string, status = 200) {
     <div class="wrap footer-inner">
       ${wordmark()}
       <nav aria-label="Footer"><a href="/about">About</a><a href="/contact">Contact</a><a href="/submit">Submit Game</a><a href="/privacy">Privacy</a><a href="/impressum">Impressum</a><a href="/terms">Terms</a></nav>
-      <div class="footer-meta">${visitorCounter(null)}<a class="language" href="/language">Language <strong>${english.label}</strong></a></div>
+      <div class="footer-meta"><a class="language" href="/language">Language <strong>${english.label}</strong></a></div>
     </div>
   </footer>
 </body>
@@ -135,7 +135,7 @@ function gameLabel(game: Game) {
   return status;
 }
 
-export function gameCard(game: Game, showDetails = false, voteReturn?: string) {
+export function gameCard(game: Game, showDetails = false, voteReturn?: string, listingDate?: string) {
   const website = showDetails ? officialWebsite(game) : null;
   const label = gameLabel(game);
   return `<article class="card game-card">
@@ -145,7 +145,7 @@ export function gameCard(game: Game, showDetails = false, voteReturn?: string) {
       <h3><a href="${gameHref(game)}">${escapeHtml(game.title)}</a></h3>
       <p>${escapeHtml(game.short_description ?? game.description)}</p>
       ${showDetails ? `<div class="game-meta"><span>${escapeHtml(game.business_model ?? "Business model unavailable")}</span></div>
-        <div class="game-card-actions"><a href="${gameHref(game)}">View profile</a>${website ? `<a href="${escapeHtml(website)}" rel="external">Official website</a>` : ""}${voteReturn ? `<form method="post" action="/game/vote"><input type="hidden" name="game" value="${escapeHtml(game.slug)}"><input type="hidden" name="return" value="${escapeHtml(voteReturn)}"><button class="button primary vote-button" type="submit" aria-label="Vote for ${escapeHtml(game.title)}">Vote</button></form>` : ""}</div>` : ""}
+        ${listingDate ? `<p class="listing-date">${listingDate}</p>` : ""}<div class="game-card-actions"><a href="${gameHref(game)}">View profile</a>${website ? `<a href="${escapeHtml(website)}" rel="external">Official website</a>` : ""}${voteReturn ? `<form method="post" action="/game/vote"><input type="hidden" name="game" value="${escapeHtml(game.slug)}"><input type="hidden" name="return" value="${escapeHtml(voteReturn)}"><button class="button primary vote-button" type="submit" aria-label="Vote for ${escapeHtml(game.title)}">Vote</button></form>` : ""}</div>` : ""}
     </div>
   </article>`;
 }
@@ -155,10 +155,6 @@ function searchInput(query: string, id: "site-search" | "search" | "preview-sear
     <div class="search-field">${icon(searchIcon)}
       <input id="${id}" name="q" type="search" maxlength="80" placeholder="Search games" value="${escapeHtml(query)}">
     </div>`;
-}
-
-function visitorCounter(aggregate: number | null) {
-  return `<p class="visitor-counter">Visitors Today <strong>${aggregate === null ? "Unavailable" : new Intl.NumberFormat(english.tag).format(aggregate)}</strong></p>`;
 }
 
 export function homeGameBanners(games: Game[], categories: Category[], ranked = false) {
@@ -342,7 +338,7 @@ export function directory(
       ${filtered ? `<a href="${escapeHtml(path)}">Clear filters</a>` : ""}
     </nav>
     ${result.games.length ? `<div class="catalog-results ${view}" aria-label="Game results">
-      ${result.games.map(game => `<div>${gameCard(game, true, options.voteEnabled ? link(view,filters.page).replaceAll("&amp;","&") : undefined)}<p class="listing-date">${dateText(game, scope)}</p></div>`).join("")}
+      ${result.games.map(game => `<div>${gameCard(game, true, options.voteEnabled ? link(view,filters.page).replaceAll("&amp;","&") : undefined, dateText(game,scope))}</div>`).join("")}
     </div>` : `<p class="card empty">${filtered ? "No games match these filters."
       : filters.page > 1 ? "No games are available on this page."
       : scope === "released" ? "No released games are listed yet."
@@ -403,7 +399,7 @@ export function profile(game: Game, details: { categories: Category[]; languages
       </div>
     </article>
     <div class="public-panels">
-      <section class="card info-panel"><h2>Voting and rankings</h2><p>Voting is unavailable. Ranking positions will appear when community voting opens.</p><a href="/rankings">Browse rankings</a></section>
+      <section class="card info-panel"><h2>Voting and rankings</h2>${community ? '<p>Vote for this game from the game directory. Each verified account can cast one vote per game per UTC day.</p><a class="button secondary" href="/games?q='+escapeHtml(encodeURIComponent(game.title))+'">Find game and vote</a>' : '<p>Voting is unavailable in this preview.</p>'}<a href="/rankings">Browse rankings</a></section>
       <section class="card info-panel"><h2>Follow this game</h2>${community?.social??'<p>Get release date changes and developer updates after account features open.</p><a href="/register">Account information</a>'}</section>
       <section class="card info-panel"><h2>Game news and updates</h2>${community?.news??'<p>No developer announcements are published yet.</p>'}<a href="/news">All news</a></section>
       <section class="card info-panel"><h2>Player reviews</h2><p>Reviews will be available after the review and moderation workflow is ready.</p></section>

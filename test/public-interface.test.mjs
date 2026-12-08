@@ -25,6 +25,8 @@ test("public catalog interface and publication isolation", { timeout: 90000 }, a
     await db.prepare("INSERT INTO game_languages VALUES (?, ?, ?)").bind("test-01", "en", "English").run();
     await db.prepare("INSERT INTO game_languages VALUES (?, ?, ?)").bind("test-02", "de", "German").run();
     await db.prepare("INSERT INTO editorial_picks VALUES (?, ?)").bind("2025-01-05", "test-01").run();
+    await db.batch(ids.map(id=>db.prepare("INSERT INTO game_vote_totals(game_id,total_votes) VALUES (?,?)").bind("test-"+id,Number(id))));
+    await db.prepare("INSERT INTO game_vote_totals(game_id,demo_only,total_votes) VALUES ('test-01',1,999999)").run();
   });
   const worker = await pilot.startWorker();
   try {
@@ -57,6 +59,19 @@ test("public catalog interface and publication isolation", { timeout: 90000 }, a
     assert.match(await html("/submit"), /Without registration[\s\S]*With a developer account[\s\S]*Form preview only/);
     assert.match(await html("/awards"), /Hall of Fame/);
     assert.match(await html("/rankings?period=annual"), /Annual rankings/);
+    const firstRank=await html("/rankings?period=all-time");
+    const secondRank=await html("/rankings?period=all-time&page=2");
+    assert.equal((firstRank.match(/class="home-game-banner"/g)??[]).length,15);
+    assert.equal((secondRank.match(/class="home-game-banner"/g)??[]).length,12);
+    assert.match(firstRank,/15 games per page/);
+    assert.match(firstRank,/Next page/);
+    assert.doesNotMatch(secondRank,/Next page/);
+    assert.ok(firstRank.indexOf("Orbit Test 27")<firstRank.indexOf("Orbit Test 26"));
+    assert.doesNotMatch(firstRank,/Orbit Test 28|Orbit Test 01|999,999 votes/);
+    const sportRank=await html("/rankings?period=category&category=strategy");
+    assert.equal((sportRank.match(/class="home-game-banner"/g)??[]).length,2);
+    assert.doesNotMatch(await html("/new-games"),/aria-label="Game discovery"/);
+    assert.doesNotMatch(await html("/coming-soon"),/aria-label="Game discovery"/);
     assert.match(await html("/categories"), /href="\/categories\/strategy"/);
     assert.match(await html("/categories/strategy?language=en"), /Orbit Test 01/);
     await html("/categories/unknown", 404);

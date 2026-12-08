@@ -170,7 +170,7 @@ test("responsive layout, keyboard access and navigation", { timeout: 180000 }, a
               await page.keyboard.press("Enter");
               assert.equal(await mobileNav.getByRole("link", { name: "Categories", exact: true }).count(),0);
               await mobileNav.getByRole("link", { name: "Games", exact: true }).click();
-              assert.equal(new URL(page.url()).pathname, "/categories");
+              assert.equal(new URL(page.url()).pathname, "/games");
               assert.ok(await page.getByRole("heading", { name: "Browse Games" }).isVisible());
               await page.goto(origin);
               assert.equal(await menu.evaluate(el => el.open), false);
