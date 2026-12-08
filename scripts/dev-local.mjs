@@ -49,7 +49,7 @@ const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:ownerPasswor
 });
 
 function localCookies(value){
-  return value.split(";").map(s=>s.trim()).filter(s=>/^bgr-dev-(user|owner)=/.test(s)).map(s=>s.replace(/^bgr-dev-/,"__Host-bgr-")).join("; ");
+  return value.split(";").map(s=>s.trim()).filter(s=>/^bgr-dev-(user|owner|visitor)=/.test(s)).map(s=>s.replace(/^bgr-dev-/,"__Host-bgr-")).join("; ");
 }
 function plain(message,status=200){return new Response(message,{status,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff","x-frame-options":"DENY"}});}
 async function staticFile(path){
@@ -106,7 +106,7 @@ const server=createServer(async(req,res)=>{
     if(setCookie){
       // Adapt only local test sessions to loopback HTTP; production cookie rules are unchanged.
       headers.delete("set-cookie");
-      if(/^__Host-bgr-(user|owner)=/.test(setCookie))headers.set("set-cookie",setCookie.replace(/^__Host-bgr-/,"bgr-dev-").replace(/; Secure(?=;|$)/,""));
+      if(/^__Host-bgr-(user|owner|visitor)=/.test(setCookie))headers.set("set-cookie",setCookie.replace(/^__Host-bgr-/,"bgr-dev-").replace(/; Secure(?=;|$)/,""));
     }
     res.writeHead(response.status,Object.fromEntries(headers));
     if(req.method==="HEAD"||!response.body){if(response.body)await response.body.cancel();res.end();}

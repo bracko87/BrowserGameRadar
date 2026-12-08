@@ -1,5 +1,6 @@
 import { escapeHtml, page, homepage, profile, newsPage } from "./pages";
-import { catalogFilters, getGame, homepageGames, listCategories, profileDetails, rankedGames, type Game } from "./catalog";
+import { catalogFilters, getGame, homepageGames, listCategories, profileDetails, rankingPageGames, type Game } from "./catalog";
+import { siteCounts } from "./voting";
 import { rankingsPage, submissionPage } from "./public-pages";
 import { readForm, receiveSubmission, InvalidSubmission, submissionStatuses, submissionInput } from "./submissions";
 import { field, hostedView, hostedMessage, go, communityLimit, type HostedAccount } from "./hosted-accounts";
@@ -180,9 +181,9 @@ export async function communityPublic(request:Request,db:D1Database,account:Host
  const url=new URL(request.url),path=url.pathname;
  if(path==="/"){
   const [categories,games,latest,members]=await Promise.all([listCategories(db),homepageGames(db,false,catalogFilters(url.searchParams).query,demoVotes),latestNews(db,undefined,3),db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").first<{n:number}>()]);
-  return homepage(categories.results,{...games,members:members?.n??0},newsCards(latest,true));
+  return homepage(categories.results,{...games,members:members?.n??0},newsCards(latest,true),await siteCounts(db,demoVotes));
  }
- if(path==="/rankings"&&url.searchParams.get("period")==="all-time")return rankingsPage((await listCategories(db)).results,url.searchParams,await rankedGames(db,false,demoVotes,100),demoVotes);
+ if(path==="/rankings")return rankingsPage((await listCategories(db)).results,url.searchParams,await rankingPageGames(db,false,url.searchParams,demoVotes),demoVotes);
  if(path==="/news"){
   const requested=Number(url.searchParams.get("page")??"1"),n=Number.isSafeInteger(requested)?Math.max(1,Math.min(400,requested)):1;
   const items=await latestNews(db,undefined,21,(n-1)*20);

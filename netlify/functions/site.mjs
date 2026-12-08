@@ -30,7 +30,7 @@ const message=(text,status)=>new Response(text,{status,headers:{"Content-Type":"
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{Location:path,...(cookie?{"Set-Cookie":cookie}:{})}});
 const nextPath=value=>value==="/submit"?"/submit":"/review-admin";
 const userCookie="__Host-bgr-user";
-const userPost=new Set(["/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction"]);
+const userPost=new Set(["/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/vote"]);
 const cookie=(value,age)=>COOKIE+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+age;
 function validSession(request,password,now){
  const found=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+"="));
@@ -109,8 +109,24 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   }
   if(privateRoute&&!owner)return secure(request.method==="POST"?message("Sign in before submitting.",401):redirect("/owner-login?next="+encodeURIComponent(nextPath(path))));
   if(request.method==="POST"&&!(["/submit","/review-admin","/verify-submission"].includes(path)||userPost.has(path)))return secure(message("Method not allowed",405));
+  // Daily, signed browser identifier; no IP address or fingerprint is stored.
+  const day=new Date().toISOString().slice(0,10);
+  const countVisit=request.method==="GET"&&(request.headers.get("accept")??"").includes("text/html")&&/^\/(?:$|games(?:\/[a-z0-9-]+)?$|new-games(?:\/(?:released|upcoming))?$|coming-soon$|rankings$|categories(?:\/[a-z0-9-]+)?$|news$|cross-promotion$|advertise$|awards$)/.test(path);
+  const visitorCookie="__Host-bgr-visitor";
+  let newVisitor="",visitorKey="";
+  if(countVisit){
+   const value=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).find(s=>s.startsWith(visitorCookie+"="))?.slice(visitorCookie.length+1)??"";
+   const parts=value.split(".");
+   let id=parts[1]??"";
+   if(parts.length!==3||parts[0]!==day||!/^[a-f0-9]{32}$/.test(id)||!equal(parts[2],hash(gatewayKey,"visitor:"+day+":"+id))){
+    id=randomBytes(16).toString("hex");
+    newVisitor=visitorCookie+"="+day+"."+id+"."+hash(gatewayKey,"visitor:"+day+":"+id)+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=86400";
+   }
+   visitorKey=hash(gatewayKey,"daily-count:"+day+":"+id);
+  }
   const target=new URL(BACKEND);target.pathname=url.pathname;target.search=url.search;
   const headers=new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-owner":owner?"1":"0","x-bgr-public-origin":url.origin});
+  if(visitorKey)headers.set("x-bgr-visitor-key",visitorKey);
   const users=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(userCookie+"="));
   if(users.length===1&&/^__Host-bgr-user=[a-f0-9]{64}$/.test(users[0]))headers.set("cookie",users[0]);
   for(const name of ["accept","content-type"]){const v=request.headers.get(name);if(v)headers.set(name,v);}
@@ -145,6 +161,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    for(const name of ["set-cookie","www-authenticate","content-encoding","content-length","transfer-encoding","connection"])out.delete(name);
    const userSet=response.headers.get("set-cookie")??"";
    if(request.method==="POST"&&["/account/confirm","/login","/logout"].includes(path)&&response.status===303&&/^__Host-bgr-user=([a-f0-9]{64}|); Path=\/; Secure; HttpOnly; SameSite=Strict(?:; Max-Age=(604800|2592000|0))?$/.test(userSet))out.set("set-cookie",userSet);
+   if(newVisitor&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html"))out.set("set-cookie",newVisitor);
    if(out.has("location")){
     const dest=new URL(out.get("location"),CANONICAL);
     if(dest.origin!==CANONICAL&&dest.origin!==BACKEND)return secure(message("Invalid backend redirect",502));

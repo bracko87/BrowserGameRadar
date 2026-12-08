@@ -70,7 +70,7 @@ export default {
         const [games, categories, languages] = await Promise.all([
           listGames(env.DB, preview, filters, scope), listCategories(env.DB), listLanguages(env.DB, preview),
         ]);
-        return directory(games, categories.results, languages.results, filters, { path: pathname, title, scope, category: category ?? undefined, voteEnabled: !preview && (env as Env & {VOTES_LIVE?:string}).VOTES_LIVE==="enabled", voteStatus:searchParams.get("vote")??undefined });
+        return directory(games, categories.results, languages.results, filters, { path: pathname, title, scope, category: category ?? undefined, voteEnabled: !preview && (env as typeof env & {VOTES_LIVE?:string}).VOTES_LIVE==="enabled", voteStatus:searchParams.get("vote")??undefined });
       }
       if (pathname === "/categories") return categoriesPage((await listCategories(env.DB)).results);
       if (pathname === "/rankings") return rankingsPage((await listCategories(env.DB)).results, searchParams, await rankingPageGames(env.DB,preview,searchParams));
