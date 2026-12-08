@@ -131,3 +131,6 @@ On Windows/Edge 158 the owner reported 20 passing browser assertions, zero asser
 
 ### Site-wide radar background (2026-12-08)
 Replaced the unapproved repeating CSS radar pattern with the owner-selected generated full-frame radar artwork, optimized as a 1200 × 675 WebP asset. One viewport-sized fixed background layer uses 10% opacity and no repetition; white cards and the existing dark brand surfaces remain unchanged. Decorative layer ignores pointer events and is disabled in forced-colors and print. No database or backend changes. Production publication requested by owner; deployed website visual acceptance remains pending.
+
+### Restore plain page background and compact header submit control (2026-12-08)
+Owner rejected decorative page backgrounds after local visual review. Restored the original plain light page canvas and removed the unused generated background asset. The existing animated hero radar is unchanged. The yellow header Submit Game action retains compact padding and corner radius matching Register, including mobile menu styling. Local visual acceptance and production publication remain pending.
