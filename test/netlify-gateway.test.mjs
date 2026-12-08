@@ -121,3 +121,20 @@ test("public clients cannot supply precomputed password digests or access creden
  assert.equal((await gateway(post("/internal/credential-preflight",{}))).status,404);
  assert.equal(calls,0);
 });
+
+
+test("production visitor tracking is off; legacy analytics cookie expires",async()=>{
+ const calls=[];
+ const gateway=createGateway(env,async(url,options)=>{
+  calls.push(options.headers);
+  return new Response("<html>home</html>",{headers:{"content-type":"text/html; charset=utf-8"}});
+ });
+ const first=await gateway(req("/",{headers:{accept:"text/html","x-bgr-visitor-key":"a".repeat(64)}}));
+ assert.equal(first.status,200);
+ assert.equal(first.headers.get("set-cookie"),null);
+ assert.equal(calls[0].has("x-bgr-visitor-key"),false);
+ const old=await gateway(req("/",{headers:{accept:"text/html",cookie:"__Host-bgr-visitor=old; __Host-bgr-user="+"b".repeat(64)}}));
+ assert.match(old.headers.get("set-cookie"),/^__Host-bgr-visitor=;.*Max-Age=0$/);
+ assert.equal(calls[1].has("x-bgr-visitor-key"),false);
+ assert.equal(calls[1].get("cookie"),"__Host-bgr-user="+"b".repeat(64));
+});

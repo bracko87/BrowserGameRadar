@@ -23,5 +23,5 @@ export async function recordVisitor(db:D1Database,key:string) {
 }
 export async function siteCounts(db:D1Database,demoVotes:boolean) {
  const result=await db.prepare("SELECT (SELECT count(*) FROM daily_visitors WHERE visit_day=date('now')) AS visitors,(SELECT coalesce(sum(v.total_votes),0) FROM game_vote_totals v WHERE v.demo_only=?) AS total,(SELECT count(*) FROM game_vote_events WHERE demo_only=? AND vote_day=date('now')) AS today").bind(demoVotes?1:0,demoVotes?1:0).first<{visitors:number;total:number;today:number}>();
- return result??{visitors:0,total:0,today:0};
+ return {...(result??{visitors:0,total:0,today:0}),visitors:demoVotes?(result?.visitors??0):null};
 }

@@ -9,7 +9,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  try{
  const backend="http://127.0.0.1:"+worker.port,origin="https://browsergameradar.netlify.app";
  const key="a".repeat(64),password="b".repeat(48);
- const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password,BGR_PREVIEW_ORIGIN:origin},(url,options)=>{const u=new URL(url);return fetch(backend+u.pathname+u.search,options);});
+ const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password,BGR_PREVIEW_ORIGIN:origin},(url,options)=>{const u=new URL(url);return fetch(backend+u.pathname+u.search,options);},undefined,true);
  const get=(path,cookie="")=>gateway(new Request(origin+path,{headers:{cookie}}));
  const post=(path,body,cookie="",source=origin)=>gateway(new Request(origin+path,{method:"POST",headers:{origin:source,cookie},body:body instanceof FormData?body:new URLSearchParams(body)}));
  const text=async response=>await (await response).text();

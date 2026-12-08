@@ -54,7 +54,7 @@ async function boundedBody(request,limit){
  const body=new Uint8Array(total);let offset=0;for(const chunk of chunks){body.set(chunk,offset);offset+=chunk.length;}return body;
 }
 
-export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math.floor(Date.now()/1000)){
+export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math.floor(Date.now()/1000),localVisitorTesting=false){
  return async request=>{
   const url=new URL(request.url),path=url.pathname.replace(/\/+$/,"")||"/";
   // A single explicitly configured Netlify staging origin may access the same
@@ -111,7 +111,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   if(request.method==="POST"&&!(["/submit","/review-admin","/verify-submission"].includes(path)||userPost.has(path)))return secure(message("Method not allowed",405));
   // Daily, signed browser identifier; no IP address or fingerprint is stored.
   const day=new Date().toISOString().slice(0,10);
-  const countVisit=request.method==="GET"&&(request.headers.get("accept")??"").includes("text/html")&&/^\/(?:$|games(?:\/[a-z0-9-]+)?$|new-games(?:\/(?:released|upcoming))?$|coming-soon$|rankings$|categories(?:\/[a-z0-9-]+)?$|news$|cross-promotion$|advertise$|awards$)/.test(path);
+  const countVisit=localVisitorTesting===true&&request.method==="GET"&&(request.headers.get("accept")??"").includes("text/html")&&/^\/(?:$|games(?:\/[a-z0-9-]+)?$|new-games(?:\/(?:released|upcoming))?$|coming-soon$|rankings$|categories(?:\/[a-z0-9-]+)?$|news$|cross-promotion$|advertise$|awards$)/.test(path);
   const visitorCookie="__Host-bgr-visitor";
   let newVisitor="",visitorKey="";
   if(countVisit){
@@ -162,6 +162,8 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    const userSet=response.headers.get("set-cookie")??"";
    if(request.method==="POST"&&["/account/confirm","/login","/logout"].includes(path)&&response.status===303&&/^__Host-bgr-user=([a-f0-9]{64}|); Path=\/; Secure; HttpOnly; SameSite=Strict(?:; Max-Age=(604800|2592000|0))?$/.test(userSet))out.set("set-cookie",userSet);
    if(newVisitor&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html"))out.set("set-cookie",newVisitor);
+   // Remove any legacy analytics cookie without touching authentication cookies.
+   if(!localVisitorTesting&&request.method==="GET"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")&&(request.headers.get("cookie")??"").split(";").some(s=>s.trim().startsWith(visitorCookie+"=")))out.set("set-cookie",visitorCookie+"=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
    if(out.has("location")){
     const dest=new URL(out.get("location"),CANONICAL);
     if(dest.origin!==CANONICAL&&dest.origin!==BACKEND)return secure(message("Invalid backend redirect",502));

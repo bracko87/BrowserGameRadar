@@ -46,7 +46,7 @@ const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:ownerPasswor
   const u=new URL(url);
   if(u.origin!==apiOrigin)throw new Error("Local gateway refused external upstream");
   return fetch(backend+u.pathname+u.search,options);
-});
+},undefined,true);
 
 function localCookies(value){
   return value.split(";").map(s=>s.trim()).filter(s=>/^bgr-dev-(user|owner|visitor)=/.test(s)).map(s=>s.replace(/^bgr-dev-/,"__Host-bgr-")).join("; ");
