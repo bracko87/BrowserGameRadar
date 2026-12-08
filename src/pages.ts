@@ -163,18 +163,18 @@ function visitorCounter(aggregate: number | null) {
 
 function homeGameBanners(games: Game[], categories: Category[], ranked = false) {
   const tag = ranked ? "ol" : "ul";
-  return `<${tag} class="home-game-banners${ranked ? " ranked-banners" : ""}">${games.map((game, index) => {
+  return `<${tag} class="home-game-banners${ranked ? " ranked-banners" : ""}">${games.map(game => {
     const category = categories.find(item => item.slug === game.primary_category)?.name ?? "Uncategorized";
     const votes = ranked ? (game as RankedGame).total_votes : null;
-    return `<li><a class="home-game-banner" href="${gameHref(game)}">
+    return `<li><a class="home-game-banner" href="${gameHref(game)}" title="${escapeHtml(game.title)}">
       ${image(game, "banner-art")}
-      <span class="banner-copy"><strong>${escapeHtml(game.title)}</strong><small>${escapeHtml(category)}</small>${votes === null ? "" : `<small class="banner-votes">#${index + 1} &middot; ${new Intl.NumberFormat(english.tag).format(votes)} votes</small>`}</span>
+      <span class="banner-copy"><strong class="banner-title">${escapeHtml(game.title)}</strong><span class="banner-meta"><small class="banner-category">${escapeHtml(category)}</small>${votes === null ? "" : `<small class="banner-votes">${new Intl.NumberFormat(english.tag).format(votes)} votes</small>`}</span></span>
     </a></li>`;
   }).join("")}</${tag}>`;
 }
 
-function ranking(games: RankedGame[], categories: Category[], demoVotes: boolean) {
-  return `<div class="home-ranking">${demoVotes && games.length ? '<p class="demo-vote-note">Sample votes &middot; local testing only</p>' : ""}
+function ranking(games: RankedGame[], categories: Category[]) {
+  return `<div class="home-ranking">
     ${games.length ? homeGameBanners(games, categories, true) : '<div class="card rank-status"><strong>No rankings yet</strong><p>All-time rankings will appear when genuine voting data is available.</p></div>'}
   </div>`;
 }
@@ -240,7 +240,7 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
         </section>
         <section id="rankings">
           <div class="section-head"><h2>Top Games</h2><a href="/rankings?period=all-time">All rankings ${arrow}</a></div>
-          ${ranking(games.ranked, categories, games.demoVotes)}
+          ${ranking(games.ranked, categories)}
         </section>
       </div>
       <section id="categories">

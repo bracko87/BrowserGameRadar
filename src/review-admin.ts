@@ -51,7 +51,7 @@ async function queue(db:D1Database,hosted=false,request?:Request) {
  });
  return screen('<p><a href="/review-admin">Refresh queue</a> · <a href="/games">View catalogue</a></p>'+summary+'<div class="review-grid">'+(cards.join("")||'<p>No submissions yet.</p>')+'</div>'+paging,200,hosted);
 }
-function categorySlug(name:string){return name==="Idle & Incremental"?"idle-incremental":name.toLowerCase();}
+function categorySlug(name:string){return name==="Idle & Incremental"?"other":name.toLowerCase();}
 async function publish(db:D1Database,id:string,hosted=false,decision?:{subject:string;body:string},config?:GuestConfig,grantExisting=false){
  const show=(html:string,status=200)=>screen(html,status,hosted);
  const row=await db.prepare("SELECT "+rowColumns+" FROM game_submissions s LEFT JOIN submission_publications p ON p.submission_id=s.id WHERE s.id=? AND s.intake_kind=?").bind(id,hosted?"owner_beta":"local_test").first<Row>();
@@ -60,7 +60,7 @@ async function publish(db:D1Database,id:string,hosted=false,decision?:{subject:s
  if(row.published_game)return show('<p>Already published.</p><a href="/games">View catalogue</a>',409);
  const d=JSON.parse(row.details_json) as Details;
  if(hosted&&row.submitted_by_account_id&&!await db.prepare("SELECT 1 FROM accounts WHERE id=? AND role='developer' AND disabled_at IS NULL AND email_verified_at IS NOT NULL").bind(row.submitted_by_account_id).first())return show("<p>The developer account is no longer eligible for publication.</p>",409);
- if(!submissionGenres.some(x=>x===d.genre)||!d.platforms.every(p=>submissionPlatforms.some(x=>x===p)))return show("<p>Invalid stored submission.</p>",400);
+ if(!submissionGenres.some(x=>x===d.genre)&&d.genre!=="Idle & Incremental"||!d.platforms.every(p=>submissionPlatforms.some(x=>x===p)))return show("<p>Invalid stored submission.</p>",400);
  const slugBase=row.title.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60).replace(/-$/,"")||"game";
  let gameId="review-"+id;
  let slug=slugBase;
@@ -78,7 +78,7 @@ async function publish(db:D1Database,id:string,hosted=false,decision?:{subject:s
  const {results:media}=await db.prepare("SELECT id,slot FROM submission_media WHERE submission_id=?").bind(id).all<{id:string;slot:string}>();
  const asset=(slot:string)=>{const found=media.find(m=>m.slot===slot);return found?"/review-media/"+found.id:null;};
  const screenshots=[1,2,3].map(n=>asset("screenshot_"+n)??d.screenshots[n-1]??"").filter(Boolean);
- const primary=categorySlug(d.genre),genres=[...new Set([d.genre,...d.additionalGenres])];
+ const primary=categorySlug(d.genre),genres=[...new Set([d.genre,...d.additionalGenres].map(name=>name==="Idle & Incremental"?"Other":name))];
  const period=/^\d{4}-\d{2}-\d{2}$/.test(d.releasePeriod)?d.releasePeriod:null;
  const stamp=new Date().toISOString();
  const statements=[

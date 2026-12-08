@@ -73,7 +73,7 @@ function gameRows(preview: boolean) {
     d.registration_required, d.guest_access, d.multiplayer_availability, d.platform_owned,
     d.developer, d.business_model, d.official_url, d.verified_release_date,
     (SELECT c.slug FROM categories c JOIN game_categories gc ON gc.category_id = c.id
-      WHERE gc.game_id = g.id ORDER BY CASE WHEN c.id = d.primary_category_id THEN 0 ELSE 1 END, c.name, c.slug LIMIT 1) AS primary_category,
+      WHERE gc.game_id = g.id AND c.slug <> 'idle-incremental' ORDER BY CASE WHEN c.id = d.primary_category_id THEN 0 ELSE 1 END, c.name, c.slug LIMIT 1) AS primary_category,
     COALESCE(d.published_at, g.created_at) AS listing_date
     FROM games g LEFT JOIN public_game_details d ON g.id = d.game_id
     ${preview ? "LEFT JOIN game_preview_details p ON g.id = p.game_id" : ""}`;
@@ -81,6 +81,7 @@ function gameRows(preview: boolean) {
 
 export function listCategories(db: D1Database) {
   return db.prepare(`SELECT slug, name FROM categories
+    WHERE slug <> 'idle-incremental'
     ORDER BY CASE slug
       WHEN 'sports' THEN 1 WHEN 'management' THEN 2 WHEN 'strategy' THEN 3
       WHEN 'simulation' THEN 4 WHEN 'rpg' THEN 5 WHEN 'multiplayer' THEN 6
@@ -88,7 +89,7 @@ export function listCategories(db: D1Database) {
 }
 
 export function findCategory(db: D1Database, slug: string) {
-  return db.prepare("SELECT slug, name FROM categories WHERE slug = ?").bind(slug).first<Category>();
+  return db.prepare("SELECT slug, name FROM categories WHERE slug = ? AND slug <> 'idle-incremental'").bind(slug).first<Category>();
 }
 
 const matchesKeyword = (description: string) => `(?1 = '' OR instr(lower(g.title), lower(?1)) > 0
@@ -142,7 +143,7 @@ export async function profileDetails(db: D1Database, preview: boolean, game: Gam
     db.prepare(`SELECT c.slug, c.name, CASE WHEN c.id = d.primary_category_id THEN 1 ELSE 0 END AS is_primary
       FROM categories c JOIN game_categories gc ON c.id = gc.category_id
       LEFT JOIN public_game_details d ON d.game_id = gc.game_id
-      WHERE gc.game_id = ? ORDER BY CASE WHEN c.id = d.primary_category_id THEN 1 ELSE 0 END DESC, c.name`).bind(game.id),
+      WHERE gc.game_id = ? AND c.slug <> 'idle-incremental' ORDER BY CASE WHEN c.id = d.primary_category_id THEN 1 ELSE 0 END DESC, c.name`).bind(game.id),
     db.prepare("SELECT code, name FROM game_languages WHERE game_id = ? ORDER BY name").bind(game.id),
     db.prepare(`${gameRows(preview)} WHERE ${visible(preview)} AND g.id <> ?1 AND EXISTS (
       SELECT 1 FROM game_categories gc JOIN game_categories target ON target.category_id = gc.category_id

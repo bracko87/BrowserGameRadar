@@ -133,6 +133,14 @@ test("responsive layout, keyboard access and navigation", { timeout: 180000 }, a
             }
             assert.ok(await page.locator(".hero-radar").isVisible());
             assert.ok(await page.locator("#recent .banner-art").first().isVisible());
+            assert.equal(await page.locator(".home-category-grid a").filter({hasText:"Idle & Incremental"}).count(),0);
+            const banners = await page.locator("#recent .home-game-banner").evaluateAll(items=>items.map(a=>({
+              height:a.getBoundingClientRect().height,
+              title:getComputedStyle(a.querySelector(".banner-title")).whiteSpace,
+              overflow:getComputedStyle(a.querySelector(".banner-title")).textOverflow,
+              rows:a.querySelector(".banner-copy").children.length
+            })));
+            assert.ok(banners.every(b=>b.height===75&&b.title==="nowrap"&&b.overflow==="ellipsis"&&b.rows===2));
 
             if (width === 1920 || width === 390) {
               await page.locator(".radar-sweep").evaluate(el => {

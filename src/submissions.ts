@@ -1,7 +1,7 @@
 import { escapeHtml, page } from "./pages";
 import { quota, notifyAdministrator, guestPage, type GuestConfig } from "./guest-intake";
 
-export const submissionGenres = ["Management","Sports","Simulation","Strategy","RPG","MMO","Action","Adventure","Racing","Puzzle","Idle & Incremental","Survival","Casual","Sandbox","Other"] as const;
+export const submissionGenres = ["Management","Sports","Simulation","Strategy","RPG","MMO","Action","Adventure","Racing","Puzzle","Survival","Casual","Sandbox","Other"] as const;
 export const submissionPlatforms = ["Browser","Windows PC","macOS","Linux","Android","iOS","PlayStation","Xbox","Nintendo Switch"] as const;
 export const submissionStatuses = ["Released","Early Access","Beta","Alpha","Coming Soon","In Development"] as const;
 export const submissionModels = ["Free to play","Free without purchases","One-time purchase","Subscription","Other"] as const;
