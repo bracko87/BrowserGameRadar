@@ -154,3 +154,6 @@ Vote and visitor regression cases added: signed-in and anonymous access, concurr
 
 ### Cover image guidance (2026-12-08)
 Submission form recommends a 1600 × 700 px (16:7) landscape cover, with important artwork and text centered for responsive homepage cropping. Applies to cover uploads and linked cover images. Existing 5 MB upload limit and compression behavior unchanged; recommendation is not a mandatory dimension validation. No database changes or production deployment.
+
+### Editorial redirect regression correction (2026-12-08)
+Owner supplied Windows test result: 18/19 passing; public-interface test failed with redirect count exceeded on Wrangler worker.fetch('/game-of-the-day'). The route returns the intended relative 301 Location '/#game-of-the-day'. Changed the regression to use native loopback HTTP fetch with redirect:'manual', assert the status and destination, and independently request the destination pathname with redirects disabled to verify HTTP 200 and the homepage anchor. No application behavior or database changes. Rerun targeted test and full suite before production release; runtime results pending.

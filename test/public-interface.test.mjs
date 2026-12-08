@@ -88,7 +88,18 @@ test("public catalog interface and publication isolation", { timeout: 90000 }, a
     assert.doesNotMatch(released, /Orbit Test 02/);
     assert.match(await html("/new-games/upcoming"), /Orbit Test 02[\s\S]*To be announced/);
     assert.match(await html("/new-games"), /Ordered by date added to the directory/);
-    const editorialRedirect=await worker.fetch("/game-of-the-day");assert.equal(editorialRedirect.status,301);assert.equal(editorialRedirect.headers.get("location"),"/#game-of-the-day");
+    // Use native HTTP fetch with manual redirects: Wrangler's convenience
+    // fetch wrapper may resolve a fragment-bearing relative redirect incorrectly.
+    const origin = "http://127.0.0.1:" + worker.port;
+    const editorialRedirect = await fetch(origin + "/game-of-the-day", { redirect: "manual" });
+    assert.equal(editorialRedirect.status, 301);
+    assert.equal(editorialRedirect.headers.get("location"), "/#game-of-the-day");
+    const destination = new URL(editorialRedirect.headers.get("location"), origin);
+    assert.equal(destination.pathname, "/");
+    assert.equal(destination.hash, "#game-of-the-day");
+    const landing = await fetch(destination.origin + destination.pathname + destination.search, { redirect: "manual" });
+    assert.equal(landing.status, 200);
+    assert.match(await landing.text(), /id="game-of-the-day"/);
 
     for (const [period, heading] of [["weekly", "Weekly rankings"], ["monthly", "Monthly rankings"],
       ["all-time", "All-time rankings"], ["category&category=strategy", "Strategy rankings"], ["winners", "Previous monthly winners"]]) {
