@@ -158,7 +158,7 @@ export async function editorialGames(db: D1Database, preview: boolean) {
   const { results } = await db.prepare(`${rows} JOIN editorial_picks e ON e.game_id = g.id
     WHERE ${visible(preview)} AND e.selected_on <= date('now') ORDER BY e.selected_on DESC LIMIT 12`).all<Game>();
   const current = results.find(game => game.selected_on === new Date().toISOString().slice(0, 10));
-  const fallback = preview && !current ? await db.prepare(`${gameRows(true)} WHERE p.editorial_pick = 1`).first<Game>() : null;
+  const fallback = current ? null : preview ? await db.prepare(`${gameRows(true)} WHERE p.editorial_pick = 1`).first<Game>() : await db.prepare(`${gameRows(false)} WHERE ${visible(false)} AND d.development_status='Released' AND g.slug IN ('tennis-legacy-rise-to-glory','tennis-legacy') AND EXISTS (SELECT 1 FROM submission_publications sp JOIN game_submissions s ON s.id=sp.submission_id WHERE sp.game_id=g.id AND s.intake_kind='owner_beta') ORDER BY d.published_at DESC LIMIT 1`).first<Game>();
   return { current: current ?? fallback, previous: results.filter(game => game !== current) };
 }
 

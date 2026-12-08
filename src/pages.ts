@@ -198,7 +198,7 @@ function editorialCarousel(pick: Game | null, featured: Game[]) {
       <div class="card-body">
         <p class="eyebrow">${gameLabel(game)}</p>
         <h3>${escapeHtml(game.title)}</h3>
-        <p>${escapeHtml(game.description)}</p>
+        <p>${escapeHtml(game.short_description ?? game.description)}</p>
         <div class="actions">${playLink(game)}<a class="button secondary" href="${gameHref(game)}">View Game ${arrow}</a></div>
       </div>
     </article>`).join("")}</div>
