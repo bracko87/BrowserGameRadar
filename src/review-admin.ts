@@ -60,7 +60,7 @@ async function publish(db:D1Database,id:string,hosted=false,decision?:{subject:s
  if(row.published_game)return show('<p>Already published.</p><a href="/games">View catalogue</a>',409);
  const d=JSON.parse(row.details_json) as Details;
  if(hosted&&row.submitted_by_account_id&&!await db.prepare("SELECT 1 FROM accounts WHERE id=? AND role='developer' AND disabled_at IS NULL AND email_verified_at IS NOT NULL").bind(row.submitted_by_account_id).first())return show("<p>The developer account is no longer eligible for publication.</p>",409);
- if(!submissionGenres.some(x=>x===d.genre)&&d.genre!=="Idle & Incremental"||!d.platforms.every(p=>submissionPlatforms.some(x=>x===p)))return show("<p>Invalid stored submission.</p>",400);
+ if((!submissionGenres.some(x=>x===d.genre)&&d.genre!=="Idle & Incremental")||!d.platforms.every(p=>submissionPlatforms.some(x=>x===p)))return show("<p>Invalid stored submission.</p>",400);
  const slugBase=row.title.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60).replace(/-$/,"")||"game";
  let gameId="review-"+id;
  let slug=slugBase;

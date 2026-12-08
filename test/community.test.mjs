@@ -31,6 +31,19 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.equal((await get("/account")).status,303);
  assert.equal((await get("/developer/submit")).status,303);
  assert.match(await text(get("/register")),/Verify your email once/);
+ for(const route of ["/login","/register"]){
+  const html=await text(get(route));
+  assert.match(html,/<div class="wrap auth-layout"><section class="auth-intro">[\s\S]*?<\/section><section class="card auth-card">/);
+ }
+ await pilot.withDatabase(async db=>{
+  await db.prepare("INSERT OR REPLACE INTO game_vote_totals(game_id,demo_only,total_votes) VALUES ('owner-tennis-legacy',1,842),('owner-airlinerra',1,1005)").run();
+ });
+ const home=await text(get("/"));
+ const ranking=home.match(/<section id="rankings">[\s\S]*?<\/section>/)?.[0]??"";
+ assert.match(ranking,/1,005 votes/);
+ assert.match(ranking,/<span class="banner-meta"><small class="banner-category">Simulation<\/small><small class="banner-votes">1,005 votes<\/small>/);
+ assert.doesNotMatch(ranking,/#1|#2|Sample votes/);
+ assert.match(await text(get("/rankings?period=all-time")),/Sample votes · local testing only/);
  assert.equal((await post("/register",{email:"bad@example.invalid"})).status,400);
  assert.equal((await post("/register",{email:"no@example.com"},"","https://other.invalid")).status,403);
  assert.equal((await get("/internal/admin-email-check")).status,404);

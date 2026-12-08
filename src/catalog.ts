@@ -46,7 +46,7 @@ export function catalogFilters(params: URLSearchParams, category?: string) {
   const page = params.get("page") ?? "";
   return {
     query: (params.get("q") ?? "").trim().slice(0, 80),
-    category: category ?? validKey("category"),
+    category: (category ?? validKey("category")) === "idle-incremental" ? "" : category ?? validKey("category"),
     language: validKey("language"),
     platform: platformOptions.some(([slug]) => slug === params.get("platform")) ? params.get("platform")! : "",
     status: ["In Development", "Alpha", "Beta", "Early Access", "Coming Soon"].includes(params.get("status") ?? "") ? params.get("status")! : "",
