@@ -45,13 +45,14 @@ function authView(title:string,description:string,form:string,footer:string,stat
 }
 const trap='<div hidden><label>Leave blank <input name="website_confirm" tabindex="-1" autocomplete="off"></label></div>';
 const remember='<label class="remember-control"><input type="checkbox" name="remember" value="yes" checked> Keep me signed in on this device</label>';
-const voteNext=(value:string|null|undefined)=>/^\/(?:$|games(?:\/[a-z0-9-]{1,80})?$|vote\/[a-z0-9-]{1,80}$|rankings$|new-games(?:\/(?:released|upcoming))?$|coming-soon$|categories\/[a-z0-9-]{1,80}$)/.test(value??"")?value!:"";
+export const voteNext=(value:string|null|undefined)=>/^\/(?:$|games(?:\/[a-z0-9-]{1,80})?$|vote\/[a-z0-9-]{1,80}$|rankings$|new-games(?:\/(?:released|upcoming))?$|coming-soon$|categories\/[a-z0-9-]{1,80}$)/.test(value??"")?value!:"";
 const nextField=(value:string)=>'<input type="hidden" name="next" value="'+escapeHtml(voteNext(value))+'">';
-function loginPage(register:boolean,recovery=false,next=""){
+export function googleButton(next="",link=false){return '<form class="google-auth-form" method="post" action="/auth/google/start">'+nextField(next)+(link?'<input type="hidden" name="link" value="yes">':"")+'<button class="button secondary google-auth-button" type="submit">'+(link?"Connect Google account":"Continue with Google")+'</button></form>';}
+function loginPage(register:boolean,recovery=false,next="",googleEnabled=false){
  const title=recovery?"Reset your password":register?"Create your account":"Welcome back";
  const desc=recovery?"Enter your account email. We will send a secure link if an account exists.":register?"Verify your email once, then choose a username and password.":"Sign in with your username or email and password.";
  const form='<form method="post" class="auth-form" action="'+(recovery?"/forgot-password":register?"/register":"/login")+'">'+nextField(next)+(register||recovery?'<label>Email address<input name="email" type="email" maxlength="254" autocomplete="email" required></label>':'<label>Username or email<input name="identifier" maxlength="254" autocomplete="username" required></label><label>Password<input name="password" type="password" maxlength="128" autocomplete="current-password" required></label>'+remember+'<a href="/forgot-password?next='+encodeURIComponent(voteNext(next))+'">Forgot password or need to set one?</a>')+trap+'<button class="button primary" type="submit">'+(recovery?"Send recovery link":register?"Verify email":"Sign in")+'</button></form>';
- return authView(title,desc,form,(register||recovery?'<a href="/login?next='+encodeURIComponent(voteNext(next))+'">Back to sign in</a>':'New here? <a href="/register?next='+encodeURIComponent(voteNext(next))+'">Create a free account</a>')+'<p><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>');
+ return authView(title,desc,form+(!recovery&&googleEnabled?'<p class="auth-divider">or</p>'+googleButton(next):""),(register||recovery?'<a href="/login?next='+encodeURIComponent(voteNext(next))+'">Back to sign in</a>':'New here? <a href="/register?next='+encodeURIComponent(voteNext(next))+'">Create a free account</a>')+'<p><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>');
 }
 type Credential={id:string;email:string;username:string|null;role:string;disabled_at:string|null;email_verified_at:string|null;password_salt:string;password_hash:string;password_iterations:number};
 const validUser=(v:string)=>/^[a-z0-9][a-z0-9_.-]{2,23}$/.test(v);
@@ -89,11 +90,11 @@ export async function credentialPreflight(request:Request,db:D1Database){
  }catch{return new Response("Account unavailable.",{status:503});}
 }
 export const hostedAuthPaths=new Set(["/register","/login","/forgot-password","/account/confirm","/logout"]);
-export async function hostedAuth(request:Request,db:D1Database,config:GuestConfig) {
+export async function hostedAuth(request:Request,db:D1Database,config:GuestConfig,googleEnabled=false) {
  const url=new URL(request.url),path=url.pathname;
  try {
   if(request.method==="GET"){
-   if(path==="/register"||path==="/login"||path==="/forgot-password")return loginPage(path==="/register",path==="/forgot-password",voteNext(url.searchParams.get("next")));
+   if(path==="/register"||path==="/login"||path==="/forgot-password")return loginPage(path==="/register",path==="/forgot-password",voteNext(url.searchParams.get("next")),googleEnabled);
    if(path==="/account/confirm"){
     const token=url.searchParams.get("token")??"";
     const link=/^[a-f0-9]{64}$/.test(token)?await db.prepare("SELECT email FROM account_email_links WHERE token_hash=? AND expires_at>?").bind(await receiptDigest(token),now()).first<{email:string}>():null;

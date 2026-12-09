@@ -30,7 +30,7 @@ const message=(text,status)=>new Response(text,{status,headers:{"Content-Type":"
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{Location:path,...(cookie?{"Set-Cookie":cookie}:{})}});
 const nextPath=value=>value==="/submit"?"/submit":"/review-admin";
 const userCookie="__Host-bgr-user";
-const userPost=new Set(["/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/review","/game/vote","/game/visit","/privacy/analytics","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request"]);
+const userPost=new Set(["/auth/google/start","/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/review","/game/vote","/game/visit","/privacy/analytics","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request"]);
 const cookie=(value,age)=>COOKIE+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+age;
 function validSession(request,password,now){
  const found=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+"="));
@@ -158,6 +158,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   if(visitorKey){headers.set("x-bgr-visitor-key",visitorKey);if(analyticsEnabled&&consent)headers.set("x-bgr-analytics-consent","yes");}
   const users=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(userCookie+"="));
   if(users.length===1&&/^__Host-bgr-user=[a-f0-9]{64}$/.test(users[0]))headers.set("cookie",users[0]);
+  if(path==="/auth/google/callback"){const states=cookieParts.filter(v=>v.startsWith("__Host-bgr-google="));if(states.length===1&&/^__Host-bgr-google=[a-f0-9]{64}$/.test(states[0]))headers.set("cookie",[headers.get("cookie"),states[0]].filter(Boolean).join("; "));}
   for(const name of ["accept","content-type"]){const v=request.headers.get(name);if(v)headers.set(name,v);}
   let body;
   if(request.method==="POST"){
@@ -192,13 +193,16 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    for(const name of ["set-cookie","www-authenticate","content-encoding","content-length","transfer-encoding","connection"])out.delete(name);
    const userSet=response.headers.get("set-cookie")??"";
    if(request.method==="POST"&&["/account/confirm","/login","/logout"].includes(path)&&response.status===303&&/^__Host-bgr-user=([a-f0-9]{64}|); Path=\/; Secure; HttpOnly; SameSite=Strict(?:; Max-Age=(604800|2592000|0))?$/.test(userSet))out.set("set-cookie",userSet);
-   if(newVisitor&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html"))out.set("set-cookie",newVisitor);
+   const googleStart=path==="/auth/google/start"&&request.method==="POST"&&response.status===303;
+   const googleCallback=path==="/auth/google/callback"&&request.method==="GET"&&response.status===200;
+   if(googleStart||googleCallback){for(const value of response.headers.getSetCookie()){if(googleStart&&/^__Host-bgr-google=[a-f0-9]{64}; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=600$/.test(value)||googleCallback&&(/^__Host-bgr-google=; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=0$/.test(value)||/^__Host-bgr-user=[a-f0-9]{64}; Path=\/; Secure; HttpOnly; SameSite=Strict$/.test(value)))out.append("set-cookie",value);}}
+   if(!googleCallback&&newVisitor&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html"))out.set("set-cookie",newVisitor);
    // Remove any legacy analytics cookie without touching authentication cookies.
-   if(!localVisitorTesting&&(!analyticsEnabled||!consent)&&request.method==="GET"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")&&(request.headers.get("cookie")??"").split(";").some(s=>s.trim().startsWith(visitorCookie+"=")))out.set("set-cookie",visitorCookie+"=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
+   if(!googleCallback&&!localVisitorTesting&&(!analyticsEnabled||!consent)&&request.method==="GET"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")&&(request.headers.get("cookie")??"").split(";").some(s=>s.trim().startsWith(visitorCookie+"=")))out.set("set-cookie",visitorCookie+"=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
    if(out.has("location")){
     const dest=new URL(out.get("location"),CANONICAL);
-    if(dest.origin!==CANONICAL&&dest.origin!==BACKEND)return secure(message("Invalid backend redirect",502));
-    out.set("location",dest.pathname+dest.search+dest.hash);
+    if(googleStart&&dest.origin==="https://accounts.google.com"&&dest.pathname==="/o/oauth2/v2/auth"&&!dest.username&&!dest.password&&!dest.hash){out.set("location",dest.href);}
+    else{if(dest.origin!==CANONICAL&&dest.origin!==BACKEND)return secure(message("Invalid backend redirect",502));out.set("location",dest.pathname+dest.search+dest.hash);}
    }
    if(owner&&(privateRoute||path==="/submit")&&response.headers.get("content-type")?.startsWith("text/html")){
     const html=await response.text();

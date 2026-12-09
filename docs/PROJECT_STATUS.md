@@ -249,3 +249,6 @@ Added an administrator-only date field and required reason for actual changes. M
 
 ### Account workspace and private profile (2026-12-09)
 Migration 0025 adds optional private profile fields and avatar; overview cards cover all account sections, remove redundant greeting/actions. Privacy page retains controller identity and links to the full legal address in Impressum. No deployment or runtime validation performed.
+
+### Google authentication (2026-12-09)
+Migration 0026 adds stable Google identities and one-time OAuth state. Google buttons are enabled only with canonical-origin backend credentials BGR_GOOGLE_CLIENT_ID and BGR_GOOGLE_CLIENT_SECRET. Create a Google Cloud web OAuth client for https://www.browsergameradar.com/auth/google/callback; configure consent screen and store both values as Cloudflare Worker secrets. Google code exchange, PKCE, one-time state and verified email; Gmail can reuse existing verified account; other existing emails require explicit link from Settings. No access tokens stored, no administrator privileges. No deployment or live provider test performed.

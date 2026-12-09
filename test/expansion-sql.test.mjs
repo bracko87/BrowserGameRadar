@@ -183,3 +183,13 @@ test("listing date corrections retain original timestamps and audit prior dates"
   assert.equal(db.prepare("SELECT published_at FROM public_game_details WHERE game_id='date-fixture'").get().published_at,"2026-12-09T12:00:00Z");
  }finally{db.close();}
 });
+
+test("private profiles and unique Google identities use existing account IDs",()=>{
+ const db=new DatabaseSync(":memory:");try{db.exec("PRAGMA foreign_keys=ON");for(const name of readdirSync(base).filter(n=>n.endsWith(".sql")).sort())db.exec(readFileSync(new URL(name,base),"utf8"));
+ for(const file of ["0025_account_profiles.sql","0026_google_auth.sql"])assert.equal(readFileSync(new URL(file,base),"utf8"),readFileSync(new URL(file,production),"utf8"));
+ const insert=db.prepare("INSERT INTO accounts(id,email,display_name,role,password_salt,password_hash,password_iterations,email_verified_at) VALUES (?,?,?,'developer',?,?,600000,'2026-12-09')");insert.run("g1","g1@gmail.com","Test","a".repeat(32),"b".repeat(64));insert.run("g2","g2@gmail.com","Test2","c".repeat(32),"d".repeat(64));
+ db.exec("INSERT INTO account_profiles(account_id,bio) VALUES ('g1','Private'); INSERT INTO google_identities(subject,account_id) VALUES ('google-subject','g1')");
+ assert.throws(()=>db.exec("INSERT INTO google_identities(subject,account_id) VALUES ('google-subject','g2')"));assert.throws(()=>db.exec("INSERT INTO google_identities(subject,account_id) VALUES ('different','g1')"));
+ db.exec("DELETE FROM accounts WHERE id='g1'");assert.equal(db.prepare("SELECT count(*) AS n FROM account_profiles").get().n,0);assert.equal(db.prepare("SELECT count(*) AS n FROM google_identities").get().n,0);
+ }finally{db.close();}
+});

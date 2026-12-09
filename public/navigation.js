@@ -443,3 +443,7 @@ document.addEventListener("submit",async event=>{
   inlineVotePending=false;
  }
 });
+
+// Complete Google sign-in from a same-origin document (Strict session cookie).
+const googleContinue=document.getElementById("google-auth-continue");
+if(googleContinue instanceof HTMLAnchorElement&&googleContinue.origin===location.origin)location.replace(googleContinue.href);

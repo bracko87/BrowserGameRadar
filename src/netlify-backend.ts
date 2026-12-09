@@ -1,6 +1,7 @@
 // Separate backend custom domain. No public SQL endpoint or Cloudflare API token.
 import worker from "./worker";
 import { awardPlatformPoints, platformPointsCron } from "./platform-points";
+import { googleConfigured, googleRoute, type GoogleEnv } from "./google-auth";
 import { recordVisitor, voteForGame } from "./voting";
 import { recordOutboundClick } from "./monitoring";
 import { sponsored } from "./marketplace";
@@ -28,7 +29,7 @@ async function equal(a:string,b:string) {
  let diff=0;for(let i=0;i<x.length;i++)diff|=x.charCodeAt(i)^y.charCodeAt(i);
  return diff===0;
 }
-type BackendEnv={DB:D1Database;BGR_GATEWAY_KEY?:string;BGR_ACCOUNTS_LIVE?:string;BGR_RELEASE_COMMIT?:string}&GuestEnv;
+type BackendEnv={DB:D1Database;BGR_GATEWAY_KEY?:string;BGR_ACCOUNTS_LIVE?:string;BGR_RELEASE_COMMIT?:string}&GuestEnv&GoogleEnv;
 export async function backendFetch(request:Request,env:BackendEnv,providerFetch:typeof fetch=(input,init)=>fetch(input,init), demoVotes=false) {
  const url=new URL(request.url);
  if(url.origin!=="https://api.browsergameradar.com")return secure(new Response("Not found",{status:404}));
@@ -40,7 +41,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
  const isOwner=request.headers.get("x-bgr-owner")==="1";
  if((route==="/review-admin"||route.startsWith("/admin-media/"))&&!isOwner)return secure(new Response("Owner login required",{status:403}));
  if(!["GET","HEAD","POST"].includes(request.method))return secure(new Response("Method not allowed",{status:405}));
- if(request.method==="POST"&&(request.headers.get("origin")!==canonical||!(["/submit","/review-admin","/verify-submission","/internal/admin-email-check","/internal/credential-preflight","/game/vote","/game/visit"].includes(route)||hostedAuthPaths.has(route)||communityPostPaths.has(route))))return secure(new Response("Request blocked",{status:403}));
+ if(request.method==="POST"&&(request.headers.get("origin")!==canonical||!(["/submit","/review-admin","/verify-submission","/internal/admin-email-check","/internal/credential-preflight","/game/vote","/game/visit","/auth/google/start"].includes(route)||hostedAuthPaths.has(route)||communityPostPaths.has(route))))return secure(new Response("Request blocked",{status:403}));
  const target=new URL(canonical);target.pathname=url.pathname;target.search=url.search;
  const headers=new Headers();
  for(const name of ["content-type","accept","content-length"]) {
@@ -51,6 +52,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
  // credential exists only on the server-to-server hop, never in the browser.
  if(isOwner)headers.set("authorization","Basic "+btoa("owner:"+key));
  const token=userSession(request);if(token)headers.set("cookie","__Host-bgr-user="+token);
+ if(route==="/auth/google/callback"){const parts=(request.headers.get("cookie")??"").split(";").map(v=>v.trim()).filter(v=>v.startsWith("__Host-bgr-google="));if(parts.length===1&&/^__Host-bgr-google=[a-f0-9]{64}$/.test(parts[0]))headers.set("cookie",[headers.get("cookie"),parts[0]].filter(Boolean).join("; "));}
  const internal=new Request(target.href,{method:request.method,headers,body:request.method==="POST"?request.body:null});
  try{
   const guest=guestConfig(env,request.headers.get("x-bgr-public-origin")??"",key,providerFetch);
@@ -63,6 +65,8 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   const live=env.BGR_ACCOUNTS_LIVE==="enabled"&&!!guest;
   if(route==="/internal/credential-preflight")return secure(live&&request.method==="POST"?await credentialPreflight(internal,env.DB):new Response("Not found",{status:404}));
   const account=live?await hostedAccount(internal,env.DB):null;
+  const googleEnabled=live&&googleConfigured(env,request.headers.get("x-bgr-public-origin")??"");
+  if(route==="/auth/google/start"||route==="/auth/google/callback")return secure(googleEnabled?await googleRoute(internal,env.DB,env,account,providerFetch):new Response("Google sign-in is not configured.",{status:503}));
   const visitorAnalytics=request.headers.get("x-bgr-analytics-enabled")==="1";
   if(route==="/game/visit"){
    if(request.method!=="POST")return secure(new Response(null,{status:405}));
@@ -71,8 +75,8 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   }
   if(route==="/game/vote")return secure(live?await voteForGame(internal,env.DB,account,demoVotes):new Response("Voting unavailable",{status:503}));
   if((demoVotes||visitorAnalytics&&request.headers.get("x-bgr-analytics-consent")==="yes")&&request.method==="GET"&&request.headers.has("x-bgr-visitor-key")){try{await recordVisitor(env.DB,request.headers.get("x-bgr-visitor-key")??"");}catch{ /* Analytics must not block browsing. */ }}
-  if(live&&guest&&hostedAuthPaths.has(route))return secure(await accountNavigation(await hostedAuth(internal,env.DB,guest),account));
-  if(live&&guest&&communityPaths.has(route))return secure(await accountNavigation(await communityRoute(internal,env.DB,account,guest),account));
+  if(live&&guest&&hostedAuthPaths.has(route))return secure(await accountNavigation(await hostedAuth(internal,env.DB,guest,googleEnabled),account));
+  if(live&&guest&&communityPaths.has(route))return secure(await accountNavigation(await communityRoute(internal,env.DB,account,guest,googleEnabled),account));
   if(route==="/review-admin")return secure(await hostedReviewAdmin(internal,env.DB,guest??undefined,demoVotes,visitorAnalytics));
   const privateMedia=/^\/admin-media\/([a-f0-9-]{36})$/.exec(route);
   if(privateMedia&&request.method==="GET")return secure(await privateReviewMedia(env.DB,privateMedia[1]));

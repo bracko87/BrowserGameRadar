@@ -233,3 +233,17 @@ test("inline vote response is forwarded without navigation",async()=>{
  const result=await gateway(req("/game/vote",{method:"POST",headers:{origin,accept:"application/json",cookie:"__Host-bgr-user="+"c".repeat(64)},body:new URLSearchParams({game:"tennis-legacy-rise-to-glory",return:"/"})}));
  assert.equal(result.status,200);assert.equal(result.headers.get("location"),null);assert.equal((await result.json()).status,"accepted");
 });
+
+test("Google redirect and cookies are confined to the OAuth routes",async()=>{
+ const state="a".repeat(64),session="b".repeat(64);
+ const gateway=createGateway(env,async(url,options)=>{
+  const path=new URL(url).pathname;
+  if(path==="/auth/google/start")return new Response(null,{status:303,headers:{Location:"https://accounts.google.com/o/oauth2/v2/auth?state="+state,"Set-Cookie":"__Host-bgr-google="+state+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=600"}});
+  if(path==="/auth/google/callback"){assert.match(options.headers.get("cookie"),new RegExp(state));const headers=new Headers({"Content-Type":"text/html"});headers.append("Set-Cookie","__Host-bgr-user="+session+"; Path=/; Secure; HttpOnly; SameSite=Strict");headers.append("Set-Cookie","__Host-bgr-google=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");return new Response("Continue",{headers});}
+  return new Response(null,{status:303,headers:{Location:"https://accounts.google.com/o/oauth2/v2/auth"}});
+ });
+ const start=await gateway(post("/auth/google/start",{}));assert.equal(start.status,303);assert.match(start.headers.get("location"),/^https:\/\/accounts.google.com\//);assert.match(start.headers.get("set-cookie"),/SameSite=Lax/);
+ const cb=await gateway(req("/auth/google/callback",{headers:{cookie:"__Host-bgr-google="+state}}));assert.equal(cb.status,200);assert.equal(cb.headers.getSetCookie().length,2);
+ assert.equal((await gateway(req("/games"))).status,502);
+ assert.equal((await gateway(post("/auth/google/start",{},"",origin,"https://other.invalid"))).status,403);
+});
