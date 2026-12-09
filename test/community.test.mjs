@@ -234,6 +234,14 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.equal(updated.status,303,await updated.text());
  const html=await text(get(profile));
  assert.match(html,/The game has been released/);
+ const reviewBody="A thoughtful short player review.";
+ assert.equal((await post("/game/review",{game:"community-test-game",operation:"save",body:reviewBody},reader)).status,303);
+ assert.doesNotMatch(await text(get(profile)),/A thoughtful short player review/);
+ const reviewQueue=await text(get("/review-admin?section=reviews",admin));
+ assert.match(reviewQueue,/A thoughtful short player review/);
+ const reviewId=reviewQueue.match(/name="id" value="([^"]+)"/)[1],reviewRevision=reviewQueue.match(/name="revision" value="([^"]+)"/)[1];
+ assert.equal((await post("/review-admin?section=reviews",{id:reviewId,revision:reviewRevision,action:"approve"},admin)).status,303);
+ assert.match(await text(get(profile)),/A thoughtful short player review/);
  assert.match(html,/Play Now/);
  assert.doesNotMatch(html,/developer@example.com/);
  const media=html.match(/src="(\/review-media\/[a-f0-9-]{36})"/)[1];

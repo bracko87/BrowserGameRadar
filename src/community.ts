@@ -1,5 +1,6 @@
 import { escapeHtml, page, homepage, profile, newsPage } from "./pages";
 import { gamePlatformPoints } from "./platform-points";
+import { reviewSection, submitReview } from "./player-reviews";
 import { catalogFilters, getGame, homepageGames, listCategories, profileDetails, rankingPageGames, type Game } from "./catalog";
 import { newsMember } from "./news-review";
 import { promotionPublic,promotionMember,advertisePublic,advertisingMember } from "./marketplace";
@@ -38,11 +39,8 @@ async function ownedGame(db:D1Database,a:HostedAccount,slug:string){
  const row=await db.prepare("SELECT g.id FROM games g JOIN game_owners o ON o.game_id=g.id JOIN public_game_details d ON d.game_id=g.id WHERE g.slug=? AND o.account_id=? AND "+visible).bind(slug,a.id).first();
  return row?getGame(db,false,slug):null;
 }
-function event(db:D1Database,gameId:string,kind:"release"|"update"|"news",message:string,newsId:string|null=null){
- return db.prepare("INSERT INTO game_activity(id,game_id,kind,message,created_at,news_id) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),gameId,kind,message,stamp(),newsId);
-}
 async function unreadCount(db:D1Database,a:HostedAccount){
- const r=await db.prepare("SELECT COUNT(*) AS n FROM game_activity e JOIN game_follows f ON f.game_id=e.game_id JOIN public_game_details d ON d.game_id=e.game_id LEFT JOIN account_preferences p ON p.account_id=f.account_id WHERE f.account_id=? AND "+visible+" AND e.created_at>=f.created_at AND e.created_at>COALESCE(p.notifications_read_at,'1970-01-01T00:00:00.000Z')").bind(a.id).first<{n:number}>();
+ const r=await db.prepare("SELECT COUNT(*) AS n FROM game_activity e JOIN public_game_details d ON d.game_id=e.game_id LEFT JOIN account_preferences p ON p.account_id=?1 WHERE "+visible+" AND (EXISTS(SELECT 1 FROM game_follows f WHERE f.account_id=?1 AND f.game_id=e.game_id AND e.created_at>=f.created_at) OR EXISTS(SELECT 1 FROM game_owners o WHERE o.account_id=?1 AND o.game_id=e.game_id AND (e.created_at>=o.verified_at OR e.message='Game listing published.')) OR (e.message='Game listing published.' AND EXISTS(SELECT 1 FROM submission_publications sp JOIN game_submissions s ON s.id=sp.submission_id WHERE sp.game_id=e.game_id AND s.submitted_by_account_id=?1 AND e.created_at>=s.created_at))) AND e.created_at>COALESCE(p.notifications_read_at,'1970-01-01T00:00:00.000Z')").bind(a.id).first<{n:number}>();
  return r?.n??0;
 }
 async function dashboard(db:D1Database,a:HostedAccount){
@@ -68,8 +66,8 @@ async function notifications(db:D1Database,a:HostedAccount,request:Request){
   await db.prepare("INSERT INTO account_preferences(account_id,notifications_read_at) VALUES (?,?) ON CONFLICT(account_id) DO UPDATE SET notifications_read_at=MAX(notifications_read_at,excluded.notifications_read_at)").bind(a.id,read).run();
   return go("/account/notifications");
  }
- const {results}=await db.prepare("SELECT e.message,e.kind,e.created_at,g.slug,g.title,CASE WHEN e.created_at>COALESCE(p.notifications_read_at,'1970-01-01T00:00:00.000Z') THEN 1 ELSE 0 END AS unread FROM game_activity e JOIN game_follows f ON f.game_id=e.game_id JOIN games g ON g.id=e.game_id JOIN public_game_details d ON d.game_id=g.id LEFT JOIN account_preferences p ON p.account_id=f.account_id WHERE f.account_id=? AND "+visible+" AND e.created_at>=f.created_at ORDER BY e.created_at DESC,e.id LIMIT 100").bind(a.id).all<{message:string;kind:string;created_at:string;slug:string;title:string;unread:number}>();
- return view("Notifications",'<p>Release changes and news from games you follow. These notifications are available in your account.</p>'+(results.length?'<form method="post" action="/account/notifications">'+hidden("read_through",results[0].created_at)+'<button class="button secondary" type="submit">Mark all as read</button></form>'+results.map(n=>'<article class="card info-panel"><p class="eyebrow">'+(n.unread?"New · ":"")+esc(n.kind)+' · '+esc(n.created_at.slice(0,10))+'</p><h2><a href="'+link(n.slug)+'">'+esc(n.title)+'</a></h2><p>'+esc(n.message)+'</p></article>').join(""):'<p>No notifications yet.</p>'));
+ const {results}=await db.prepare("SELECT e.message,e.kind,e.created_at,g.slug,g.title,CASE WHEN e.created_at>COALESCE(p.notifications_read_at,'1970-01-01T00:00:00.000Z') THEN 1 ELSE 0 END AS unread FROM game_activity e JOIN games g ON g.id=e.game_id JOIN public_game_details d ON d.game_id=g.id LEFT JOIN account_preferences p ON p.account_id=?1 WHERE "+visible+" AND (EXISTS(SELECT 1 FROM game_follows f WHERE f.account_id=?1 AND f.game_id=e.game_id AND e.created_at>=f.created_at) OR EXISTS(SELECT 1 FROM game_owners o WHERE o.account_id=?1 AND o.game_id=e.game_id AND (e.created_at>=o.verified_at OR e.message='Game listing published.')) OR (e.message='Game listing published.' AND EXISTS(SELECT 1 FROM submission_publications sp JOIN game_submissions s ON s.id=sp.submission_id WHERE sp.game_id=e.game_id AND s.submitted_by_account_id=?1 AND e.created_at>=s.created_at))) ORDER BY e.created_at DESC,e.id LIMIT 100").bind(a.id).all<{message:string;kind:string;created_at:string;slug:string;title:string;unread:number}>();
+ return view("Notifications",'<p>Notifications for games you follow or manage, including publication, release changes, approved news and listing updates. Follow a game to activate its notifications; unfollow to stop them.</p>'+(results.length?'<form method="post" action="/account/notifications">'+hidden("read_through",results[0].created_at)+'<button class="button secondary" type="submit">Mark all as read</button></form>'+results.map(n=>'<article class="card info-panel"><p class="eyebrow">'+(n.unread?"New · ":"")+esc(n.kind==='release'?'Release':n.kind==='news'?'News':'Game update')+' · '+esc(n.created_at.slice(0,10))+'</p><h2><a href="'+link(n.slug)+'">'+esc(n.title)+'</a></h2><p>'+esc(n.message)+'</p></article>').join(""):'<p>No notifications yet.</p>'));
 }
 function gameMedia(game:Game){
  try{return JSON.parse(game.media_links_json??"{}") as {screenshots?:string[];logoUrl?:string;coverUrl?:string;videoUrl?:string;storeUrl?:string;languages?:string;modes?:string[]};}catch{return {};}
@@ -103,14 +101,12 @@ async function editGame(db:D1Database,a:HostedAccount,request:Request){
  }
  const screenshots=[1,2,3].map(n=>asset("screenshot_"+n)||newScreens[n-1]||((media.screenshots?.[n-1]??"").startsWith("/review-media/")?media.screenshots![n-1]:"")).filter(Boolean);
  const date=/^\d{4}-\d{2}-\d{2}$/.test(period)?period:null;
- const changed=status!==game.development_status||period!==(game.release_period??game.planned_release_date??"");
  steps.push(db.prepare("UPDATE public_game_details SET short_description=?,description=?,development_status=?,upcoming=?,planned_release_date=?,release_period=?,media_links_json=?,artwork=?,logo=?,verified_release_date=CASE WHEN ?='Released' THEN verified_release_date ELSE NULL END WHERE game_id=? AND EXISTS(SELECT 1 FROM game_owners WHERE game_id=? AND account_id=?)").bind(short,description,status,status==="Released"?0:1,status==="Released"?null:date,period||null,JSON.stringify({...media,videoUrl:video,logoUrl:logo,coverUrl:cover,screenshots}),asset("cover")||cover||game.artwork,asset("logo")||logo||game.logo,status,game.id,game.id,a.id));
- steps.push(event(db,game.id,changed?"release":"update",changed?"Release information updated: "+status+(period?" ("+period+")":""):"Game information and media updated."));
  await db.batch(steps);
  return go(link(slug));
 }
-export const communityPaths=new Set(["/account","/developer","/developer/games","/developer/submit","/developer/edit","/developer/news","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request","/account/following","/account/likes","/account/notifications","/account/settings","/game/reaction"]);
-export const communityPostPaths=new Set(["/developer/submit","/developer/edit","/developer/news","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request","/account/notifications","/account/settings","/game/reaction"]);
+export const communityPaths=new Set(["/account","/developer","/developer/games","/developer/submit","/developer/edit","/developer/news","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request","/account/following","/account/likes","/account/notifications","/account/settings","/game/reaction","/game/review"]);
+export const communityPostPaths=new Set(["/developer/submit","/developer/edit","/developer/news","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request","/account/notifications","/account/settings","/game/reaction","/game/review"]);
 export async function communityRoute(request:Request,db:D1Database,account:HostedAccount|null,config:GuestConfig){
  const path=new URL(request.url).pathname;
  if(!account)return request.method==="GET"?go("/login"):hostedMessage("Login required","Sign in to your account first.",401);
@@ -135,6 +131,7 @@ export async function communityRoute(request:Request,db:D1Database,account:Hoste
    if(/[\r\n\t]/.test(name))throw new InvalidSubmission("Enter a single-line display name.");
    await db.prepare("UPDATE accounts SET display_name=? WHERE id=?").bind(name,account.id).run();return go("/account");
   }
+  if(path==="/game/review")return await submitReview(db,account,request);
   if(path==="/game/reaction"&&request.method==="POST"){
    const form=await readForm(request),slug=field(form,"game",80),kind=field(form,"kind",10),operation=field(form,"operation",10);
    if(!slugPattern.test(slug)||!["follow","like"].includes(kind)||!["add","remove"].includes(operation))return fail("Invalid game action.");
@@ -173,8 +170,8 @@ export async function communityPublic(request:Request,db:D1Database,account:Host
  const game=await getGame(db,false,match[1]);if(!game)return null;
  const [details,latest,counts]=await Promise.all([profileDetails(db,false,game),latestNews(db,game.id,5),db.prepare("SELECT (SELECT COUNT(*) FROM game_likes WHERE game_id=?) AS likes,(SELECT COUNT(*) FROM game_follows WHERE game_id=?) AS follows,(SELECT COUNT(*) FROM game_likes WHERE game_id=? AND account_id=?) AS liked,(SELECT COUNT(*) FROM game_follows WHERE game_id=? AND account_id=?) AS followed").bind(game.id,game.id,game.id,account?.id??"",game.id,account?.id??"").first<{likes:number;follows:number;liked:number;followed:number}>()]);
  const action=(kind:string,active:boolean,label:string)=>'<form method="post" action="/game/reaction">'+hidden("game",game.slug)+hidden("kind",kind)+hidden("operation",active?"remove":"add")+'<button class="button secondary" type="submit">'+label+'</button></form>';
- const social='<p>'+ (counts?.follows??0)+' followers · '+(counts?.likes??0)+' likes</p>'+(account?'<div class="community-actions">'+action("follow",!!counts?.followed,counts?.followed?"Unfollow":"Follow game")+action("like",!!counts?.liked,counts?.liked?"Unlike":"Like game")+'</div><p>Follow to receive release and news updates in your account.</p>':'<p><a href="/login">Sign in</a> or <a href="/register">create an account</a> to follow or like this game.</p>');
- return profile(game,details,{social,news:newsCards(latest,true),awards:await profileAwards(db,game.id),platformPoints:game.development_status==="Released"?await gamePlatformPoints(db,game.id):undefined,voteStatus:url.searchParams.get("vote")??undefined});
+ const social='<p>'+ (counts?.follows??0)+' followers · '+(counts?.likes??0)+' likes</p>'+(account?'<div class="community-actions">'+action("follow",!!counts?.followed,counts?.followed?"Unfollow":"Follow game")+action("like",!!counts?.liked,counts?.liked?"Unlike":"Like game")+'</div><p>Follow to receive notifications about publication, releases, news and listing changes.</p>':'<p><a href="/login">Sign in</a> or <a href="/register">create an account</a> to follow or like this game.</p>');
+ return profile(game,details,{social,news:newsCards(latest,true),awards:await profileAwards(db,game.id),reviews:await reviewSection(db,game,account),platformPoints:game.development_status==="Released"?await gamePlatformPoints(db,game.id):undefined,voteStatus:url.searchParams.get("vote")??undefined});
 }
 export async function accountNavigation(response:Response,account:HostedAccount|null){
  if(!account||!response.headers.get("content-type")?.startsWith("text/html"))return response;

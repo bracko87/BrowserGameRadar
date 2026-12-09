@@ -30,7 +30,7 @@ const message=(text,status)=>new Response(text,{status,headers:{"Content-Type":"
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{Location:path,...(cookie?{"Set-Cookie":cookie}:{})}});
 const nextPath=value=>value==="/submit"?"/submit":"/review-admin";
 const userCookie="__Host-bgr-user";
-const userPost=new Set(["/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/vote","/game/visit","/privacy/analytics","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request"]);
+const userPost=new Set(["/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/review","/game/vote","/game/visit","/privacy/analytics","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request"]);
 const cookie=(value,age)=>COOKIE+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+age;
 function validSession(request,password,now){
  const found=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+"="));

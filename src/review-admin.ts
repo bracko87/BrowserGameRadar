@@ -1,6 +1,7 @@
 import { escapeHtml, page } from "./pages";
 import { adminEditGame, adminPublishedGames } from "./admin-game-edit";
 import { newsAdmin } from "./news-review";
+import { reviewsAdmin } from "./player-reviews";
 import { promotionAdmin,advertisingAdmin } from "./marketplace";
 import { awardsAdmin,voteKit } from "./annual-awards";
 import { adminScreen } from "./admin-layout";
@@ -131,6 +132,7 @@ export async function hostedReviewAdmin(request:Request,db:D1Database,config?:Gu
   if(request.method!=="GET"&&request.method!=="POST")return screen("<p>Method not allowed.</p>",405,true);
   if(request.method==="POST"&&request.headers.get("origin")!==new URL(request.url).origin)return screen("<p>Request blocked.</p>",403,true);
   if(params.get("section")==="monitoring")return await monitoringAdmin(db,request,demo,analyticsEnabled);
+  if(params.get("section")==="reviews")return await reviewsAdmin(db,request);
   if(params.get("section")==="news")return await newsAdmin(request,db,config);
   if(params.get("section")==="promotion")return await promotionAdmin(db,request);
   if(params.get("section")==="ads")return await advertisingAdmin(db,request);

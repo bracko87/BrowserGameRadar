@@ -370,7 +370,7 @@ function dateText(game: Game, scope: Scope) {
   return `Listed <time datetime="${date}">${date}</time>`;
 }
 
-export function profile(game: Game, details: { categories: Category[]; languages: GameLanguage[]; related: Game[]; platforms: GamePlatform[] }, community?:{social:string;news:string;awards?:string;platformPoints?:number;voteStatus?:string}) {
+export function profile(game: Game, details: { categories: Category[]; languages: GameLanguage[]; related: Game[]; platforms: GamePlatform[] }, community?:{social:string;news:string;reviews?:string;awards?:string;platformPoints?:number;voteStatus?:string}) {
   const website = officialWebsite(game);
   const label = gameLabel(game);
   return page(game.title, `<div class="wrap interior profile">
@@ -407,10 +407,10 @@ export function profile(game: Game, details: { categories: Category[]; languages
       <section class="card info-panel"><h2>Voting and rankings</h2>${community ? '<p>Each verified account can cast one vote per UTC day across the entire portal.</p>'+voteFeedback(community.voteStatus)+voteControl(game,false,gameHref(game))+' ' : '<p>Voting is unavailable in this preview.</p>'}<a href="/rankings">Browse rankings</a></section>
       <section class="card info-panel"><h2>Follow this game</h2>${community?.social??'<p>Get release date changes and developer updates after account features open.</p><a href="/register">Account information</a>'}</section>
       <section class="card info-panel"><h2>Game news and updates</h2>${community?.news??'<p>No developer announcements are published yet.</p>'}<a href="/news">All news</a></section>
-      <section class="card info-panel"><h2>Player reviews</h2><p>Reviews will be available after the review and moderation workflow is ready.</p></section>
+      <section id="player-reviews" class="card info-panel"><h2>Player reviews</h2>${community?.reviews??'<p>Reviews are unavailable in this preview.</p>'}</section>
     </div>
     ${mediaGallery(game)}
-    <section><div class="section-head"><h2>Related games</h2></div>
+    <section><div class="section-head"><h2>Related games</h2></div><p class="section-note">Based on shared genres, prioritizing primary genre and matching platforms.</p>
       ${details.related.length ? listingRows(details.related,!!community,gameHref(game)) : '<p class="card empty">No related games are listed yet.</p>'}
     </section>
   </div>`);

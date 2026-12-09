@@ -145,10 +145,14 @@ export async function profileDetails(db: D1Database, preview: boolean, game: Gam
       LEFT JOIN public_game_details d ON d.game_id = gc.game_id
       WHERE gc.game_id = ? AND c.slug <> 'idle-incremental' ORDER BY CASE WHEN c.id = d.primary_category_id THEN 1 ELSE 0 END DESC, c.name`).bind(game.id),
     db.prepare("SELECT code, name FROM game_languages WHERE game_id = ? ORDER BY name").bind(game.id),
-    db.prepare(`${gameRows(preview)} WHERE ${visible(preview)} AND g.id <> ?1 AND EXISTS (
-      SELECT 1 FROM game_categories gc JOIN game_categories target ON target.category_id = gc.category_id
-      WHERE gc.game_id = g.id AND target.game_id = ?1
-    ) ORDER BY g.title COLLATE NOCASE, g.slug LIMIT 4`).bind(game.id),
+    db.prepare(`${gameRows(preview)} WHERE ${visible(preview)} AND g.id <> ?1 AND ${preview?"1=1":"d.development_status='Released'"} AND EXISTS (
+      SELECT 1 FROM game_categories gc JOIN game_categories target ON target.category_id = gc.category_id JOIN categories c ON c.id=gc.category_id
+      WHERE gc.game_id = g.id AND target.game_id = ?1 AND c.slug NOT IN ('other','idle-incremental')
+    ) ORDER BY
+      CASE WHEN d.primary_category_id=(SELECT primary_category_id FROM public_game_details WHERE game_id=?1) THEN 1 ELSE 0 END DESC,
+      (SELECT COUNT(*) FROM game_categories gc JOIN game_categories target ON target.category_id=gc.category_id JOIN categories c ON c.id=gc.category_id WHERE gc.game_id=g.id AND target.game_id=?1 AND c.slug NOT IN ('other','idle-incremental')) DESC,
+      (SELECT COUNT(*) FROM game_platforms gp JOIN game_platforms target ON target.platform_slug=gp.platform_slug WHERE gp.game_id=g.id AND target.game_id=?1) DESC,
+      g.title COLLATE NOCASE, g.slug LIMIT 4`).bind(game.id),
     db.prepare("SELECT p.slug, p.name FROM platforms p JOIN game_platforms gp ON gp.platform_slug = p.slug WHERE gp.game_id = ? ORDER BY p.name").bind(game.id),
   ]);
   return { categories: categories.results as Category[], languages: languages.results as GameLanguage[], related: related.results as Game[], platforms: platforms.results as GamePlatform[] };

@@ -492,3 +492,11 @@ p { overflow-wrap: anywhere; }
 .card, .catalog-results > div, .home-game-banner {
   box-shadow: 0 2px 8px rgba(17, 27, 42, .045);
 }
+
+/* Profile links remain identifiable by colour and keyboard focus, without underlines. */
+.profile a,.profile a:hover,.profile a:focus-visible{text-decoration:none}
+.profile a:not(.button):hover{color:var(--action-hover)}
+.player-review{padding:.75rem 0;border-bottom:1px solid var(--border)}
+.player-review time{font-size:.8rem;color:var(--muted);margin-left:.35rem}
+.player-review p{margin-top:.3rem;overflow-wrap:anywhere}
+.player-review-form{margin-top:1rem}
