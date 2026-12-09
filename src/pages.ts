@@ -228,7 +228,8 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
         ${radar}
       </div>
     </section>
-    <div class="wrap home-content">
+    <div class="home-content">
+      <div class="wrap home-spotlight">
       ${voteFeedback(voteStatus)}
       <div class="spotlight">
         <section id="game-of-the-day">
@@ -240,11 +241,15 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
           ${ranking(games.ranked, categories,false)}
         </section>
       </div>
+      </div>
       <section id="categories">
+        <div class="wrap">
         <div class="section-head"><h2>Browse by Category</h2></div>
         <ul class="category-grid home-category-grid">${categories.map(category => `<li><a href="${categoryHref(category)}">${escapeHtml(category.name)}</a></li>`).join("")}</ul>
+        </div>
       </section>
-      <div class="discovery-grid">
+      <div class="home-discovery-band">
+      <div class="wrap discovery-grid">
         <section id="recent">
           <div class="section-head"><h2>Recently Added Games</h2><a href="/new-games">All recent games ${arrow}</a></div>
           ${games.recent.length ? homeGameBanners(games.recent, categories,false,voteEnabled) : '<p class="card empty">New listings will appear here when the catalog opens.</p>'}
@@ -254,6 +259,8 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
           ${games.comingSoon.length ? homeGameBanners(games.comingSoon, categories,false,voteEnabled) : '<p class="card empty">No games in development are listed yet.</p>'}
         </section>
       </div>
+      </div>
+      <div class="wrap home-lower">
       <aside class="ad-slots" aria-label="Advertising placement previews">
         <div><p class="eyebrow">Advertisement</p><h3>Premium homepage banner</h3><p>Available advertising position. No active campaign.</p><a href="/advertise">Advertising information ${arrow}</a></div>
         <div><p class="eyebrow">Sponsored placement</p><h3>Sponsored game placement</h3><p><a href="/advertise">Advertising information ${arrow}</a></p></div>
@@ -262,6 +269,7 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
         <div class="section-head"><h2>Latest Game News</h2><a href="/news">All news ${arrow}</a></div>
         ${communityNews??news("h3")}
       </section>
+      </div>
     </div>`);
 }
 

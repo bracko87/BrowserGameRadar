@@ -79,6 +79,24 @@ test("responsive layout, keyboard access and navigation", { timeout: 180000 }, a
             assert.deepEqual(await footerLinks.evaluateAll(links=>links.map(a=>getComputedStyle(a).textDecorationLine)),Array(6).fill("none"));
             await footerLinks.first().hover();
             assert.equal(await footerLinks.first().evaluate(a=>getComputedStyle(a).textDecorationLine),"none");
+            const language=page.locator(".site-footer .language");
+            assert.equal(await language.evaluate(a=>getComputedStyle(a).textDecorationLine),"none");
+            await language.hover();
+            assert.equal(await language.evaluate(a=>getComputedStyle(a).textDecorationLine),"none");
+            const bands=await page.evaluate(()=>{
+              const categories=document.querySelector("#categories"),discovery=document.querySelector(".home-discovery-band");
+              const hero=document.querySelector(".hero"),lower=document.querySelector(".home-lower");
+              const footer=document.querySelector(".footer-inner");
+              const fullWidth=el=>{const r=el.getBoundingClientRect();return Math.abs(r.left)<=1&&Math.abs(r.right-document.documentElement.clientWidth)<=1;};
+              const aligned=el=>{const r=el.getBoundingClientRect(),f=footer.getBoundingClientRect();return Math.abs(r.left-f.left)<=1&&Math.abs(r.right-f.right)<=1;};
+              return {categoryFull:fullWidth(categories),discoveryFull:fullWidth(discovery),
+                darkMatch:getComputedStyle(categories).backgroundImage===getComputedStyle(hero).backgroundImage,
+                headingWhite:getComputedStyle(categories.querySelector("h2")).color==="rgb(255, 255, 255)",
+                discoveryWhite:getComputedStyle(discovery).backgroundColor==="rgb(255, 255, 255)",
+                aligned:aligned(categories.querySelector(".wrap"))&&aligned(discovery.querySelector(".wrap"))&&aligned(lower),
+                adsOutside:!discovery.contains(document.querySelector(".ad-slots"))&&lower.contains(document.querySelector(".ad-slots"))};
+            });
+            assert.deepEqual(bands,{categoryFull:true,discoveryFull:true,darkMatch:true,headingWhite:true,discoveryWhite:true,aligned:true,adsOutside:true});
             const issues = await page.evaluate(() => {
               const found = [];
               const visible = (el) => el.checkVisibility() && el.getClientRects().length > 0;

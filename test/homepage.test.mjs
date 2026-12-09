@@ -47,6 +47,9 @@ test("homepage, navigation and local catalog", async (t) => {
     assert.doesNotMatch(html, /Browse by Platform|id="directory"|Pause radar/);
     assert.doesNotMatch(html, /By date added to the directory|Newly Published Games|All categories →/);
     assert.match(html, /home-category-grid/);
+    assert.match(html, /<section id="categories">\s*<div class="wrap">/);
+    assert.match(html, /<div class="home-discovery-band">\s*<div class="wrap discovery-grid">[\s\S]*?<section id="recent">[\s\S]*?<section id="coming-soon">/);
+    assert.match(html, /<div class="wrap home-lower">\s*<aside class="ad-slots"/);
     assert.doesNotMatch(html, /category=idle-incremental|Idle &amp; Incremental/);
     assert.match(html, /class="banner-title"/);
     assert.match(html, /class="banner-meta"/);
