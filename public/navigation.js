@@ -366,3 +366,79 @@ function recordOfficialLinkClick(event){
 }
 document.addEventListener("click",recordOfficialLinkClick);
 document.addEventListener("auxclick",recordOfficialLinkClick);
+
+
+// Direct voting: one explicit click, same page, no confirmation navigation.
+// The server alone determines eligibility, identity and the daily limit.
+let inlineVotePending=false;
+function showVoteNotice(message,signIn=false){
+ let notice=document.getElementById("vote-notice");
+ if(!notice){
+  notice=document.createElement("aside");
+  notice.id="vote-notice";
+  notice.className="vote-notice";
+  notice.setAttribute("role","status");
+  notice.setAttribute("aria-live","polite");
+  document.body.append(notice);
+ }
+ const content=document.createElement("span");content.textContent=message;
+ notice.replaceChildren(content);
+ if(signIn){
+  const login=document.createElement("a");
+  login.href="/login?next="+encodeURIComponent(location.pathname);
+  login.textContent="Sign in to vote";
+  notice.append(login);
+ }
+ const dismiss=document.createElement("button");
+ dismiss.type="button";dismiss.textContent="×";dismiss.setAttribute("aria-label","Dismiss vote message");
+ dismiss.addEventListener("click",()=>notice.remove());
+ notice.append(dismiss);
+}
+async function refreshHomeVoteTotals(){
+ if(!document.querySelector("#rankings .home-ranking"))return;
+ try{
+  const response=await fetch(location.href,{headers:{accept:"text/html"},credentials:"same-origin",redirect:"error",cache:"no-store"});
+  if(!response.ok)return;
+  const doc=new DOMParser().parseFromString(await response.text(),"text/html");
+  for(const selector of ["#rankings .home-ranking",".hero-activity"]){
+   const current=document.querySelector(selector),updated=doc.querySelector(selector);
+   if(current&&updated)current.replaceWith(document.importNode(updated,true));
+  }
+ }catch{/* Vote is already committed; leave confirmation visible. */}
+}
+document.addEventListener("submit",async event=>{
+ const form=event.target;
+ if(!(form instanceof HTMLFormElement)||!form.matches("form[data-inline-vote]"))return;
+ event.preventDefault();
+ if(inlineVotePending)return;
+ inlineVotePending=true;
+ const buttons=[...document.querySelectorAll('form[data-inline-vote] button[type="submit"]')];
+ const previous=buttons.map(b=>b.disabled);
+ const clicked=form.querySelector('button[type="submit"]'),body=new URLSearchParams(new FormData(form));
+ for(const b of buttons)b.disabled=true;
+ let used=false;
+ try{
+  const response=await fetch("/game/vote",{method:"POST",headers:{accept:"application/json"},body,credentials:"same-origin",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
+  const data=await response.json();
+  if(response.status===401&&data.status==="signin"){showVoteNotice("Sign in to cast your vote.",true);return;}
+  if(response.ok&&data.status==="accepted"){
+   used=true;
+   showVoteNotice("Thanks! Your vote has been counted.");
+   for(const b of buttons){
+    b.title="You have used your daily vote. Voting resets at midnight UTC.";
+    if(b.form?.elements.namedItem("game")?.value===body.get("game"))b.textContent="Voted";
+   }
+   await refreshHomeVoteTotals();
+  }else if(response.status===409&&data.status==="already"){
+   used=true;
+   showVoteNotice("You have already used your one vote today. Voting resets at midnight UTC.");
+   for(const b of buttons)b.title="You have used your daily vote.";
+  }else if(data.status==="unavailable"||data.status==="missing"){
+   showVoteNotice("Voting is unavailable for this game.");
+  }else showVoteNotice("Your vote could not be confirmed. Please try again.");
+ }catch{showVoteNotice("Your vote could not be confirmed. Please try again.");}
+ finally{
+  if(!used)buttons.forEach((b,i)=>b.disabled=previous[i]);
+  inlineVotePending=false;
+ }
+});

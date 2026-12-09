@@ -448,3 +448,14 @@ p { overflow-wrap: anywhere; }
 .profile-actions{align-items:center}.profile-actions .muted{margin:0}
 @media(max-width:680px){.home-game-banner .banner-category{font-size:.73rem}.home-game-banner .banner-votes{font-size:.73rem}.banner-vote{padding-inline:6px}}
 @media(forced-colors:active){.home-game-banner .banner-title::after{display:none}.banner-vote{border:1px solid ButtonText}}
+
+/* Direct vote controls and nonblocking status feedback. */
+.inline-vote-form{display:inline-flex;align-items:center;margin:0;flex:none}
+.banner-meta .inline-vote-form{position:relative;z-index:2}
+.listing-rows .inline-vote-form{margin-left:auto}
+.inline-vote-form button{cursor:pointer}
+.inline-vote-form button:disabled,.vote-not-open:disabled{cursor:default;opacity:.65}
+.vote-notice{position:fixed;z-index:100;right:18px;bottom:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:min(440px,calc(100vw - 36px));padding:14px 16px;border:1px solid #a9c8b7;border-radius:10px;background:#fff;color:#20382c;box-shadow:0 6px 24px #102f2440;font-size:.9rem}
+.vote-notice span{flex:1;min-width:0}
+.vote-notice a{font-weight:700;white-space:nowrap}
+.vote-notice button{background:transparent;color:inherit;border:0;font:inherit;font-size:1.2rem;padding:0 5px;cursor:pointer}

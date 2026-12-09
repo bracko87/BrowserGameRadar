@@ -210,3 +210,23 @@ test("outbound clicks require consent, signed daily cookie and ordinary browser 
  assert.equal(calls.at(-1).headers.get("x-bgr-outbound-key"),first);
  assert.equal(calls.length,3);
 });
+
+
+test("administrator configuration error is distinct from ordinary member access",async()=>{
+ for(const bad of [undefined,"short"," leading-spaces-are-invalid","trailing-newline-is-invalid\n"]){
+  const gateway=createGateway({...env,BGR_OWNER_PASSWORD:bad},async()=>new Response("public page"));
+  const owner=await gateway(req("/owner-login"));
+  assert.equal(owner.status,503);
+  assert.match(await owner.text(),/Owner login is not configured/);
+  assert.equal((await gateway(req("/"))).status,200);
+ }
+});
+test("inline vote response is forwarded without navigation",async()=>{
+ const gateway=createGateway(env,async(url,options)=>{
+  assert.equal(new URL(url).pathname,"/game/vote");
+  assert.equal(options.headers.get("accept"),"application/json");
+  return Response.json({status:"accepted",message:"Thanks! Your vote has been counted."});
+ });
+ const result=await gateway(req("/game/vote",{method:"POST",headers:{origin,accept:"application/json",cookie:"__Host-bgr-user="+"c".repeat(64)},body:new URLSearchParams({game:"tennis-legacy-rise-to-glory",return:"/"})}));
+ assert.equal(result.status,200);assert.equal(result.headers.get("location"),null);assert.equal((await result.json()).status,"accepted");
+});

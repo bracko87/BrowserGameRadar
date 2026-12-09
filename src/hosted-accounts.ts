@@ -45,7 +45,7 @@ function authView(title:string,description:string,form:string,footer:string,stat
 }
 const trap='<div hidden><label>Leave blank <input name="website_confirm" tabindex="-1" autocomplete="off"></label></div>';
 const remember='<label class="remember-control"><input type="checkbox" name="remember" value="yes" checked> Keep me signed in on this device</label>';
-const voteNext=(value:string|null|undefined)=>/^\/vote\/[a-z0-9-]{1,80}$/.test(value??"")?value!:"";
+const voteNext=(value:string|null|undefined)=>/^\/(?:$|games(?:\/[a-z0-9-]{1,80})?$|vote\/[a-z0-9-]{1,80}$|rankings$|new-games(?:\/(?:released|upcoming))?$|coming-soon$|categories\/[a-z0-9-]{1,80}$)/.test(value??"")?value!:"";
 const nextField=(value:string)=>'<input type="hidden" name="next" value="'+escapeHtml(voteNext(value))+'">';
 function loginPage(register:boolean,recovery=false,next=""){
  const title=recovery?"Reset your password":register?"Create your account":"Welcome back";

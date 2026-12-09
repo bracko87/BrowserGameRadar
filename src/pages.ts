@@ -136,10 +136,15 @@ function gameLabel(game: Game) {
 }
 
 // Link to the existing confirmation page; never cast a vote on GET.
-function voteLink(game:Game,compact=false){
+export function voteControl(game:Game,compact=false,back="/"){
   const eligible=game.development_status==="Released"&&game.website_verification_status==="verified";
-  const label=eligible?"Vote for "+game.title:"Voting availability for "+game.title;
-  return '<a class="'+(compact?"banner-vote":"button primary game-vote-link")+(eligible?"":" vote-not-open")+'" href="/vote/'+escapeHtml(encodeURIComponent(game.slug))+'" aria-label="'+escapeHtml(label)+'"'+(eligible?'':' title="Voting opens when the game is released and verified"')+'>Vote</a>';
+  const style=compact?"banner-vote":"button primary game-vote-link vote-button";
+  const label=escapeHtml((eligible?"Vote for ":"Voting unavailable for ")+game.title);
+  if(!eligible)return '<button type="button" class="'+style+' vote-not-open" aria-label="'+label+'" title="Voting opens when the game is released and verified" disabled>Vote</button>';
+  return '<form class="inline-vote-form" data-inline-vote method="post" action="/game/vote"><input type="hidden" name="game" value="'+escapeHtml(game.slug)+'"><input type="hidden" name="return" value="'+escapeHtml(back)+'"><button class="'+style+'" type="submit" aria-label="'+label+'">Vote</button></form>';
+}
+export function voteFeedback(status?:string){
+ return status==="accepted"?'<p class="vote-feedback" role="status">Thanks! Your vote has been counted.</p>':status==="already"?'<p class="vote-feedback" role="status">You have already used your one vote today. Voting resets at midnight UTC.</p>':"";
 }
 export function gameCard(game: Game, showDetails = false, voteReturn?: string, listingDate?: string, voteEnabled=false) {
   const website = showDetails ? officialWebsite(game) : null;
@@ -151,7 +156,7 @@ export function gameCard(game: Game, showDetails = false, voteReturn?: string, l
       <h3><a href="${gameHref(game)}">${escapeHtml(game.title)}</a></h3>
       <p>${escapeHtml(game.short_description ?? game.description)}</p>
       ${showDetails ? `<div class="game-meta"><span>${escapeHtml(game.business_model ?? "Business model unavailable")}</span></div>
-        ${listingDate ? `<p class="listing-date">${listingDate}</p>` : ""}<div class="game-card-actions"><a href="${gameHref(game)}">View profile</a>${website ? `<a data-outbound-game="${escapeHtml(game.slug)}" href="${escapeHtml(website)}" rel="external">Official website</a>` : ""}${voteReturn && game.development_status==="Released" && game.website_verification_status==="verified" ? `<form method="post" action="/game/vote"><input type="hidden" name="game" value="${escapeHtml(game.slug)}"><input type="hidden" name="return" value="${escapeHtml(voteReturn)}"><button class="button primary vote-button" type="submit" aria-label="Vote for ${escapeHtml(game.title)}">Vote</button></form>` : voteReturn ? voteLink(game) : ""}</div>` : voteEnabled ? '<div class="game-card-actions">'+voteLink(game)+'</div>' : ""}
+        ${listingDate ? `<p class="listing-date">${listingDate}</p>` : ""}<div class="game-card-actions"><a href="${gameHref(game)}">View profile</a>${website ? `<a data-outbound-game="${escapeHtml(game.slug)}" href="${escapeHtml(website)}" rel="external">Official website</a>` : ""}${voteReturn ? voteControl(game,false,voteReturn) : ""}</div>` : voteEnabled ? '<div class="game-card-actions">'+voteControl(game)+'</div>' : ""}
     </div>
   </article>`;
 }
@@ -163,14 +168,14 @@ function searchInput(query: string, id: "site-search" | "search" | "preview-sear
     </div>`;
 }
 
-export function homeGameBanners(games: Game[], categories: Category[], ranked = false, voteEnabled=false) {
+export function homeGameBanners(games: Game[], categories: Category[], ranked = false, voteEnabled=false,back="/") {
   const tag = ranked ? "ol" : "ul";
   return `<${tag} class="home-game-banners${ranked ? " ranked-banners" : ""}">${games.map(game => {
     const category = categories.find(item => item.slug === game.primary_category)?.name ?? "Uncategorized";
     const votes = ranked ? (game as RankedGame).total_votes : null;
     return `<li><div class="home-game-banner">
       ${image(game, "banner-art")}
-      <span class="banner-copy"><a class="banner-title" href="${gameHref(game)}" title="${escapeHtml(game.title)}">${escapeHtml(game.title)}</a><span class="banner-meta"><small class="banner-category">${escapeHtml(category)}${ranked && (game as RankedGame).ranking_month ? " · "+escapeHtml((game as RankedGame).ranking_month!) : ""}</small>${votes === null ? "" : `<small class="banner-votes">${new Intl.NumberFormat(english.tag).format(votes)} votes</small>`}${voteEnabled ? voteLink(game,true) : ""}</span></span>
+      <div class="banner-copy"><a class="banner-title" href="${gameHref(game)}" title="${escapeHtml(game.title)}">${escapeHtml(game.title)}</a><div class="banner-meta"><small class="banner-category">${escapeHtml(category)}${ranked && (game as RankedGame).ranking_month ? " · "+escapeHtml((game as RankedGame).ranking_month!) : ""}</small>${votes === null ? "" : `<small class="banner-votes">${new Intl.NumberFormat(english.tag).format(votes)} ${votes===1?"vote":"votes"}</small>`}${voteEnabled ? voteControl(game,true,back) : ""}</div></div>
     </div></li>`;
   }).join("")}</${tag}>`;
 }
@@ -191,7 +196,7 @@ function editorialCarousel(pick: Game | null, featured: Game[], voteEnabled=fals
         <p class="eyebrow">${gameLabel(game)}</p>
         <h3>${escapeHtml(game.title)}</h3>
         <p>${escapeHtml(game.short_description ?? game.description)}</p>
-        <div class="actions">${playLink(game)}<a class="button secondary" href="${gameHref(game)}">View Game ${arrow}</a>${voteEnabled ? voteLink(game) : ""}</div>
+        <div class="actions">${playLink(game)}<a class="button secondary" href="${gameHref(game)}">View Game ${arrow}</a>${voteEnabled ? voteControl(game) : ""}</div>
       </div>
     </article>`).join("")}</div>
     ${slides.length > 1 ? `<div class="carousel-controls" hidden>
@@ -202,10 +207,10 @@ function editorialCarousel(pick: Game | null, featured: Game[], voteEnabled=fals
   </div>`;
 }
 
-function listingRows(games: Game[],voteEnabled=false) {
+function listingRows(games: Game[],voteEnabled=false,back="/") {
   return `<ul class="card listing-rows">${games.map(game => `<li>
     ${image(game, "listing-thumb")}
-    <span><a href="${gameHref(game)}">${escapeHtml(game.title)}</a><small>${gameLabel(game)}</small></span>${voteEnabled ? voteLink(game,true) : ""}
+    <span><a href="${gameHref(game)}">${escapeHtml(game.title)}</a><small>${gameLabel(game)}</small></span>${voteEnabled ? voteControl(game,true,back) : ""}
   </li>`).join("")}</ul>`;
 }
 
@@ -217,7 +222,7 @@ function news(heading: "h2" | "h3") {
 </article>`;
 }
 
-export function homepage(categories: Category[], games: Awaited<ReturnType<typeof import("./catalog").homepageGames>>, communityNews?:string, stats?:{visitors:number|null;total:number;today:number},voteEnabled=false) {
+export function homepage(categories: Category[], games: Awaited<ReturnType<typeof import("./catalog").homepageGames>>, communityNews?:string, stats?:{visitors:number|null;total:number;today:number},voteEnabled=false,voteStatus?:string) {
   return page("", `
     <section class="hero">
       <div class="wrap hero-inner">
@@ -236,6 +241,7 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
       </div>
     </section>
     <div class="wrap home-content">
+      ${voteFeedback(voteStatus)}
       <div class="spotlight">
         <section id="game-of-the-day">
           <div class="section-head"><h2>Game of the Day</h2><span class="tag">Editorial selection</span></div>
@@ -243,7 +249,7 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
         </section>
         <section id="rankings">
           <div class="section-head"><h2>Top Games</h2><a href="/rankings?period=all-time">All rankings ${arrow}</a></div>
-          ${ranking(games.ranked, categories,voteEnabled)}
+          ${ranking(games.ranked, categories,false)}
         </section>
       </div>
       <section id="categories">
@@ -310,7 +316,7 @@ export function directory(
   return page(title, `<div class="wrap interior">
     <h1>${escapeHtml(title)}</h1>
     <p>${scopeCopy}</p>
-    ${options.voteStatus==="accepted"?'<p class="vote-feedback" role="status">Thanks! Your vote has been counted.</p>':options.voteStatus==="already"?'<p class="vote-feedback" role="status">You have already used your one vote today. Voting resets at midnight UTC.</p>':""}
+    ${voteFeedback(options.voteStatus)}
     <form class="card catalog-filter" action="${escapeHtml(path)}" role="search" aria-label="Filter games">
       ${searchInput(query, "search", "Filter games by keyword")}
       ${category ? "" : `<label class="sr-only" for="category">Category</label>
@@ -372,7 +378,7 @@ function dateText(game: Game, scope: Scope) {
   return `Listed <time datetime="${date}">${date}</time>`;
 }
 
-export function profile(game: Game, details: { categories: Category[]; languages: GameLanguage[]; related: Game[]; platforms: GamePlatform[] }, community?:{social:string;news:string;awards?:string}) {
+export function profile(game: Game, details: { categories: Category[]; languages: GameLanguage[]; related: Game[]; platforms: GamePlatform[] }, community?:{social:string;news:string;awards?:string;voteStatus?:string}) {
   const website = officialWebsite(game);
   const label = gameLabel(game);
   return page(game.title, `<div class="wrap interior profile">
@@ -401,18 +407,18 @@ export function profile(game: Game, details: { categories: Category[]; languages
           <dt>Official website</dt><dd>${website ? `<a data-outbound-game="${escapeHtml(game.slug)}" href="${escapeHtml(website)}" rel="external">${escapeHtml(new URL(website).hostname)}</a>` : "Unavailable"}</dd>
         </dl>
         <ul class="pills" aria-label="Game categories">${details.categories.map(category => `<li><a href="${categoryHref(category)}">${category.is_primary ? "Primary: " : ""}${escapeHtml(category.name)}</a></li>`).join("")}</ul>
-        <div class="actions profile-actions">${playLink(game) || '<p class="muted">No play link is available for this listing.</p>'}${community ? voteLink(game) : ""}</div>
+        <div class="actions profile-actions">${playLink(game) || '<p class="muted">No play link is available for this listing.</p>'}</div>
       </div>
     </article>
     <div class="public-panels">
-      <section class="card info-panel"><h2>Voting and rankings</h2>${community ? '<p>Each verified account can cast one vote per UTC day across the entire portal.</p>'+voteLink(game)+' ' : '<p>Voting is unavailable in this preview.</p>'}<a href="/rankings">Browse rankings</a></section>
+      <section class="card info-panel"><h2>Voting and rankings</h2>${community ? '<p>Each verified account can cast one vote per UTC day across the entire portal.</p>'+voteFeedback(community.voteStatus)+voteControl(game,false,gameHref(game))+' ' : '<p>Voting is unavailable in this preview.</p>'}<a href="/rankings">Browse rankings</a></section>
       <section class="card info-panel"><h2>Follow this game</h2>${community?.social??'<p>Get release date changes and developer updates after account features open.</p><a href="/register">Account information</a>'}</section>
       <section class="card info-panel"><h2>Game news and updates</h2>${community?.news??'<p>No developer announcements are published yet.</p>'}<a href="/news">All news</a></section>
       <section class="card info-panel"><h2>Player reviews</h2><p>Reviews will be available after the review and moderation workflow is ready.</p></section>
     </div>
     ${mediaGallery(game)}
     <section><div class="section-head"><h2>Related games</h2></div>
-      ${details.related.length ? listingRows(details.related,!!community) : '<p class="card empty">No related games are listed yet.</p>'}
+      ${details.related.length ? listingRows(details.related,!!community,gameHref(game)) : '<p class="card empty">No related games are listed yet.</p>'}
     </section>
   </div>`);
 }

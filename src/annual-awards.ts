@@ -1,4 +1,5 @@
 import { adminScreen } from "./admin-layout";
+import { voteControl } from "./pages";
 import { field, go, type HostedAccount } from "./hosted-accounts";
 import { readForm } from "./submissions";
 import { getGame } from "./catalog";
@@ -70,5 +71,5 @@ export async function voteLanding(db:D1Database,request:Request,a:HostedAccount|
  if(!g)return fail("Game not found.",404);
  const path="/vote/"+encodeURIComponent(slug),eligibleGame=g.development_status==="Released"&&g.website_verification_status==="verified";
  const used=a?await db.prepare("SELECT g.title FROM game_vote_events v JOIN games g ON g.id=v.game_id WHERE v.account_id=? AND v.vote_day=date('now') AND v.demo_only=? LIMIT 1").bind(a.id,demo?1:0).first<{title:string}>():null;
- return screen("Vote for "+g.title,'<section class="card info-panel market-card">'+cover(g.artwork)+'<div class="market-copy"><h2><a href="/games/'+esc(g.slug)+'">'+esc(g.title)+'</a></h2><p>'+esc(g.short_description??g.description)+'</p><p>One vote per verified account per day across the entire portal. Resets at midnight UTC.</p>'+(u.searchParams.get("vote")==="accepted"?'<p role="status">Thanks! Your vote has been counted.</p>':'')+(used?'<p role="status">You already voted today for '+esc(used.title)+'. Come back tomorrow.</p>':!eligibleGame?'<p>Voting opens when the game is released and verified.</p>':a?startForm("/game/vote")+hidden("game",slug)+hidden("return",path)+button("Confirm vote")+'</form>':'<p><a class="button primary" href="/login?next='+encodeURIComponent(path)+'">Sign in to vote</a> <a class="button secondary" href="/register?next='+encodeURIComponent(path)+'">Register</a></p>')+'</div></section>'+voteKit(slug));
+ return screen("Vote for "+g.title,'<section class="card info-panel market-card">'+cover(g.artwork)+'<div class="market-copy"><h2><a href="/games/'+esc(g.slug)+'">'+esc(g.title)+'</a></h2><p>'+esc(g.short_description??g.description)+'</p><p>One vote per verified account per day across the entire portal. Resets at midnight UTC.</p>'+(u.searchParams.get("vote")==="accepted"?'<p role="status">Thanks! Your vote has been counted.</p>':'')+(used?'<p role="status">You already voted today for '+esc(used.title)+'. Come back tomorrow.</p>':!eligibleGame?'<p>Voting opens when the game is released and verified.</p>':a?voteControl(g,false,path):'<p><a class="button primary" href="/login?next='+encodeURIComponent(path)+'">Sign in to vote</a> <a class="button secondary" href="/register?next='+encodeURIComponent(path)+'">Register</a></p>')+'</div></section>'+voteKit(slug));
 }

@@ -2,18 +2,22 @@ import { getGame } from "./catalog";
 import { go, type HostedAccount } from "./hosted-accounts";
 
 export async function voteForGame(request:Request,db:D1Database,account:HostedAccount|null,demoVotes:boolean) {
- if(request.method!=="POST")return new Response("Method not allowed",{status:405});
- if(!account)return go("/login");
- if(!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return new Response("Invalid vote",{status:400});
- const raw=await request.text();if(raw.length>2048)return new Response("Invalid vote",{status:400});
+ const inline=(request.headers.get("accept")??"").split(",").some(v=>v.trim().split(";")[0]==="application/json");
+ const reply=(status:string,message:string,code:number)=>Response.json({status,message},{status:code,headers:{"Cache-Control":"no-store"}});
+ const failure=(status:string,message:string,code:number)=>inline?reply(status,message,code):new Response(message,{status:code});
+ if(request.method!=="POST")return failure("invalid","Method not allowed",405);
+ if(!account)return inline?reply("signin","Sign in to cast your vote.",401):go("/login");
+ if(!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return failure("invalid","Invalid vote",400);
+ const raw=await request.text();if(raw.length>2048)return failure("invalid","Invalid vote",400);
  const form=new URLSearchParams(raw),slug=form.get("game")??"";
- if(form.getAll("game").length!==1||!/^[a-z0-9-]{1,80}$/.test(slug))return new Response("Invalid game",{status:400});
- const game=await getGame(db,false,slug);if(!game)return new Response("Game not found",{status:404});
- if(game.development_status!=="Released"||game.website_verification_status!=="verified")return new Response("Voting is available only for released, verified games.",{status:409});
+ if(form.getAll("game").length!==1||!/^[a-z0-9-]{1,80}$/.test(slug))return failure("invalid","Invalid game",400);
+ const game=await getGame(db,false,slug);if(!game)return failure("missing","Game not found",404);
+ if(game.development_status!=="Released"||game.website_verification_status!=="verified")return failure("unavailable","Voting is available only for released, verified games.",409);
  const result=await db.prepare("INSERT INTO game_vote_events(game_id,account_id,vote_day,demo_only) SELECT g.id,a.id,date('now'),? FROM games g JOIN public_game_details d ON d.game_id=g.id JOIN accounts a ON a.id=? WHERE g.id=? AND d.listing_status='published' AND d.development_status='Released' AND d.website_verification_status='verified' AND d.published_at IS NOT NULL AND d.published_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now') AND a.disabled_at IS NULL AND a.email_verified_at IS NOT NULL AND a.role IN ('player','developer') ON CONFLICT DO NOTHING").bind(demoVotes?1:0,account.id,game.id).run();
+ if(inline)return result.meta.changes?reply("accepted","Thanks! Your vote has been counted.",200):reply("already","You have already used your one vote today. Voting resets at midnight UTC.",409);
  const back=form.get("return")??"/games";
  const target=new URL("https://www.browsergameradar.com/games");
- try{const u=new URL(back,target);if(u.origin===target.origin&&/^\/(games|new-games(?:\/(?:released|upcoming))?|coming-soon|categories\/[a-z0-9-]+|vote\/[a-z0-9-]+)$/.test(u.pathname)){target.pathname=u.pathname;target.search=u.search;}}catch{}
+ try{const u=new URL(back,target);if(u.origin===target.origin&&/^\/(?:$|games(?:\/[a-z0-9-]{1,80})?$|rankings$|new-games(?:\/(?:released|upcoming))?$|coming-soon$|categories\/[a-z0-9-]{1,80}$|vote\/[a-z0-9-]{1,80}$)/.test(u.pathname)){target.pathname=u.pathname;target.search=u.search;}}catch{}
  target.searchParams.set("vote",result.meta.changes?"accepted":"already");
  return go(target.pathname+target.search);
 }
