@@ -366,8 +366,9 @@ function dateText(game: Game, scope: Scope) {
     if (!date && game.release_period) return `Planned release ${escapeHtml(game.release_period)}`;
     return date ? `Planned release <time datetime="${escapeHtml(date)}">${escapeHtml(date)}</time>` : "To be announced";
   }
-  const date = escapeHtml(game.listing_date.slice(0, 10));
-  return `Listed <time datetime="${date}">${date}</time>`;
+  const original=game.listing_date.slice(0,10), shown=game.corrected_listing_date??original;
+  const date=escapeHtml(shown);
+  return `Listed${shown!==original?" (corrected)":""} <time datetime="${date}">${date}</time>`;
 }
 
 export function profile(game: Game, details: { categories: Category[]; languages: GameLanguage[]; related: Game[]; platforms: GamePlatform[] }, community?:{social:string;news:string;reviews?:string;awards?:string;platformPoints?:number;voteStatus?:string}) {
@@ -395,7 +396,7 @@ export function profile(game: Game, details: { categories: Category[]; languages
           <dt>Supported languages</dt><dd>${escapeHtml(details.languages.map(language => language.name).join(", ") || "Unavailable")}</dd>
           <dt>Release date</dt><dd>${game.verified_release_date ? `<time datetime="${escapeHtml(game.verified_release_date)}">${escapeHtml(game.verified_release_date)}</time> (verified)` : "Not verified"}</dd>
           <dt>Website verification</dt><dd>${game.website_verification_status === "verified" ? `Verified${game.last_verified_at ? ` on ${escapeHtml(game.last_verified_at.slice(0, 10))}` : ""}` : "Pending"}</dd>
-          <dt>Listing date</dt><dd>${escapeHtml(game.listing_date.slice(0, 10))}</dd>
+          <dt>Listing date${game.corrected_listing_date&&game.corrected_listing_date!==game.listing_date.slice(0,10)?" (corrected)":""}</dt><dd>${escapeHtml(game.corrected_listing_date??game.listing_date.slice(0,10))}</dd>
           ${community?.platformPoints!==undefined?`<dt>Platform points</dt><dd><strong>${community.platformPoints.toLocaleString("en")}</strong> <small>(Random daily awards, not player votes or a popularity measure.)</small></dd>`:""}
           <dt>Official website</dt><dd>${website ? `<a data-outbound-game="${escapeHtml(game.slug)}" href="${escapeHtml(website)}" rel="external">${escapeHtml(new URL(website).hostname)}</a>` : "Unavailable"}</dd>
         </dl>

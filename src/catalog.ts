@@ -23,6 +23,7 @@ export interface Game {
   official_url: string | null;
   verified_release_date: string | null;
   listing_date: string;
+  corrected_listing_date?: string | null;
   selected_on?: string;
   release_period: string | null;
   media_links_json: string | null;
@@ -74,7 +75,8 @@ function gameRows(preview: boolean) {
     d.developer, d.business_model, d.official_url, d.verified_release_date,
     (SELECT c.slug FROM categories c JOIN game_categories gc ON gc.category_id = c.id
       WHERE gc.game_id = g.id AND c.slug <> 'idle-incremental' ORDER BY CASE WHEN c.id = d.primary_category_id THEN 0 ELSE 1 END, c.name, c.slug LIMIT 1) AS primary_category,
-    COALESCE(d.published_at, g.created_at) AS listing_date
+    COALESCE(d.published_at, g.created_at) AS listing_date,
+    (SELECT lc.corrected_date FROM listing_date_corrections lc WHERE lc.game_id=g.id ORDER BY lc.id DESC LIMIT 1) AS corrected_listing_date
     FROM games g LEFT JOIN public_game_details d ON g.id = d.game_id
     ${preview ? "LEFT JOIN game_preview_details p ON g.id = p.game_id" : ""}`;
 }

@@ -162,3 +162,24 @@ test("profile community migration records real changes and returns five latest a
   assert.throws(()=>db.exec("UPDATE player_reviews SET body='' WHERE id='reviewer-1'"));
  }finally{db.close();}
 });
+
+test("listing date corrections retain original timestamps and audit prior dates",()=>{
+ const db=new DatabaseSync(":memory:");
+ try{
+  db.exec("PRAGMA foreign_keys=ON");
+  for(const name of readdirSync(base).filter(n=>n.endsWith(".sql")).sort())db.exec(readFileSync(new URL(name,base),"utf8"));
+  const file="0024_listing_date_corrections.sql";
+  assert.equal(readFileSync(new URL(file,base),"utf8"),readFileSync(new URL(file,production),"utf8"));
+  db.exec("INSERT INTO games(id,slug,title) VALUES ('date-fixture','date-fixture','Date fixture'); INSERT INTO public_game_details(game_id,description,development_status,listing_status,published_at) VALUES ('date-fixture','Fixture','Released','published','2026-12-09T12:00:00Z')");
+  const insert=db.prepare("INSERT INTO listing_date_corrections(game_id,previous_date,corrected_date,reason) VALUES ('date-fixture',?,?,?)");
+  assert.throws(()=>insert.run("2026-12-09","2026-11-31","Invalid date"));
+  assert.throws(()=>insert.run("2026-12-09","2026-11-20"," "));
+  insert.run("2026-12-09","2026-11-20","Verified correction");
+  db.exec("INSERT INTO platform_point_runs(award_day) VALUES ('2026-12-09')");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM platform_point_daily WHERE game_id='date-fixture'").get().n,0);
+  insert.run("2026-11-20","2026-12-09","Restore original date");
+  assert.equal(db.prepare("SELECT corrected_date FROM listing_date_corrections WHERE game_id='date-fixture' ORDER BY id DESC LIMIT 1").get().corrected_date,"2026-12-09");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM listing_date_corrections WHERE game_id='date-fixture'").get().n,2);
+  assert.equal(db.prepare("SELECT published_at FROM public_game_details WHERE game_id='date-fixture'").get().published_at,"2026-12-09T12:00:00Z");
+ }finally{db.close();}
+});

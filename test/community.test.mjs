@@ -299,6 +299,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.equal((await get(adminEdit,reader)).status,303);
  const editPage=await text(get(adminEdit,admin));
  assert.match(editPage,/Edit Airlinerra/);assert.match(editPage,/1600 × 700 px/);
+ assert.match(editPage,/name="listing_date"[^>]*value="2026-12-06"/);
  const changes=new FormData();
  for(const [k,v] of Object.entries({title:"Airlinerra",developer:"Next Quest Studio",short_description:"Admin updated short text",description:"Administrator updated the published catalogue.",category:"simulation",additional_category:"management",platform:"browser",status:"In Development",model:"",release_period:"",official_url:"",store_url:"",video_url:""}))changes.append(k,v);
  changes.append("upload_cover",new Blob([png],{type:"image/png"}),"admin-cover.png");
@@ -306,11 +307,21 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  changes.set("remove_cover","yes");
  assert.equal((await post(adminEdit,changes,reader)).status,401);
  assert.equal((await post(adminEdit,changes,admin,"https://other.invalid")).status,403);
+ // Date corrections are administrator-only, validated, reasoned, and audited.
+ changes.set("listing_date","2999-01-01");changes.set("listing_date_reason","Fixture correction");
+ assert.equal((await post(adminEdit,changes,admin)).status,400);
+ changes.set("listing_date","2026-11-31");assert.equal((await post(adminEdit,changes,admin)).status,400);
+ changes.set("listing_date","2026-11-20");changes.delete("listing_date_reason");assert.equal((await post(adminEdit,changes,admin)).status,400);
+ changes.set("listing_date_reason","Correct verified fixture listing date");assert.equal((await post(adminEdit,changes,reader)).status,401);
  const saved=await post(adminEdit,changes,admin);
  assert.equal(saved.status,303,await saved.text());
  assert.match(await text(get(saved.headers.get("location"),admin)),/Game changes saved successfully/);
  const edited=await text(get("/games/airlinerra"));
  assert.match(edited,/Administrator updated the published catalogue/);
+ assert.match(edited,/Listing date \(corrected\)<\/dt><dd>2026-11-20/);
+ assert.match(await text(get(adminEdit,admin)),/Correct verified fixture listing date/);
+ await pilot.withDatabase(async db=>{const row=await db.prepare("SELECT published_at FROM public_game_details WHERE game_id=?").bind("owner-airlinerra").first();assert.equal(row.published_at,"2026-12-06T00:00:00Z");assert.equal((await db.prepare("SELECT count(*) AS n FROM listing_date_corrections WHERE game_id=?").bind("owner-airlinerra").first()).n,1);});
+ changes.delete("listing_date");changes.delete("listing_date_reason");
  const adminMedia=edited.match(/src="(\/review-media\/[a-f0-9-]{36})"/)[1];
  assert.equal((await get(adminMedia)).headers.get("content-type"),"image/png");
  changes.delete("upload_cover");
