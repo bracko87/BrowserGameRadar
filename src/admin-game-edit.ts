@@ -1,4 +1,5 @@
-import { escapeHtml as esc, page } from "./pages";
+import { escapeHtml as esc } from "./pages";
+import { adminScreen } from "./admin-layout";
 import { catalogFilters, getGame, listCategories, listGames, platformOptions, profileDetails, type Game } from "./catalog";
 import { InvalidSubmission, submissionInput, submissionModels, submissionStatuses } from "./submissions";
 import { field } from "./hosted-accounts";
@@ -6,7 +7,7 @@ import { field } from "./hosted-accounts";
 const slots=["logo","cover","screenshot_1","screenshot_2","screenshot_3"] as const;
 const editPath=(slug:string)=>"/review-admin?game="+encodeURIComponent(slug);
 const publicPath=(slug:string)=>"/games/"+encodeURIComponent(slug);
-const screen=(title:string,html:string,status=200)=>page(title,'<div class="wrap interior"><h1>'+esc(title)+'</h1><p><a href="/review-admin">Submission queue</a> · <a href="/review-admin?section=games">Manage published games</a></p>'+html+'</div>',status);
+const screen=(title:string,html:string,status=200)=>adminScreen(title,"games",html,status);
 const input=(label:string,name:string,value:string,max:number,required=false,type="text")=>'<label>'+esc(label)+'<input type="'+type+'" name="'+name+'" value="'+esc(value)+'" maxlength="'+max+'"'+(required?' required':'')+'></label>';
 const area=(label:string,name:string,value:string,max:number,required=false)=>'<label>'+esc(label)+'<textarea name="'+name+'" rows="5" maxlength="'+max+'"'+(required?' required':'')+'>'+esc(value)+'</textarea><small data-count="'+name+'"></small></label>';
 const option=(value:string,label:string,selected:boolean)=>'<option value="'+esc(value)+'"'+(selected?' selected':'')+'>'+esc(label)+'</option>';

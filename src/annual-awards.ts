@@ -1,7 +1,8 @@
+import { adminScreen } from "./admin-layout";
 import { field, go, type HostedAccount } from "./hosted-accounts";
 import { readForm } from "./submissions";
 import { getGame } from "./catalog";
-import { esc, now, day, visible, eligible, screen, fail, input, area, hidden, button, startForm, adminNav, cover } from "./expansion-common";
+import { esc, now, day, visible, eligible, screen, fail, input, area, hidden, button, startForm, cover } from "./expansion-common";
 const labels={community:"Game of the Year",editor:"Editor's Choice",rookie:"Rookie of the Year",free:"Best Free-to-Play Game"} as const;
 type Category=keyof typeof labels;
 const categories=Object.keys(labels) as Category[];
@@ -57,7 +58,7 @@ export async function awardsAdmin(db:D1Database,request:Request,demo=false){
   await db.batch(steps);return go(path);
  }
  const last=Number(day().slice(0,4))-1;
- return screen("Annual awards administration",adminNav+'<p>Finalized records are permanent. Ties in community categories share the award. No winner is created if there are no eligible votes.</p>'+(last<2026?'<p>The first award period is still open. Finalization starts January 1, 2027.</p>':startForm(path)+input("Completed year","year",String(last),4,"number",true)+'<label>Award<select name="category">'+categories.map(c=>'<option value="'+c+'">'+esc(labels[c])+'</option>').join("")+'</select></label>'+input("Editor's Choice game slug (only for editorial award)","game","",80)+area("Editorial reasons and conflicts (required for Editor's Choice)","reason","Not applicable for vote-based awards",2000)+'<label><input type="checkbox" name="confirm" value="yes" required> Confirm permanent finalization</label>'+button("Finalize award")+'</form>')+'<p><a href="/awards">Review current standings and Hall of Fame</a></p>');
+ return adminScreen("Annual awards administration","awards",'<p>Finalized records are permanent. Ties in community categories share the award. No winner is created if there are no eligible votes.</p>'+(last<2026?'<p>The first award period is still open. Finalization starts January 1, 2027.</p>':startForm(path)+input("Completed year","year",String(last),4,"number",true)+'<label>Award<select name="category">'+categories.map(c=>'<option value="'+c+'">'+esc(labels[c])+'</option>').join("")+'</select></label>'+input("Editor's Choice game slug (only for editorial award)","game","",80)+area("Editorial reasons and conflicts (required for Editor's Choice)","reason","Not applicable for vote-based awards",2000)+'<label><input type="checkbox" name="confirm" value="yes" required> Confirm permanent finalization</label>'+button("Finalize award")+'</form>')+'<p><a href="/awards">Review current standings and Hall of Fame</a></p>');
 }
 export const voteUrl=(slug:string)=>"https://www.browsergameradar.com/vote/"+encodeURIComponent(slug);
 export function voteKit(slug:string){
