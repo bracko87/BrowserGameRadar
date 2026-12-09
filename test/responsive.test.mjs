@@ -74,6 +74,11 @@ test("responsive layout, keyboard access and navigation", { timeout: 180000 }, a
             const response = await page.goto(origin);
             assert.equal(response.status(), 200);
             assert.equal(await page.locator("h1").count(), 1);
+            const footerLinks=page.locator('.site-footer nav[aria-label="Footer"] a');
+            assert.equal(await footerLinks.count(),6);
+            assert.deepEqual(await footerLinks.evaluateAll(links=>links.map(a=>getComputedStyle(a).textDecorationLine)),Array(6).fill("none"));
+            await footerLinks.first().hover();
+            assert.equal(await footerLinks.first().evaluate(a=>getComputedStyle(a).textDecorationLine),"none");
             const issues = await page.evaluate(() => {
               const found = [];
               const visible = (el) => el.checkVisibility() && el.getClientRects().length > 0;
