@@ -1,3 +1,5 @@
+import { homepageHousePromotions } from "./catalog";
+import { housePromotionCard } from "./pages";
 import { adminScreen } from "./admin-layout";
 import { field, go, type HostedAccount } from "./hosted-accounts";
 import { readForm, InvalidSubmission } from "./submissions";
@@ -76,7 +78,9 @@ type Ad={id:string;game_id:string;account_id:string;creative_url:string;message:
 const adSelect="SELECT r.*,g.title,g.slug,d.artwork FROM advertising_requests r JOIN games g ON g.id=r.game_id JOIN public_game_details d ON d.game_id=g.id";
 export async function advertisePublic(db:D1Database){
  const n=await db.prepare("SELECT COUNT(*) AS n FROM advertising_requests WHERE status='active' AND starts_at<=date('now') AND ends_at>date('now')").first<{n:number}>();
- return screen("Advertise",'<section class="card info-panel"><p class="eyebrow">Premium game promotion</p><h2>€9 / 30 days</h2><p>Sponsored visibility on the homepage, game directory, rankings, news and discovery pages. Up to three active advertisers, rotating placements. '+Math.max(0,3-(n?.n??0))+' active spaces currently available; future dates subject to approval.</p><p>Paid visibility never changes organic rankings, votes or awards. No guaranteed visits or clicks. Manual approval and payment agreement; no automatic billing. Final tax and price details are confirmed before payment.</p><p><a class="button primary" href="/advertise/request">Submit advertising request</a></p></section>');
+ const house=await homepageHousePromotions(db,false);
+ const examples=[house.propeloton?housePromotionCard(house.propeloton,"premium"):"",house.grepolis?housePromotionCard(house.grepolis,"sponsored"):""].filter(Boolean).join("");
+ return screen("Advertise",'<section class="card info-panel"><p class="eyebrow">Premium game promotion</p><h2>€9 / 30 days</h2><p>Sponsored visibility on the homepage, game directory, rankings, news and discovery pages. Up to three active advertisers, rotating placements. '+Math.max(0,3-(n?.n??0))+' active spaces currently available; future dates subject to approval.</p><p>Paid visibility never changes organic rankings, votes or awards. No guaranteed visits or clicks. Manual approval and payment agreement; no automatic billing. Final tax and price details are confirmed before payment.</p><p><a class="button primary" href="/advertise/request">Submit advertising request</a></p></section>'+(examples?'<section class="info-panel"><h2>Current complimentary promotions</h2><div class="ad-slots">'+examples+'</div></section>':""));
 }
 export async function advertisingMember(db:D1Database,a:HostedAccount,request:Request){
  const path="/advertise/request";
@@ -117,6 +121,6 @@ export async function sponsored(response:Response,db:D1Database,path:string){
  // Rotate by minute, independent of visitors, votes and organic ranking order.
  const r=ads[Math.floor(Date.now()/60000)%ads.length];
  const html=await response.text();
- const banner='<aside class="wrap sponsored-area"><div class="card market-card sponsored-card">'+cover(r.creative_url||r.artwork)+'<div class="market-copy"><p class="eyebrow">Sponsored</p><h2><a href="/games/'+esc(r.slug)+'">'+esc(r.title)+'</a></h2><p>'+esc(r.message)+'</p><a class="button secondary" href="/games/'+esc(r.slug)+'">Discover game</a></div></div></aside>';
+ const banner='<aside class="wrap sponsored-area"><div class="card market-card sponsored-card sponsor-art-box">'+cover(r.creative_url||r.artwork).replace('class="market-cover"','class="sponsor-background"')+'<div class="market-copy sponsor-main"><p class="eyebrow">Sponsored</p><h2><a href="/games/'+esc(r.slug)+'">'+esc(r.title)+'</a></h2><p>'+esc(r.message)+'</p><a class="button secondary" href="/games/'+esc(r.slug)+'">Discover game</a></div></div></aside>';
  return new Response(html.replace('</main>',banner+'</main>'),{status:response.status,headers:response.headers});
 }

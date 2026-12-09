@@ -211,6 +211,14 @@ function news(heading: "h2" | "h3") {
 </article>`;
 }
 
+// House placements are disclosed, free, and independent of rankings and paid inventory.
+export function housePromotionCard(game:Game,position:"premium"|"sponsored"){
+  const status=game.development_status==="Released"?"":` · ${escapeHtml(game.development_status)}`;
+  const disclosure=position==="premium"?"Platform promotion · Complimentary": "Sponsored placement · Complimentary promotion";
+  const art=game.artwork||game.logo;
+  return `<div class="house-promotion sponsor-art-box" data-promotion="${escapeHtml(game.slug)}">${art?image(game,"sponsor-background",art):""}<div class="sponsor-main"><p class="eyebrow">${disclosure}${status}</p><h3>${escapeHtml(game.title)}</h3><p>${escapeHtml(game.short_description||game.description.slice(0,180))}</p><div class="actions"><a class="button secondary" href="${gameHref(game)}">View Game ${arrow}</a>${playLink(game)}</div></div></div>`;
+}
+
 export function homepage(categories: Category[], games: Awaited<ReturnType<typeof import("./catalog").homepageGames>>, communityNews?:string, voteEnabled=false,voteStatus?:string) {
   return page("", `
     <section class="hero">
@@ -262,8 +270,8 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
       </div>
       <div class="wrap home-lower">
       <aside class="ad-slots" aria-label="Advertising placement previews">
-        <div><p class="eyebrow">Advertisement</p><h3>Premium homepage banner</h3><p>Available advertising position. No active campaign.</p><a href="/advertise">Advertising information ${arrow}</a></div>
-        ${games.housePromotion ? `<div class="house-promotion"><p class="eyebrow">Sponsored placement · Complimentary promotion</p><div class="house-promotion-content">${(games.housePromotion.artwork||games.housePromotion.logo)?image(games.housePromotion,"house-promotion-art",games.housePromotion.artwork||games.housePromotion.logo):""}<div><h3>${escapeHtml(games.housePromotion.title)}</h3><p>${escapeHtml(games.housePromotion.short_description||games.housePromotion.description.slice(0,180))}</p><div class="actions"><a class="button secondary" href="${gameHref(games.housePromotion)}">View Game ${arrow}</a>${playLink(games.housePromotion)}</div></div></div></div>` : `<div><p class="eyebrow">Sponsored placement</p><h3>Sponsored game placement</h3><p><a href="/advertise">Advertising information ${arrow}</a></p></div>`}
+        ${games.premiumPromotion?housePromotionCard(games.premiumPromotion,"premium"):`<div><p class="eyebrow">Advertisement</p><h3>Premium homepage banner</h3><p>Available advertising position. No active campaign.</p><a href="/advertise">Advertising information ${arrow}</a></div>`}
+        ${games.housePromotion ? housePromotionCard(games.housePromotion,"sponsored") : `<div><p class="eyebrow">Sponsored placement</p><h3>Sponsored game placement</h3><p><a href="/advertise">Advertising information ${arrow}</a></p></div>`}
       </aside>
       <section id="news">
         <div class="section-head"><h2>Latest Game News</h2><a href="/news">All news ${arrow}</a></div>

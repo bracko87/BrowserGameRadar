@@ -507,3 +507,15 @@ p { overflow-wrap: anywhere; }
 .google-auth-form{margin:0}.google-auth-button{width:100%;justify-content:center;min-height:42px}.auth-divider{text-align:center;color:#516575;font-size:.85rem;margin:14px 0}
 
 .workspace a:not(.button){text-decoration:none}.workspace a:not(.button):focus-visible{outline:2px solid #176b40;outline-offset:3px}.workspace .account-tile:hover{border-color:#77a68a;background:#f0f7f2}.workspace-body>p{margin-top:0}.workspace-body .submission-preview{width:auto;min-width:0}
+
+/* Sponsor artwork covers the complete card at 10% opacity (90% transparent).
+   Only the image fades; content and controls stay fully opaque. */
+.sponsor-art-box{position:relative;isolation:isolate;overflow:hidden;min-height:150px;display:flex;align-items:center}
+.sponsor-art-box>.sponsor-background{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center;opacity:.1;z-index:-1;pointer-events:none;border-radius:inherit}
+.sponsor-main{position:relative;min-width:0;width:100%;padding:5px 0}
+.sponsor-main .actions{margin-top:12px;flex-wrap:wrap}
+.ad-slots>.sponsor-art-box{border-style:solid;border-color:var(--border);background:var(--surface);padding:18px}
+.sponsored-card.sponsor-art-box{padding:20px;align-items:center}
+.sponsor-main h3,.sponsor-main h2{color:#142532}
+.sponsor-main p{color:#304758}
+@media(max-width:600px){.sponsor-art-box{min-height:145px}.sponsor-main .actions{gap:8px}}

@@ -192,11 +192,14 @@ export async function editorialGames(db: D1Database, preview: boolean) {
 
 // A complimentary, clearly disclosed house promotion, not a paid campaign.
 // Do not create a listing or display an unapproved game simply to fill a slot.
-async function homepageHousePromotion(db:D1Database,preview:boolean){
-  if(preview)return null;
-  return db.prepare(`${gameRows(false)} WHERE ${visible(false)} AND d.development_status='Released'
-    AND d.website_verification_status='verified' AND lower(trim(g.title))='grepolis'
-    AND d.official_url IS NOT NULL ORDER BY g.slug LIMIT 1`).first<Game>();
+export async function homepageHousePromotions(db:D1Database,preview:boolean){
+  if(preview)return {grepolis:null,propeloton:null};
+  const {results}=await db.prepare(`${gameRows(false)} WHERE ${visible(false)}
+    AND d.website_verification_status='verified' AND d.official_url IS NOT NULL
+    AND ((lower(trim(g.title))='grepolis' AND d.development_status='Released')
+      OR g.slug='propeloton-manager') ORDER BY g.slug LIMIT 10`).all<Game>();
+  return {grepolis:results.find(g=>g.title.trim().toLowerCase()==="grepolis")??null,
+    propeloton:results.find(g=>g.slug==="propeloton-manager")??null};
 }
 
 export type RankedGame = Game & { total_votes: number; ranking_month?: string };
@@ -242,7 +245,7 @@ export async function rankingPageGames(db:D1Database,preview:boolean,params:URLS
 export async function homepageGames(db: D1Database, preview: boolean, _query: string, demoVotes = false) {
   const rows = gameRows(preview);
   const lifecycle = preview ? "COALESCE(d.development_status, CASE WHEN p.upcoming = 1 THEN 'Coming Soon' ELSE 'Released' END)" : "d.development_status";
-  const [editorial, released, comingSoon, recent, counts, members, ranked, housePromotion] = await Promise.all([
+  const [editorial, released, comingSoon, recent, counts, members, ranked, housePromotions] = await Promise.all([
     editorialGames(db, preview),
     db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} = 'Released' ORDER BY listing_date DESC, g.slug LIMIT 3`).all<Game>(),
     db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} IN ('Coming Soon', 'In Development', 'Alpha', 'Beta', 'Early Access') ORDER BY d.planned_release_date IS NULL, d.planned_release_date, g.slug LIMIT 10`).all<Game>(),
@@ -250,7 +253,7 @@ export async function homepageGames(db: D1Database, preview: boolean, _query: st
     db.prepare(`SELECT count(*) AS total, count(CASE WHEN ${lifecycle}='Released' THEN 1 END) AS released, count(CASE WHEN ${lifecycle} IN ('Coming Soon','In Development','Alpha','Beta','Early Access') THEN 1 END) AS upcoming FROM games g LEFT JOIN public_game_details d ON g.id=d.game_id ${preview ? "LEFT JOIN game_preview_details p ON g.id=p.game_id" : ""} WHERE ${visible(preview)}`).first<{total:number;released:number;upcoming:number}>(),
     preview ? db.prepare("SELECT count(*) AS n FROM accounts WHERE disabled_at IS NULL AND role IN ('player','developer')").first<{n:number}>() : null,
     rankedGames(db, preview, demoVotes, 5),
-    homepageHousePromotion(db,preview),
+    homepageHousePromotions(db,preview),
   ]);
-  return { ranked, demoVotes, pick: editorial.current, housePromotion, recent: recent.results, released: released.results, comingSoon: comingSoon.results, counts: counts ?? {total:0,released:0,upcoming:0}, members: members?.n ?? null };
+  return { ranked, demoVotes, pick: editorial.current, housePromotion:housePromotions.grepolis, premiumPromotion:housePromotions.propeloton, recent: recent.results, released: released.results, comingSoon: comingSoon.results, counts: counts ?? {total:0,released:0,upcoming:0}, members: members?.n ?? null };
 }
