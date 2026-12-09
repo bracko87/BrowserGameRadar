@@ -27,7 +27,9 @@
     "qa:local": "node scripts/qa-local.mjs",
     "test:expansion-sql": "node --test test/expansion-sql.test.mjs",
     "admin:reset": "node scripts/reset-local-admin.mjs",
-    "test:local-admin": "node --test test/local-admin.test.mjs"
+    "test:local-admin": "node --test test/local-admin.test.mjs",
+    "qa:journey": "node --test test/user-journey.test.mjs",
+    "qa:journey:watch": "node scripts/qa-journey-watch.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.2",
