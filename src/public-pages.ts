@@ -1,5 +1,6 @@
 import { rankingPageNumber, type Category, type Game, type RankedGame } from "./catalog";
 import { escapeHtml, gameCard, gameHref, page, homeGameBanners, voteFeedback } from "./pages";
+import { hasSiteInformation, siteInformationPage } from "./site-information";
 import { submissionGenres, submissionPlatforms, submissionStatuses, submissionModels, submissionModes } from "./submissions";
 
 const periods = {
@@ -66,10 +67,6 @@ export function editorialPage(current: Game | null, previous: Game[]) {
 }
 
 const publicInformation = new Map([
-  ["/about", { title: "About", intro: "Browser Game Radar helps players discover browser, PC, mobile and console games by genre and find their official websites or store pages.",
-    heading: "How the directory works", text: "Game profiles link to developer websites. Editorial picks and sponsored placements are disclosed separately from community rankings.", href: "/games", link: "Browse games" }],
-  ["/contact", { title: "Contact", intro: "Development placeholder. Public contact details are pending.",
-    heading: "Contact topics", text: "The public contact channel will handle listing corrections, developer questions and general feedback.", href: "/about", link: "About Browser Game Radar" }],
   ["/submit", { title: "Submit Game", intro: "Development placeholder. Submissions open after developer registration and administrator approval are implemented.",
     heading: "Released and upcoming games", text: "Prepare the game title, official URL, developer details, supported languages, business model, registration and guest access, multiplayer availability, planned release date, development stage, screenshots and proof of artwork rights. Every submission requires administrator approval before publication.", href: "/register", link: "Developer registration information" }],
   ["/login", { title: "Login", intro: "Development placeholder. Accounts are unavailable in this preview.",
@@ -78,9 +75,10 @@ const publicInformation = new Map([
     heading: "Developer registration", text: "Developer accounts will let owners manage submitted game profiles after verification.", href: "/submit", link: "Submission information" }],
 ]);
 
-export function hasPublicInformation(path: string) { return publicInformation.has(path) || path === "/awards"; }
+export function hasPublicInformation(path: string) { return hasSiteInformation(path) || publicInformation.has(path) || path === "/awards"; }
 
 export function publicInformationPage(path: string, intake = false) {
+  if (hasSiteInformation(path)) return siteInformationPage(path);
   if (path === "/submit") return submissionPage(intake);
   if (path === "/awards") return awardsPage();
   const entry = publicInformation.get(path);

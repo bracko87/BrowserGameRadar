@@ -1,0 +1,168 @@
+import { page, escapeHtml } from "./pages";
+
+// Operator details follow the existing Next Quest Studio legal notice.
+// Owner must confirm the same operator and complete the legal release checklist.
+const entries = [
+  {
+    "path": "/about",
+    "title": "About",
+    "intro": "Discover games, support independent developers and find your next favorite game.",
+    "sections": [
+      [
+        "What is Browser Game Radar?",
+        "<p>Browser Game Radar is an independent game discovery directory for browser, PC, mobile and console games. Browse genres, find released and upcoming games, discover developer announcements and follow links to official game websites or stores.</p>"
+      ],
+      [
+        "Community voting and discovery",
+        "<p>Verified members can cast one vote per UTC day across the portal. Community rankings reflect eligible votes. Game of the Day and featured recommendations are editorial or platform selections, not voting results. Paid placements are labelled as sponsored and do not purchase votes or awards.</p>"
+      ],
+      [
+        "For developers",
+        "<p>Submit a released game or a project in development for free. Each new listing is reviewed before publication. Verified developers can manage approved listings, submit news for moderation, explore cross-promotion and request optional advertising.</p><p><a class=\"button primary\" href=\"/submit\">Submit your game</a> <a class=\"button secondary\" href=\"/games\">Explore games</a></p>"
+      ],
+      [
+        "Independent games, one directory",
+        "<p>Browser Game Radar is a project of Next Quest Studio. Listed games belong to their respective developers; playing a game normally takes you to its own website or store. The portal does not operate third-party games.</p>"
+      ]
+    ]
+  },
+  {
+    "path": "/contact",
+    "title": "Contact",
+    "intro": "Get in touch with Browser Game Radar for support, corrections and partnership enquiries.",
+    "sections": [
+      [
+        "General enquiries",
+        "<p>Email the studio at <a href=\"mailto:contact@nextqueststudio.net\">contact@nextqueststudio.net</a>. Include “Browser Game Radar” in your subject line and a short description of your question. Do not send passwords, recovery codes or payment card details.</p><p><a class=\"button primary\" href=\"mailto:contact@nextqueststudio.net?subject=Browser%20Game%20Radar%20enquiry\">Send an email</a></p>"
+      ],
+      [
+        "Game listings and developer support",
+        "<p>For listing corrections, ownership questions or submission decisions, provide the game title, the relevant Browser Game Radar profile URL and the correction or request. New games should be submitted through the <a href=\"/submit\">submission form</a>. For account access, use <a href=\"/forgot-password\">password recovery</a>.</p>"
+      ],
+      [
+        "Report content or an unsafe link",
+        "<p>To report misleading, infringing or potentially unlawful content, email <a href=\"mailto:contact@nextqueststudio.net\">contact@nextqueststudio.net</a> with the exact listing or news URL, a clear explanation of the issue, any relevant supporting information and a contact address for a reply. Include a good-faith statement that the information you provide is accurate. Please avoid unnecessary personal information. Reports will be considered by the operator; urgent threats should also be reported to the appropriate authorities.</p>"
+      ],
+      [
+        "Privacy, advertising and partnerships",
+        "<p>Use the contact address above for data protection requests. For optional paid promotions or developer collaboration, visit <a href=\"/advertise\">Advertise</a> or <a href=\"/cross-promotion\">Cross-Promotion</a>. See our <a href=\"/privacy\">privacy notice</a> for information about handling enquiries.</p>"
+      ]
+    ]
+  },
+  {
+    "path": "/privacy",
+    "title": "Privacy",
+    "intro": "Privacy notice for Browser Game Radar. This notice explains the data used to operate the game directory and its community features.",
+    "sections": [
+      [
+        "1. Controller and contact",
+        "<p><strong>Next Quest Studio</strong><br/>Sole proprietorship<br/>Owner: Aleksandar Levnajic<br/>Horst-Embacher-Allee 3<br/>22850 Norderstedt<br/>Germany</p><p>Privacy enquiries and requests: <a href=\"mailto:contact@nextqueststudio.net\">contact@nextqueststudio.net</a>. Further operator information is in our <a href=\"/impressum\">Impressum</a>.</p>"
+      ],
+      [
+        "2. Website delivery and security",
+        "<p>Netlify hosts the website and gateway; Cloudflare Workers and D1 provide the backend and database. These services may process IP addresses, request times, device/browser information, requested URLs, security and diagnostic data to deliver the service and prevent abuse. The application database is configured for the EU D1 jurisdiction. This does not mean every service or log is processed exclusively in the EU. Necessary delivery and security processing is based on legitimate interests in a reliable, secure service (Art. 6(1)(f) GDPR).</p>"
+      ],
+      [
+        "3. Accounts, email and security cookies",
+        "<p>Account registration collects an email address, username, optional display name and password. Passwords are stored as salted hashes, not plaintext. Email verification and recovery links and session records are used to authenticate accounts; verification and recovery emails are sent through Resend. The necessary sign-in cookie expires with the browser session or, when remember-me is selected, after up to 30 days. Server sessions expire after 24 hours or up to 30 days. Administrator authentication is separate. Rate limits and security checks protect access. Processing is necessary to provide requested account services (Art. 6(1)(b)) and to prevent abuse (Art. 6(1)(f)).</p>"
+      ],
+      [
+        "4. Listings, news, voting and advertising",
+        "<p>Game submissions include developer information, descriptions, links, media and contact details. Contact emails are not shown on public game profiles. Approved listing content, news, game titles, developer names and aggregate voting results can appear publicly. Verified account identifiers and vote dates are retained to enforce daily voting limits; following, likes and notifications support account features. Partnership applications share the contact information required to respond with the relevant verified developer. Advertising requests include a billing contact and campaign details, with manual payment arrangements. Processing supports requested services (Art. 6(1)(b)) and fair moderation, fraud prevention and directory integrity (Art. 6(1)(f)). Accounting records may be required by law (Art. 6(1)(c)).</p>"
+      ],
+      [
+        "5. Optional visitor statistics",
+        "<p>Optional visitor statistics: with your consent, a random signed browser identifier is used to count one consenting browser per UTC day. The identifier expires daily; daily records are retained for today and yesterday. With consent, official-game link selections are also counted once per browser, per game, per UTC day. Daily outbound counts are retained for 30 UTC dates; deduplication keys for today and yesterday. Older records are removed on subsequent analytics writes. No IP address or fingerprint is stored by these counters. An outbound click is not proof of a game visit or gameplay. Refusing does not affect access or voting. Use the analytics preferences in the footer to withdraw consent.</p><p>Optional statistics rely on consent (Art. 6(1)(a) GDPR and, where applicable, § 25 TDDDG). They are disabled unless the operator enables the feature. When available, use the footer preference controls to accept or withdraw; consent withdrawal does not affect the lawfulness of earlier processing. Signed browser identifiers are pseudonymous, not a way to identify unique people. Authentication and security remain independent of optional statistics.</p>"
+      ],
+      [
+        "6. External links, images and service providers",
+        "<p>Game links open independent websites with their own privacy notices. Some developer-provided artwork is loaded from external HTTPS image hosts, which can receive ordinary connection data such as an IP address. Netlify, Cloudflare and Resend process service data in their respective roles; correspondence may be handled through the studio email provider. The operator must assess applicable processor agreements and safeguards for transfers outside the EEA, including adequacy decisions or standard contractual clauses where appropriate. Contact us for information on relevant safeguards.</p>"
+      ],
+      [
+        "7. Storage and deletion",
+        "<p>Authentication tokens and sessions expire and expired records are cleaned up during relevant account operations. Analytics retention is described above. Account, submission, moderation, correspondence and advertising records may be retained while needed to provide the service, resolve disputes, preserve legitimate ranking and moderation records or comply with legal obligations. Contact us for deletion or retention questions; requests are assessed against applicable rights and obligations.</p>"
+      ],
+      [
+        "8. Your rights",
+        "<p>Subject to the conditions of the GDPR, you have rights of access, correction, erasure, restriction, portability and objection, including objection to processing based on legitimate interests. You can withdraw consent at any time and complain to a supervisory authority. Contact <a href=\"mailto:contact@nextqueststudio.net\">contact@nextqueststudio.net</a>. The supervisory authority in Schleswig-Holstein is the <a href=\"https://www.datenschutzzentrum.de/\" rel=\"external\">Unabhängiges Landeszentrum für Datenschutz Schleswig-Holstein (ULD)</a>.</p>"
+      ],
+      [
+        "9. Contact enquiries and changes",
+        "<p>Enquiries are processed to respond to you and follow up on the issue (Art. 6(1)(b) or (f)). We request only information needed to address your request. This notice should be updated if the service or its data processing changes.</p>"
+      ]
+    ]
+  },
+  {
+    "path": "/impressum",
+    "title": "Impressum",
+    "intro": "Legal notice / Anbieterkennzeichnung gemäß § 5 Digitale-Dienste-Gesetz (DDG).",
+    "sections": [
+      [
+        "Anbieter / Operator",
+        "<p><strong>Next Quest Studio</strong><br/>Sole proprietorship<br/>Owner: Aleksandar Levnajic<br/>Horst-Embacher-Allee 3<br/>22850 Norderstedt<br/>Germany</p>"
+      ],
+      [
+        "Kontakt / Contact",
+        "<p>Email: <a href=\"mailto:contact@nextqueststudio.net\">contact@nextqueststudio.net</a></p><p><a href=\"/contact\">Contact and reporting information</a></p>"
+      ],
+      [
+        "Handelsregister / Commercial register",
+        "<p>Next Quest Studio is not entered in the German commercial register.</p>"
+      ],
+      [
+        "Verantwortlich für Inhalte / Responsible for content",
+        "<p>Aleksandar Levnajic, address as stated above.</p>"
+      ],
+      [
+        "External websites",
+        "<p>Browser Game Radar provides game listings and links to external developers and stores. The respective operators are responsible for their own services. Please report suspected incorrect or unlawful listings through our <a href=\"/contact\">contact page</a>.</p>"
+      ]
+    ]
+  },
+  {
+    "path": "/terms",
+    "title": "Terms",
+    "intro": "Terms of use for the Browser Game Radar game directory and community features.",
+    "sections": [
+      [
+        "1. Service and scope",
+        "<p>Browser Game Radar is a game discovery and promotion platform operated by the provider identified in the <a href=\"/impressum\">Impressum</a>. Browsing, member registration and ordinary game submissions are free. Optional advertising is agreed separately. The portal is not the operator of independently listed games.</p>"
+      ],
+      [
+        "2. Accounts and fair use",
+        "<p>Use accurate information, keep credentials confidential and do not impersonate others. Do not misuse accounts, bypass voting limits, submit spam, manipulate rankings, or interfere with the security or availability of the service. Each verified account can cast one eligible vote per UTC day across the portal.</p>"
+      ],
+      [
+        "3. Game submissions and intellectual property",
+        "<p>Submit games and media only when you own the material or have permission to use it. Provide accurate descriptions, release status and official links. By submitting content you grant the operator a non-exclusive permission to display and promote that material within the directory and related service features for the duration of its listing. Third-party trademarks and game assets remain the property of their respective rights holders.</p>"
+      ],
+      [
+        "4. Reviews, corrections and moderation",
+        "<p>New listings, relevant edits and news may require review. The operator may reject, correct, suspend or remove content or restrict access where reasonably necessary for security, accuracy, legal compliance or violations of these terms, taking applicable notice and review obligations into account. Contact us to ask for a correction or review of a decision. A submission does not guarantee publication or editorial selection.</p>"
+      ],
+      [
+        "5. Rankings and promotions",
+        "<p>Organic rankings are based on eligible community voting. Editorial selections and sponsored placements are separate from ranking results. Paid visibility does not purchase votes, rankings or awards. No minimum traffic, clicks or commercial outcome is guaranteed.</p>"
+      ],
+      [
+        "6. Optional advertising",
+        "<p>The advertised offer is €9 for 30 days, subject to availability, approval and the separately confirmed price, tax, payment and campaign terms. Submitting a request is not an automatic purchase. No automatic billing occurs on the portal. Any applicable statutory consumer rights remain unaffected.</p>"
+      ],
+      [
+        "7. External services and liability",
+        "<p>Third-party websites, games and stores are governed by their own operators' terms. Listing information can change. Nothing in these terms excludes liability that cannot lawfully be limited or removes statutory consumer rights. Report outdated or unsafe links using the contact page.</p>"
+      ],
+      [
+        "8. Privacy and changes",
+        "<p>Read the <a href=\"/privacy\">privacy notice</a> for details about data processing. These terms may be updated to reflect changes to the service or applicable law; changes to existing contractual relationships are subject to applicable notice and consent requirements. Contact us with questions or requests concerning your account.</p>"
+      ]
+    ]
+  }
+] as const;
+const links = [["/about","About"],["/contact","Contact"],["/submit","Submit Game"],["/privacy","Privacy"],["/impressum","Impressum"],["/terms","Terms"]] as const;
+export function hasSiteInformation(path:string){return entries.some(entry=>entry.path===path);}
+export function siteInformationPage(path:string){
+ const entry=entries.find(item=>item.path===path);
+ if(!entry)throw new Error("Missing information page");
+ return page(entry.title, '<div class="wrap interior info-page footer-info"><p class="eyebrow">Browser Game Radar</p><h1>'+escapeHtml(entry.title)+'</h1><p class="footer-info-intro">'+escapeHtml(entry.intro)+'</p><nav class="tabs footer-info-tabs" aria-label="Website information">'+links.map(([href,label])=>'<a href="'+href+'"'+(href===path?' aria-current="page"':'')+'>'+label+'</a>').join("")+'</nav><div class="footer-info-sections">'+entry.sections.map(([heading,body])=>'<section class="card info-panel"><h2>'+escapeHtml(heading)+'</h2>'+body+'</section>').join("")+'</div></div>');
+}

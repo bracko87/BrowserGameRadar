@@ -7,11 +7,6 @@ const navigation = [
   ["Cross-Promotion", "/cross-promotion"], ["Advertise", "/advertise"], ["Game Awards", "/awards"],
 ] as const;
 
-export const infoPages = new Map<string, readonly [string, string]>([
-  ["/privacy", ["Privacy", "Optional visitor statistics: with your consent, a random signed browser identifier is used to count one consenting browser per UTC day. The identifier expires daily; daily records are retained for today and yesterday. With consent, official-game link selections are also counted once per browser, per game, per UTC day. Daily outbound counts are retained for 30 UTC dates; deduplication keys for today and yesterday. Older records are removed on subsequent analytics writes. No IP address or fingerprint is stored by these counters. An outbound click is not proof of a game visit or gameplay. Refusing does not affect access or voting. Use the analytics preferences in the footer to withdraw consent. Hosting, account, email and other processing details still require a complete reviewed privacy notice before public launch."]],
-  ["/impressum", ["Impressum", "Development placeholder. The German legal notice and operator details are pending review."]],
-  ["/terms", ["Terms", "Development placeholder. Terms are pending legal review."]],
-]);
 
 const locales = [{ tag: "en", label: "English", href: "/" }] as const;
 const english = locales[0];

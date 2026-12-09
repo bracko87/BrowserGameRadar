@@ -1,5 +1,5 @@
 import { catalogFilters, findCategory, getGame, homepageGames, listCategories, listGames, listLanguages, profileDetails, rankingPageGames, type Scope } from "./catalog";
-import { advertisePage, crossPromotionPage, directory, homepage, info, infoPages, languagePage, newsPage, profile } from "./pages";
+import { advertisePage, crossPromotionPage, directory, homepage, info, languagePage, newsPage, profile } from "./pages";
 import { categoriesPage, hasPublicInformation, publicInformationPage, rankingsPage } from "./public-pages";
 import { receiveSubmission, submissionPilot } from "./submissions";
 import { accountPaths, accountRoute } from "./accounts";
@@ -21,12 +21,11 @@ export default {
     const { pathname, searchParams } = new URL(request.url);
     const gameRoute = /^\/games\/([a-z0-9-]{1,80})$/.exec(pathname);
     const categoryRoute = /^\/categories\/([a-z0-9-]{1,80})$/.exec(pathname);
-    const placeholder = infoPages.get(pathname);
     const catalogRoute = catalogRoutes.get(pathname);
     const information = hasPublicInformation(pathname);
     const known = ["/", "/health", "/news", "/language", "/cross-promotion", "/advertise",
       "/rankings", "/categories", "/game-of-the-day", "/coming-soon"].includes(pathname)
-      || Boolean(gameRoute || categoryRoute || placeholder || catalogRoute || information);
+      || Boolean(gameRoute || categoryRoute || catalogRoute || information);
 
     const intake = submissionPilot(request, String(env.PUBLIC_PREVIEW), String(env.SUBMISSIONS_PILOT));
     const accounts = submissionPilot(request, String(env.PUBLIC_PREVIEW), String(env.ACCOUNTS_PILOT));
@@ -43,7 +42,6 @@ export default {
       return new Response("Method not allowed", { status: 405, headers: { Allow: "GET" } });
     }
     if (information) return publicInformationPage(pathname, intake);
-    if (placeholder) return info(...placeholder);
     if (pathname === "/cross-promotion") return crossPromotionPage(searchParams);
     if (pathname === "/advertise") return advertisePage();
     if (pathname === "/news") return newsPage();

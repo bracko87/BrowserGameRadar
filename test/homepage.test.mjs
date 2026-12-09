@@ -66,7 +66,7 @@ test("homepage, navigation and local catalog", async (t) => {
       if (url.hash) assert.ok(html.includes('id="' + url.hash.slice(1) + '"'), href);
       assert.equal((await worker.fetch(url.pathname + url.search)).status, 200, href);
     }
-    for (const path of ["/login", "/register", "/impressum", "/terms", "/submit", "/contact"]) {
+    for (const path of ["/login", "/register", "/submit"]) {
       assert.match(await (await worker.fetch(path)).text(), /Development placeholder/);
     }
     const privacy = await worker.fetch("/privacy");
@@ -76,7 +76,19 @@ test("homepage, navigation and local catalog", async (t) => {
     assert.match(notice, /official-game link selections are also counted once per browser, per game, per UTC day/);
     assert.match(notice, /Refusing does not affect access or voting/);
     assert.match(notice, /withdraw consent/);
-    assert.match(notice, /complete reviewed privacy notice before public launch/);
+    assert.match(notice, /Cloudflare Workers and D1/);
+    assert.match(notice, /Resend/);
+    assert.match(notice, /Your rights/);
+    for(const [path,heading] of [["/about","Community voting and discovery"],["/contact","Report content or an unsafe link"],["/privacy","Controller and contact"],["/impressum","Anbieter"],["/terms","Accounts and fair use"]]){
+      const result=await worker.fetch(path);assert.equal(result.status,200);
+      const html=await result.text();
+      assert.match(html,/class="wrap interior info-page footer-info"/);
+      assert.match(html,/class="tabs footer-info-tabs"/);
+      assert.ok(html.includes(heading));
+      assert.ok(html.includes('href="'+path+'" aria-current="page"'));
+      assert.doesNotMatch(html,/Development placeholder/);
+    }
+    assert.match(await (await worker.fetch("/contact")).text(),/mailto:contact@nextqueststudio\.net/);
 
     const searched = await (await worker.fetch("/games?q=TRAIN+YOUR+PLAYER")).text();
     assert.match(searched, /Tennis Legacy/);
