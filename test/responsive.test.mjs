@@ -74,6 +74,14 @@ test("responsive layout, keyboard access and navigation", { timeout: 180000 }, a
             const response = await page.goto(origin);
             assert.equal(response.status(), 200);
             assert.equal(await page.locator("h1").count(), 1);
+            // Shared desktop width grows without changing existing narrow-screen gutters.
+            const sharedWidth=await page.evaluate(()=>{
+              const w=document.documentElement.clientWidth;
+              const expected=w<=680?w-32:Math.min(1560,w-64);
+              const selectors=[".header-inner",".hero-inner",".home-spotlight","#categories>.wrap",".home-discovery-band>.wrap",".home-lower",".footer-inner"];
+              return selectors.map(selector=>({selector,expected,actual:document.querySelector(selector).getBoundingClientRect().width}));
+            });
+            for(const {selector,expected,actual} of sharedWidth)assert.ok(Math.abs(expected-actual)<=1,selector+" width "+actual+" expected "+expected);
             const footerLinks=page.locator('.site-footer nav[aria-label="Footer"] a');
             assert.equal(await footerLinks.count(),6);
             assert.deepEqual(await footerLinks.evaluateAll(links=>links.map(a=>getComputedStyle(a).textDecorationLine)),Array(6).fill("none"));

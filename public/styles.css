@@ -13,7 +13,7 @@
   --muted: #465866;
   --border: #dce3e6;
   --radius: 6px;
-  --wrap: 1240px;
+  --wrap: 1560px;
   background: var(--page);
   color: var(--text);
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
