@@ -177,16 +177,17 @@ export async function rankedGames(db: D1Database, preview: boolean, demoVotes = 
   const counted = Object.hasOwn(dates,period)
     ? "SELECT game_id,count(*) AS total_votes FROM game_vote_events WHERE demo_only=?1 AND "+dates[period]+" GROUP BY game_id"
     : "SELECT game_id,total_votes FROM game_vote_totals WHERE demo_only=?1";
+  const eligibleRanking=preview||demoVotes?"":" AND d.development_status='Released' AND d.website_verification_status='verified'";
   const source = period==="winners"
     ? `WITH monthly AS (SELECT game_id,substr(vote_day,1,7) AS vote_month,count(*) AS total_votes
        FROM game_vote_events WHERE demo_only=?1 AND vote_day<date('now','start of month') GROUP BY game_id,vote_month),
        winners AS (SELECT m.*,row_number() OVER(PARTITION BY vote_month ORDER BY total_votes DESC,g.title COLLATE NOCASE,g.slug) AS place
-       FROM monthly m JOIN games g ON g.id=m.game_id JOIN public_game_details d ON d.game_id=g.id WHERE ${published})
+       FROM monthly m JOIN games g ON g.id=m.game_id JOIN public_game_details d ON d.game_id=g.id WHERE ${published}${eligibleRanking})
        ${rows.replace("SELECT v.total_votes","SELECT v.vote_month AS ranking_month,v.total_votes")} JOIN winners v ON v.game_id=g.id
-       WHERE ${visible(preview)} AND v.place=1 AND (?2='' OR EXISTS(SELECT 1 FROM game_categories gc JOIN categories c ON c.id=gc.category_id WHERE gc.game_id=g.id AND c.slug=?2))
+       WHERE ${visible(preview)}${eligibleRanking} AND v.place=1 AND (?2='' OR EXISTS(SELECT 1 FROM game_categories gc JOIN categories c ON c.id=gc.category_id WHERE gc.game_id=g.id AND c.slug=?2))
        ORDER BY v.vote_month DESC LIMIT ?3 OFFSET ?4`
     : `WITH votes AS (${counted}) ${rows} JOIN votes v ON v.game_id=g.id
-       WHERE ${visible(preview)} AND v.total_votes>0 AND (?2='' OR EXISTS(SELECT 1 FROM game_categories gc JOIN categories c ON c.id=gc.category_id WHERE gc.game_id=g.id AND c.slug=?2))
+       WHERE ${visible(preview)}${eligibleRanking} AND v.total_votes>0 AND (?2='' OR EXISTS(SELECT 1 FROM game_categories gc JOIN categories c ON c.id=gc.category_id WHERE gc.game_id=g.id AND c.slug=?2))
        ORDER BY v.total_votes DESC,g.title COLLATE NOCASE,g.slug LIMIT ?3 OFFSET ?4`;
   return (await db.prepare(source).bind(demoVotes?1:0,period==="category"?category:"",Math.min(100,Math.max(1,limit)),Math.max(0,offset)).all<RankedGame>()).results;
 }

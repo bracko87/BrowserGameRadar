@@ -154,3 +154,33 @@ test("owner-selected passphrase and session rotation",async()=>{
  const weak=createGateway({...configured,BGR_OWNER_PASSWORD:"short"},async()=>new Response("backend"));
  assert.equal((await weak(req("/owner-login"))).status,503);
 });
+
+test("optional production visitor analytics counts only consenting browsers and permits withdrawal",async()=>{
+ const calls=[],gateway=createGateway({...env,BGR_VISITOR_ANALYTICS:"enabled"},async(url,options)=>{
+  calls.push(options.headers);
+  return new Response('<html><footer class="site-footer"></footer></html>',{headers:{"content-type":"text/html; charset=utf-8"}});
+ });
+ const accept={accept:"text/html","user-agent":"Mozilla/5.0"};
+ const first=await gateway(req("/",{headers:accept}));
+ assert.equal(first.headers.get("set-cookie"),null);
+ assert.match(await first.text(),/Allow statistics/);
+ assert.equal(calls.at(-1).has("x-bgr-visitor-key"),false);
+ const opt=await gateway(post("/privacy/analytics",{choice:"yes"}));
+ assert.equal(opt.status,303);
+ const consent=opt.headers.get("set-cookie").split(";")[0];
+ assert.equal(consent,"__Host-bgr-analytics=yes");
+ const counted=await gateway(req("/",{headers:{...accept,cookie:consent}}));
+ assert.match(counted.headers.get("set-cookie"),/^__Host-bgr-visitor=/);
+ assert.equal(calls.at(-1).get("x-bgr-analytics-consent"),"yes");
+ assert.match(calls.at(-1).get("x-bgr-visitor-key"),/^[a-f0-9]{64}$/);
+ const visitor=counted.headers.get("set-cookie").split(";")[0],previous=calls.at(-1).get("x-bgr-visitor-key");
+ await gateway(req("/games",{headers:{...accept,cookie:consent+"; "+visitor}}));
+ assert.equal(calls.at(-1).get("x-bgr-visitor-key"),previous);
+ await gateway(req("/",{headers:{...accept,"user-agent":"ExampleBot",cookie:consent}}));
+ assert.equal(calls.at(-1).has("x-bgr-visitor-key"),false);
+ const withdrawn=await gateway(post("/privacy/analytics",{choice:"no"},consent));
+ assert.equal(withdrawn.status,303);
+ assert.match(withdrawn.headers.get("set-cookie"),/__Host-bgr-analytics=no/);
+ assert.match(withdrawn.headers.get("set-cookie"),/__Host-bgr-visitor=;.*Max-Age=0/);
+ assert.equal((await gateway(post("/privacy/analytics",{choice:"yes"},"",origin,"https://other.invalid"))).status,403);
+});

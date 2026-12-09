@@ -22,7 +22,9 @@
     "dev:legacy": "wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to .wrangler/local --var PUBLIC_PREVIEW:enabled --var SUBMISSIONS_PILOT:enabled --var ACCOUNTS_PILOT:enabled",
     "release:production": "node scripts/release-production.mjs",
     "release:setup": "npm exec --yes --package=netlify-cli@27.23.1 -- netlify login",
-    "test:release": "node --test test/release-production.test.mjs"
+    "test:release": "node --test test/release-production.test.mjs",
+    "test:community": "node --test test/community.test.mjs",
+    "qa:local": "node scripts/qa-local.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.2",

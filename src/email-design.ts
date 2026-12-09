@@ -1,7 +1,8 @@
 // Email-safe layout: table structure and inline styles, no script, remote assets or tracking.
 const esc=(v:string)=>v.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]??c));
-export type MailDesign={kind:"approved"|"rejected"|"admin"|"signin"|"setup";url?:string;label?:string;game?:string};
+export type MailDesign={kind:"approved"|"rejected"|"admin"|"signin"|"setup"|"community";url?:string;label?:string;game?:string};
 const themes={
+ community:{tag:"COMMUNITY UPDATE",heading:"Your Browser Game Radar activity",color:"#176b40",bg:"#e9f6ed"},
  approved:{tag:"GAME APPROVED",heading:"Your game is now live!",color:"#176b40",bg:"#e9f6ed"},
  rejected:{tag:"SUBMISSION REVIEW",heading:"An update on your submission",color:"#855b17",bg:"#fff4de"},
  admin:{tag:"ADMINISTRATOR NOTICE",heading:"A new game awaits review",color:"#176b40",bg:"#e9f6ed"},

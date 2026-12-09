@@ -47,7 +47,7 @@ export async function newsAdmin(request:Request,db:D1Database,config?:GuestConfi
   const title=action==="approve"?field(f,"title",120):row.title,body=action==="approve"?field(f,"body",5000):row.body;
   const result=await db.prepare("UPDATE news_review SET title=?,body=?,status=?,decided_at=?,reason=? WHERE id=? AND status='pending' AND (?='rejected' OR EXISTS(SELECT 1 FROM public_game_details d WHERE d.game_id=news_review.game_id AND "+visible+"))").bind(title,body,action==="approve"?"approved":"rejected",now(),reason,id,action==="approve"?"approved":"rejected").run();
   if(!result.meta.changes)return fail("Review unavailable.",409);
-  if(config&&await mail(config,row.email,"Browser Game Radar: news "+(action==="approve"?"approved":"rejected"),title+"\n\n"+reason+"\n\n"+config.origin+"/news/submit","news-decision/"+id))await db.prepare("UPDATE news_review SET notice_sent=1 WHERE id=?").bind(id).run();
+  if(config&&await mail(config,row.email,"Browser Game Radar: news "+(action==="approve"?"approved":"rejected"),title+"\n\n"+reason+"\n\n"+config.origin+"/news/submit","news-decision/"+id,undefined,{kind:"community",url:config.origin+"/news/submit",label:"View your submissions"}))await db.prepare("UPDATE news_review SET notice_sent=1 WHERE id=?").bind(id).run();
   return go(path);
  }
  const limits=await db.prepare("SELECT game_week,account_week FROM news_limits WHERE id=1").first<{game_week:number;account_week:number}>();

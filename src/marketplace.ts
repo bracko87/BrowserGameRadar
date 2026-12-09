@@ -28,7 +28,7 @@ export async function promotionMember(db:D1Database,a:HostedAccount,request:Requ
   const newId=crypto.randomUUID();
   const r=await db.prepare("INSERT INTO promotion_applications(id,offer_id,game_id,account_id,proposal,types,reply_email,created_at) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM promotion_offers WHERE id=? AND status='active') AND (SELECT COUNT(*) FROM promotion_applications WHERE account_id=? AND substr(created_at,1,10)=date('now'))<5 ON CONFLICT(offer_id,account_id,game_id) DO NOTHING").bind(newId,id,g.id,a.id,proposal,JSON.stringify(t),a.email,now(),id,a.id).run();
   if(!r.meta.changes)return fail("Already applied, offer unavailable, or daily application limit reached.",409);
-  const sent=await mail(config,o.contact_email,"Cross-promotion proposal for "+o.title,g.title+" proposes: "+t.join(", ")+"\n\n"+proposal+"\n\nReply contact: "+a.email+"\n\nManage applications: "+config.origin+"/cross-promotion/manage","promotion/"+newId,a.email);
+  const sent=await mail(config,o.contact_email,"Cross-promotion proposal for "+o.title,g.title+" proposes: "+t.join(", ")+"\n\n"+proposal+"\n\nReply contact: "+a.email+"\n\nManage applications: "+config.origin+"/cross-promotion/manage","promotion/"+newId,a.email,{kind:"community",url:config.origin+"/cross-promotion/manage",label:"Manage applications"});
   await db.prepare("UPDATE promotion_applications SET delivery=? WHERE id=?").bind(sent?"sent":"failed",newId).run();
   return screen("Application submitted",'<p>'+(sent?"The email provider accepted your proposal.":"Your proposal is saved in the offer owner's dashboard, but email delivery could not be confirmed.")+'</p><a href="/cross-promotion">Browse offers</a>');
  }

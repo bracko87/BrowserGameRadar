@@ -42,14 +42,14 @@ const worker=await unstable_dev("test/support/community-backend-worker.ts",{
   experimental:{disableDevRegistry:true,disableExperimentalWarning:true,watch:false},
 });
 const backend="http://127.0.0.1:"+worker.port;
-const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:ownerPassword,BGR_ADMIN_EMAIL:"administrator@example.com",BGR_PREVIEW_ORIGIN:syntheticOrigin},(url,options)=>{
+const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:ownerPassword,BGR_ADMIN_EMAIL:"administrator@example.com",BGR_PREVIEW_ORIGIN:syntheticOrigin,BGR_VISITOR_ANALYTICS:"enabled"},(url,options)=>{
   const u=new URL(url);
   if(u.origin!==apiOrigin)throw new Error("Local gateway refused external upstream");
   return fetch(backend+u.pathname+u.search,options);
-},undefined,true);
+},undefined,false);
 
 function localCookies(value){
-  return value.split(";").map(s=>s.trim()).filter(s=>/^bgr-dev-(user|owner|visitor)=/.test(s)).map(s=>s.replace(/^bgr-dev-/,"__Host-bgr-")).join("; ");
+  return value.split(";").map(s=>s.trim()).filter(s=>/^bgr-dev-(user|owner|visitor|analytics)=/.test(s)).map(s=>s.replace(/^bgr-dev-/,"__Host-bgr-")).join("; ");
 }
 function plain(message,status=200){return new Response(message,{status,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff","x-frame-options":"DENY"}});}
 async function staticFile(path){
@@ -90,7 +90,7 @@ async function handle(req){
     if(asset)return asset;
   }
   const headers=new Headers();
-  for(const name of ["accept","content-type","content-length"])if(typeof req.headers[name]==="string")headers.set(name,req.headers[name]);
+  for(const name of ["accept","content-type","content-length","user-agent","purpose","sec-purpose"])if(typeof req.headers[name]==="string")headers.set(name,req.headers[name]);
   const cookies=localCookies(req.headers.cookie??"");
   if(cookies)headers.set("cookie",cookies);
   if(req.method==="POST")headers.set("origin",syntheticOrigin);
@@ -102,13 +102,11 @@ const server=createServer(async(req,res)=>{
   try{
     const response=await handle(req);
     const headers=new Headers(response.headers);
-    const setCookie=headers.get("set-cookie");
-    if(setCookie){
-      // Adapt only local test sessions to loopback HTTP; production cookie rules are unchanged.
-      headers.delete("set-cookie");
-      if(/^__Host-bgr-(user|owner|visitor)=/.test(setCookie))headers.set("set-cookie",setCookie.replace(/^__Host-bgr-/,"bgr-dev-").replace(/; Secure(?=;|$)/,""));
-    }
-    res.writeHead(response.status,Object.fromEntries(headers));
+    const localSetCookies=headers.getSetCookie().filter(value=>/^__Host-bgr-(user|owner|visitor|analytics)=/.test(value)).map(value=>value.replace(/^__Host-bgr-/,"bgr-dev-").replace(/; Secure(?=;|$)/,""));
+    headers.delete("set-cookie");
+    const outgoing=Object.fromEntries(headers);
+    if(localSetCookies.length)outgoing["set-cookie"]=localSetCookies;
+    res.writeHead(response.status,outgoing);
     if(req.method==="HEAD"||!response.body){if(response.body)await response.body.cancel();res.end();}
     else await pipeline(Readable.fromWeb(response.body),res);
   }catch(e){console.error("Local request failed:",e.message);if(!res.headersSent)res.writeHead(500,{"content-type":"text/plain"});if(!res.destroyed)res.end("Local application error. Check CMD output.");}
@@ -124,14 +122,14 @@ process.once("SIGINT",()=>{void stop();});
 process.once("SIGTERM",()=>{void stop();});
 try{
   await new Promise((ok,fail)=>{server.once("error",fail);server.listen(port,"127.0.0.1",ok);});
-  for(const [path,needle] of [["/health",'"ok"'],["/","Browser"],["/games","Tennis Legacy"],["/login","Welcome back"],["/register","Create your account"]]){
+  for(const [path,needle] of [["/health",'"ok"'],["/","Browser"],["/games","Tennis Legacy"],["/login","Welcome back"],["/register","Create your account"],["/news","Submit News"],["/cross-promotion","Cross-Promotion Marketplace"],["/advertise","€9"],["/awards","Annual Game Awards"],["/vote/tennis-legacy-rise-to-glory","Vote for"]]){
     const response=await fetch(localOrigin+path,{signal:AbortSignal.timeout(15000)});
     if(!response.ok||!(await response.text()).includes(needle))throw new Error("Startup smoke check failed: "+path+" (HTTP "+response.status+")");
   }
-  console.log("Local full-stack smoke checks passed: health, homepage, games, login, registration.");
+  console.log("Local full-stack smoke checks passed: health, homepage, games, login, registration, news, partnerships, advertising, awards and vote page.");
   console.log("Website: "+localOrigin);
   console.log("Test email inbox: "+localOrigin+"/__dev-mail");
   console.log("Local admin: "+localOrigin+"/owner-login (administrator@example.com; password: "+ownerPassword+")");
-  console.log("Local demo users: demo-developer / demo-player; initial password: "+demoPassword);
+  console.log("Local demo users: demo-developer / demo-partner / demo-player; initial password: "+demoPassword);
   console.log("Use test accounts only. No live database or email provider is connected. Ctrl+C stops the local server.");
 }catch(e){console.error(e.message);await stop();process.exitCode=1;}
