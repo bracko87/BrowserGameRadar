@@ -30,7 +30,7 @@ const message=(text,status)=>new Response(text,{status,headers:{"Content-Type":"
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{Location:path,...(cookie?{"Set-Cookie":cookie}:{})}});
 const nextPath=value=>value==="/submit"?"/submit":"/review-admin";
 const userCookie="__Host-bgr-user";
-const userPost=new Set(["/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/vote"]);
+const userPost=new Set(["/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/vote","/privacy/analytics","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request"]);
 const cookie=(value,age)=>COOKIE+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+age;
 function validSession(request,password,now){
  const found=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+"="));
@@ -111,10 +111,26 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   }
   if(privateRoute&&!owner)return secure(request.method==="POST"?message("Sign in before submitting.",401):redirect("/owner-login?next="+encodeURIComponent(nextPath(path))));
   if(request.method==="POST"&&!(["/submit","/review-admin","/verify-submission"].includes(path)||userPost.has(path)))return secure(message("Method not allowed",405));
-  // Daily, signed browser identifier; no IP address or fingerprint is stored.
-  const day=new Date().toISOString().slice(0,10);
-  const countVisit=localVisitorTesting===true&&request.method==="GET"&&(request.headers.get("accept")??"").includes("text/html")&&/^\/(?:$|games(?:\/[a-z0-9-]+)?$|new-games(?:\/(?:released|upcoming))?$|coming-soon$|rankings$|categories(?:\/[a-z0-9-]+)?$|news$|cross-promotion$|advertise$|awards$)/.test(path);
+  const analyticsEnabled=env.BGR_VISITOR_ANALYTICS==="enabled";
+  const cookieParts=(request.headers.get("cookie")??"").split(";").map(s=>s.trim());
+  const consentCookie="__Host-bgr-analytics";
+  const consent=cookieParts.includes(consentCookie+"=yes");
   const visitorCookie="__Host-bgr-visitor";
+  if(path==="/privacy/analytics"&&request.method==="POST"){
+   if(!analyticsEnabled)return secure(message("Optional visitor analytics are disabled.",403));
+   if(!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return secure(message("Invalid preferences.",400));
+   let data;try{data=new URLSearchParams(new TextDecoder().decode(await boundedBody(request,1024)));}catch{return secure(message("Invalid preferences.",400));}
+   const choice=data.get("choice");
+   if(!["yes","no"].includes(choice)||data.getAll("choice").length!==1)return secure(message("Invalid preferences.",400));
+   const h=new Headers({Location:"/"});
+   h.append("Set-Cookie",consentCookie+"="+choice+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=15552000");
+   if(choice==="no")h.append("Set-Cookie",visitorCookie+"=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
+   return secure(new Response(null,{status:303,headers:h}));
+  }
+  // Daily signed browser identifier; consent required outside isolated tests.
+  const day=new Date().toISOString().slice(0,10);
+  const browserRequest=!/bot|crawler|spider|headless|curl|wget|preview|playwright/i.test(request.headers.get("user-agent")??"")&&!/prefetch|prerender/i.test((request.headers.get("purpose")??"")+" "+(request.headers.get("sec-purpose")??""));
+  const countVisit=(localVisitorTesting===true||analyticsEnabled&&consent&&browserRequest)&&request.method==="GET"&&(request.headers.get("accept")??"").includes("text/html")&&/^\/(?:$|games(?:\/[a-z0-9-]+)?$|new-games(?:\/(?:released|upcoming))?$|coming-soon$|rankings$|categories(?:\/[a-z0-9-]+)?$|news$|cross-promotion$|advertise$|awards$)/.test(path);
   let newVisitor="",visitorKey="";
   if(countVisit){
    const value=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).find(s=>s.startsWith(visitorCookie+"="))?.slice(visitorCookie.length+1)??"";
@@ -128,7 +144,8 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   }
   const target=new URL(BACKEND);target.pathname=url.pathname;target.search=url.search;
   const headers=new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-owner":owner?"1":"0","x-bgr-public-origin":url.origin});
-  if(visitorKey)headers.set("x-bgr-visitor-key",visitorKey);
+  if(analyticsEnabled)headers.set("x-bgr-analytics-enabled","1");
+  if(visitorKey){headers.set("x-bgr-visitor-key",visitorKey);if(analyticsEnabled&&consent)headers.set("x-bgr-analytics-consent","yes");}
   const users=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(userCookie+"="));
   if(users.length===1&&/^__Host-bgr-user=[a-f0-9]{64}$/.test(users[0]))headers.set("cookie",users[0]);
   for(const name of ["accept","content-type"]){const v=request.headers.get(name);if(v)headers.set(name,v);}
@@ -167,7 +184,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    if(request.method==="POST"&&["/account/confirm","/login","/logout"].includes(path)&&response.status===303&&/^__Host-bgr-user=([a-f0-9]{64}|); Path=\/; Secure; HttpOnly; SameSite=Strict(?:; Max-Age=(604800|2592000|0))?$/.test(userSet))out.set("set-cookie",userSet);
    if(newVisitor&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html"))out.set("set-cookie",newVisitor);
    // Remove any legacy analytics cookie without touching authentication cookies.
-   if(!localVisitorTesting&&request.method==="GET"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")&&(request.headers.get("cookie")??"").split(";").some(s=>s.trim().startsWith(visitorCookie+"=")))out.set("set-cookie",visitorCookie+"=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
+   if(!localVisitorTesting&&(!analyticsEnabled||!consent)&&request.method==="GET"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")&&(request.headers.get("cookie")??"").split(";").some(s=>s.trim().startsWith(visitorCookie+"=")))out.set("set-cookie",visitorCookie+"=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
    if(out.has("location")){
     const dest=new URL(out.get("location"),CANONICAL);
     if(dest.origin!==CANONICAL&&dest.origin!==BACKEND)return secure(message("Invalid backend redirect",502));
@@ -177,6 +194,11 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
     const html=await response.text();
     const adminNav='<a href="/review-admin" class="register">Administrator</a><form class="header-logout" method="post" action="/owner-logout"><button type="submit">Sign out</button></form>';
     return secure(new Response(html.replaceAll('<a href="/submit">Submit Game</a><a href="/login">Login</a><a class="register" href="/register">Register</a>',adminNav),{status:response.status,headers:out}));
+   }
+   if(analyticsEnabled&&request.method==="GET"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")&&!privateRoute){
+    const html=await response.text();
+    const preferences='<section class="wrap analytics-preferences" aria-label="Optional visitor statistics"><p>Optional anonymous browser statistics. We count consenting browsers once per UTC day. <a href="/privacy">Privacy</a>. Current preference: '+(consent?"Allowed":"Not allowed")+'</p><form method="post" action="/privacy/analytics"><button class="button secondary" name="choice" value="yes">Allow statistics</button> <button class="button secondary" name="choice" value="no">Decline / withdraw</button></form></section>';
+    return secure(new Response(html.replace('<footer class="site-footer">',preferences+'<footer class="site-footer">'),{status:response.status,headers:out}));
    }
    return secure(new Response(response.body,{status:response.status,headers:out}));
   }catch{return secure(message("Website backend temporarily unavailable.",503));}
