@@ -138,3 +138,27 @@ test("daily platform points start at zero, persist zero awards, and never modify
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM game_vote_events").get().n,1);
  }finally{db.close();}
 });
+
+test("profile community migration records real changes and returns five latest approved reviews",()=>{
+ const db=new DatabaseSync(":memory:");
+ try{
+  db.exec("PRAGMA foreign_keys=ON");
+  for(const name of readdirSync(base).filter(n=>n.endsWith(".sql")).sort())db.exec(readFileSync(new URL(name,base),"utf8"));
+  const file="0022_profile_community.sql";
+  assert.equal(readFileSync(new URL(file,base),"utf8"),readFileSync(new URL(file,production),"utf8"));
+  db.exec("INSERT INTO games(id,slug,title) VALUES ('test-review-game','test-review-game','Review game'); INSERT INTO public_game_details(game_id,description,development_status,listing_status,published_at) VALUES ('test-review-game','Original','Coming Soon','published','2026-01-01')");
+  const count=()=>db.prepare("SELECT COUNT(*) AS n FROM game_activity WHERE game_id='test-review-game'").get().n;
+  assert.equal(count(),0);
+  db.exec("UPDATE public_game_details SET description=description WHERE game_id='test-review-game'");assert.equal(count(),0);
+  db.exec("UPDATE public_game_details SET development_status='Released' WHERE game_id='test-review-game'");assert.equal(count(),1);
+  assert.equal(db.prepare("SELECT kind FROM game_activity WHERE game_id='test-review-game'").get().kind,"release");
+  db.exec("UPDATE public_game_details SET description='New description' WHERE game_id='test-review-game'");assert.equal(count(),2);
+  const account=db.prepare("INSERT INTO accounts(id,email,display_name,role,password_salt,password_hash,password_iterations,email_verified_at,username) VALUES (?,?,?,?,?,?,?,?,?)");
+  const review=db.prepare("INSERT INTO player_reviews(id,game_id,account_id,body,status,updated_at,published_at) VALUES (?,'test-review-game',?,?,?,?,?)");
+  for(let i=1;i<=7;i++){const id="reviewer-"+i,day="2026-12-0"+i+"T00:00:00.000Z";account.run(id,id+"@example.com",id,"player","a".repeat(32),"b".repeat(64),600000,day,id);review.run(id,id,"Review "+i,i===7?"pending":"approved",day,i===7?null:day);}
+  const rows=db.prepare("SELECT r.body FROM player_reviews r JOIN accounts a ON a.id=r.account_id WHERE r.game_id=? AND r.status='approved' AND a.disabled_at IS NULL ORDER BY r.published_at DESC,r.id DESC LIMIT 5").all("test-review-game");
+  assert.deepEqual(rows.map(r=>r.body),["Review 6","Review 5","Review 4","Review 3","Review 2"]);
+  assert.throws(()=>review.run("duplicate","reviewer-1","Second review","pending","2026-12-08",null));
+  assert.throws(()=>db.exec("UPDATE player_reviews SET body='' WHERE id='reviewer-1'"));
+ }finally{db.close();}
+});

@@ -206,6 +206,8 @@ test("hosted registration, moderated owner rights, edits, news, following and no
   assert.equal((await post("/game/reaction",{game:"community-test-game",kind,operation:"add"},reader)).status,303);
  }
  assert.match(await text(get(profile,reader)),/1 followers · 1 likes/);
+ assert.match(await text(get(profile,reader)),/Notifications active for this game/);
+ assert.equal((await post("/game/review",{game:"community-test-game",operation:"save",body:"Before release"},reader)).status,400);
  assert.match(await text(get("/account/following",reader)),/Community test game/);
  assert.match(await text(get("/account/likes",reader)),/Community test game/);
  const news=await post("/developer/news?game=community-test-game",{title:"First developer announcement",body:"Our release is approaching."},developer);
@@ -235,6 +237,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const html=await text(get(profile));
  assert.match(html,/The game has been released/);
  const reviewBody="A thoughtful short player review.";
+ assert.equal((await post("/game/review",{game:"community-test-game",operation:"save",body:reviewBody},developer)).status,403);
  assert.equal((await post("/game/review",{game:"community-test-game",operation:"save",body:reviewBody},reader)).status,303);
  assert.doesNotMatch(await text(get(profile)),/A thoughtful short player review/);
  const reviewQueue=await text(get("/review-admin?section=reviews",admin));

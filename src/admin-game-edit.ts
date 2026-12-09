@@ -98,6 +98,11 @@ export async function adminEditGame(request:Request,db:D1Database){
    ...[...new Set([category,...additional])].map(v=>db.prepare("INSERT INTO game_categories(game_id,category_id) SELECT ?,id FROM categories WHERE slug=?").bind(game.id,v)),
    db.prepare("DELETE FROM game_platforms WHERE game_id=?").bind(game.id),
    ...platforms.map(v=>db.prepare("INSERT INTO game_platforms(game_id,platform_slug) VALUES (?,?)").bind(game.id,v)));
+  // Compare actual category/platform sets; the delete/reinsert below is not itself a change.
+  const key=(values:string[])=>[...new Set(values)].sort().join("|");
+  const categoryChanged=key([category,...additional])!==key(details.categories.map(v=>v.slug));
+  const platformChanged=key(platforms)!==key(details.platforms.map(v=>v.slug));
+  if(categoryChanged||platformChanged)steps.push(db.prepare("INSERT INTO game_activity(id,game_id,kind,message,created_at) VALUES (?,?, 'update',?,?)").bind(crypto.randomUUID(),game.id,categoryChanged&&platformChanged?"Game genres and platforms updated.":categoryChanged?"Game genres updated.":"Supported platforms updated.",new Date().toISOString()));
   await db.batch(steps);
   return new Response(null,{status:303,headers:{Location:editPath(slug)+"&saved=1"}});
  }catch(e){return screen("Game changes not saved",'<p role="alert">'+esc(e instanceof InvalidSubmission?e.message:"The update could not be completed. Check the listing before retrying.")+'</p><p><a href="'+editPath(slug)+'">Return to editor</a></p>',e instanceof InvalidSubmission?400:503);}
