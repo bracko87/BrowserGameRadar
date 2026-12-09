@@ -62,7 +62,7 @@ test("approved Coming Soon catalogue is responsive and links to profiles safely"
             const geometry = await page.evaluate(() => {
               const header = document.querySelector(".header-inner").getBoundingClientRect();
               const w=document.documentElement.clientWidth;
-              const expected=w<=680?w-32:Math.min(1560,w-64);
+              const expected=Math.min(1280,w-(w<=680?32:w<=1140?64:96));
               if(Math.abs(header.width-expected)>1)throw new Error("Shared header width "+header.width+" expected "+expected);
               const main = document.querySelector("main > .wrap");
               const rect = main?.getBoundingClientRect();

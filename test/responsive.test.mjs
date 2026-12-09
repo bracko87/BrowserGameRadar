@@ -74,10 +74,10 @@ test("responsive layout, keyboard access and navigation", { timeout: 180000 }, a
             const response = await page.goto(origin);
             assert.equal(response.status(), 200);
             assert.equal(await page.locator("h1").count(), 1);
-            // Shared desktop width grows without changing existing narrow-screen gutters.
+            // Shared centered content uses a restrained desktop width and responsive gutters.
             const sharedWidth=await page.evaluate(()=>{
               const w=document.documentElement.clientWidth;
-              const expected=w<=680?w-32:Math.min(1560,w-64);
+              const expected=Math.min(1280,w-(w<=680?32:w<=1140?64:96));
               const selectors=[".header-inner",".hero-inner",".home-spotlight","#categories>.wrap",".home-discovery-band>.wrap",".home-lower",".footer-inner"];
               return selectors.map(selector=>({selector,expected,actual:document.querySelector(selector).getBoundingClientRect().width}));
             });
@@ -100,11 +100,11 @@ test("responsive layout, keyboard access and navigation", { timeout: 180000 }, a
               return {categoryFull:fullWidth(categories),discoveryFull:fullWidth(discovery),
                 darkMatch:getComputedStyle(categories).backgroundImage===getComputedStyle(hero).backgroundImage,
                 headingWhite:getComputedStyle(categories.querySelector("h2")).color==="rgb(255, 255, 255)",
-                discoveryWhite:getComputedStyle(discovery).backgroundColor==="rgb(255, 255, 255)",
+                discoverySoft:getComputedStyle(discovery).backgroundColor==="rgb(237, 242, 246)",
                 aligned:aligned(categories.querySelector(".wrap"))&&aligned(discovery.querySelector(".wrap"))&&aligned(lower),
                 adsOutside:!discovery.contains(document.querySelector(".ad-slots"))&&lower.contains(document.querySelector(".ad-slots"))};
             });
-            assert.deepEqual(bands,{categoryFull:true,discoveryFull:true,darkMatch:true,headingWhite:true,discoveryWhite:true,aligned:true,adsOutside:true});
+            assert.deepEqual(bands,{categoryFull:true,discoveryFull:true,darkMatch:true,headingWhite:true,discoverySoft:true,aligned:true,adsOutside:true});
             const issues = await page.evaluate(() => {
               const found = [];
               const visible = (el) => el.checkVisibility() && el.getClientRects().length > 0;

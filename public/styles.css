@@ -15,7 +15,7 @@
   --muted: #465866;
   --border: #ccd7e0;
   --radius: 6px;
-  --wrap: 1560px;
+  --wrap: 1280px;
   background: var(--page);
   color: var(--text);
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -40,7 +40,8 @@ h2 { font-size: clamp(1.18rem, 1.65vw, 1.38rem); letter-spacing: -.012em; }
 h3 { font-size: 1.17rem; letter-spacing: -.015em; }
 p { overflow-wrap: anywhere; }
 
-.wrap { width: min(var(--wrap), 100% - 64px); margin-inline: auto; }
+.wrap { width: min(var(--wrap), 100% - 96px); margin-inline: auto; }
+@media (max-width: 1140px) { .wrap { width: min(var(--wrap), 100% - 64px); } }
 .sr-only, .skip:not(:focus) {
   position: absolute;
   width: 1px;
