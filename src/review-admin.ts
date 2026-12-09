@@ -4,7 +4,7 @@ import { newsAdmin } from "./news-review";
 import { promotionAdmin,advertisingAdmin } from "./marketplace";
 import { awardsAdmin,voteKit } from "./annual-awards";
 import { adminNav } from "./expansion-common";
-import { readForm, receiptDigest, submissionGenres, submissionPlatforms } from "./submissions";
+import { readForm, receiptDigest, submissionGenres, submissionPlatforms, InvalidSubmission } from "./submissions";
 import { platformOptions } from "./catalog";
 import { notifyAdministrator, sendDecision, type GuestConfig } from "./guest-intake";
 
@@ -147,7 +147,7 @@ export async function hostedReviewAdmin(request:Request,db:D1Database,config?:Gu
    return screen('<p>Submission rejected. '+(sent?"Decision email accepted by the provider.":decision?"Decision email pending; retry from the queue.":"")+'</p><a href="/review-admin">Return to queue</a>',200,true);
   }
   return screen("<p>Confirm review before publishing.</p>",400,true);
- }catch{return screen("<p>Review action failed. Check the queue before retrying.</p>",503,true);}
+ }catch(e){if(e instanceof InvalidSubmission)return screen('<p role="alert">'+escapeHtml(e.message)+'</p>',400,true);return screen("<p>Review action failed. Check the queue before retrying.</p>",503,true);}
 }
 export async function privateReviewMedia(db:D1Database,id:string){
  const row=await db.prepare("SELECT m.mime,m.data FROM submission_media m JOIN game_submissions s ON s.id=m.submission_id WHERE m.id=? AND s.intake_kind='owner_beta'").bind(id).first<{mime:string;data:number[]|ArrayBuffer}>();

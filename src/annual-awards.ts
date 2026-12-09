@@ -43,6 +43,7 @@ export async function awardsAdmin(db:D1Database,request:Request,demo=false){
   const date=now(),steps:D1PreparedStatement[]=[];
   if(category==="editor"){
    const slug=field(f,"game",80),reason=field(f,"reason",2000);
+   if(reason==="Not applicable for vote-based awards")return fail("Explain the editorial selection and disclose conflicts.");
    const game=await getGame(db,false,slug);
    if(!game||game.development_status!=="Released"||game.website_verification_status!=="verified")return fail("Choose an eligible released game.");
    steps.push(db.prepare("INSERT INTO annual_awards(year,category,game_id,title_snapshot,votes,reason,finalized_at) VALUES (?,?,?,?,NULL,?,?)").bind(year,category,game.id,game.title,reason+(game.platform_owned?" (Platform-owned game; conflict disclosed.)":""),date));

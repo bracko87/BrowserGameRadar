@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {DatabaseSync} from "node:sqlite";
+import {readFileSync,readdirSync} from "node:fs";
+const base=new URL("../migrations/",import.meta.url),production=new URL("../migrations-production/",import.meta.url);
+test("community migration parity, historical ballots, portal cap and moderation trigger",()=>{
+ const db=new DatabaseSync(":memory:");
+ try{
+  db.exec("PRAGMA foreign_keys=ON");
+  for(const name of readdirSync(base).filter(n=>n.endsWith(".sql")).sort()){
+   if(name.startsWith("0018"))break;
+   db.exec(readFileSync(new URL(name,base),"utf8"));
+  }
+  db.exec(readFileSync(new URL("../imports/nexus-005-authorized-catalogue.sql",import.meta.url),"utf8"));
+  const events=db.prepare("INSERT INTO game_vote_events(game_id,account_id,vote_day,demo_only) VALUES (?,?,?,?)");
+  events.run("owner-tennis-legacy","historical","2026-12-01",0);
+  events.run("owner-airlinerra","historical","2026-12-01",0);
+  const name="0018_community_expansion.sql",migration=readFileSync(new URL(name,base),"utf8");
+  assert.equal(migration,readFileSync(new URL(name,production),"utf8"));
+  db.exec(migration);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM game_vote_events").get().n,2);
+  assert.equal(events.run("owner-tennis-legacy","new-voter","2026-12-09",0).changes,1);
+  assert.equal(events.run("owner-airlinerra","new-voter","2026-12-09",0).changes,0);
+  assert.equal(events.run("owner-airlinerra","new-voter","2026-12-10",0).changes,1);
+  assert.equal(events.run("owner-airlinerra","new-voter","2026-12-09",1).changes,1);
+  db.prepare("INSERT INTO accounts(id,email,display_name,role,password_salt,password_hash,password_iterations,email_verified_at,username) VALUES (?,?,?,?,?,?,?,?,?)").run("test-author","author@example.com","Test author","developer","a".repeat(32),"b".repeat(64),600000,"2026-12-09T00:00:00.000Z","test-author");
+  db.prepare("INSERT INTO news_review(id,game_id,account_id,article_id,title,body,article_type,created_at) VALUES (?,?,?,?,?,?,?,?)").run("pending","owner-tennis-legacy","test-author","article","Original title","Original body","community","2026-12-09T00:00:00.000Z");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM game_news").get().n,0);
+  db.exec("UPDATE news_review SET status='approved',decided_at='2026-12-09T01:00:00.000Z' WHERE id='pending'");
+  assert.equal(db.prepare("SELECT title FROM game_news WHERE id='article'").get().title,"Original title");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM game_activity WHERE news_id='article'").get().n,1);
+  db.prepare("INSERT INTO news_review(id,game_id,account_id,article_id,title,body,article_type,created_at) VALUES (?,?,?,?,?,?,?,?)").run("revision","owner-tennis-legacy","test-author","article","Edited title","Edited body","community","2026-12-09T02:00:00.000Z");
+  assert.equal(db.prepare("SELECT title FROM game_news WHERE id='article'").get().title,"Original title");
+  db.exec("UPDATE news_review SET status='approved',decided_at='2026-12-09T03:00:00.000Z' WHERE id='revision'");
+  assert.equal(db.prepare("SELECT title FROM game_news WHERE id='article'").get().title,"Edited title");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM game_news").get().n,1);
+  db.exec("INSERT INTO annual_awards(year,category,game_id,title_snapshot,votes,reason,finalized_at) VALUES (2026,'community','owner-tennis-legacy','Synthetic winner',1,'Isolated schema test','2027-01-01'); INSERT INTO award_finalized VALUES (2026,'community','2027-01-01')");
+  assert.throws(()=>db.exec("UPDATE annual_awards SET votes=99"));
+  assert.throws(()=>db.exec("DELETE FROM annual_awards"));
+  assert.throws(()=>db.exec("INSERT INTO annual_awards(year,category,game_id,title_snapshot,votes,reason,finalized_at) VALUES (2026,'community','owner-airlinerra','Other synthetic winner',1,'Isolated schema test','2027-01-01')"));
+ }finally{db.close();}
+});
