@@ -246,3 +246,6 @@ Recording reproduces replacement plus removal checkbox rejected; replacement win
 
 ### Administrator listing-date correction (2026-12-09)
 Added an administrator-only date field and required reason for actual changes. Migration 0024 adds append-only correction history, preserving actual publication timestamps, eligibility and chronological ordering. Public cards and profiles identify corrected dates. Restoring the original date removes the public correction label and preserves audit history. Added SQL and hosted integration tests; owner controls deployment. No existing records changed automatically.
+
+### Account workspace and private profile (2026-12-09)
+Migration 0025 adds optional private profile fields and avatar; overview cards cover all account sections, remove redundant greeting/actions. Privacy page retains controller identity and links to the full legal address in Impressum. No deployment or runtime validation performed.

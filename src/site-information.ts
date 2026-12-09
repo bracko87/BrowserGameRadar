@@ -55,7 +55,7 @@ const entries = [
     "sections": [
       [
         "1. Controller and contact",
-        "<p><strong>Aleksandar Levnajic</strong><br/>Sole proprietor<br/>Horst-Embacher-Allee 3<br/>22850 Norderstedt<br/>Germany</p><p>Privacy enquiries and requests: <a href=\"mailto:support@browsergameradar.com\">support@browsergameradar.com</a>. Further operator information is in our <a href=\"/impressum\">Impressum</a>.</p>"
+        "<p><strong>Aleksandar Levnajic</strong> — operator of Browser Game Radar. The postal address is available in the <a href=\"/impressum\">Impressum</a>.</p><p>Privacy enquiries and requests: <a href=\"mailto:support@browsergameradar.com\">support@browsergameradar.com</a>. Further operator information is in our <a href=\"/impressum\">Impressum</a>.</p>"
       ],
       [
         "2. Website delivery and security",
@@ -63,7 +63,7 @@ const entries = [
       ],
       [
         "3. Accounts, email and security cookies",
-        "<p>Account registration collects an email address, username, optional display name and password. Passwords are stored as salted hashes, not plaintext. Email verification and recovery links and session records are used to authenticate accounts; verification and recovery emails are sent through Resend. The necessary sign-in cookie expires with the browser session or, when remember-me is selected, after up to 30 days. Server sessions expire after 24 hours or up to 30 days. Administrator authentication is separate. Rate limits and security checks protect access. Processing is necessary to provide requested account services (Art. 6(1)(b)) and to prevent abuse (Art. 6(1)(f)).</p>"
+        "<p>Account registration collects an email address, username, optional display name and password. Optional private profile information may include country or region, biography, website and a profile image. Passwords are stored as salted hashes, not plaintext. Email verification and recovery links and session records are used to authenticate accounts; verification and recovery emails are sent through Resend. The necessary sign-in cookie expires with the browser session or, when remember-me is selected, after up to 30 days. Server sessions expire after 24 hours or up to 30 days. Administrator authentication is separate. Rate limits and security checks protect access. Processing is necessary to provide requested account services (Art. 6(1)(b)) and to prevent abuse (Art. 6(1)(f)).</p>"
       ],
       [
         "4. Listings, news, voting and advertising",

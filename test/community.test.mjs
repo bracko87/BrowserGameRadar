@@ -68,6 +68,9 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.equal((await get("/internal/admin-email-check")).status,404);
  const developer=await login("developer@example.com","Test Developer");
  const reader=await login("reader@example.com","Test Reader");
+ const overview=await text(get("/account",reader));assert.doesNotMatch(overview,/Welcome, Test Reader/);for(const label of ["Liked games","My news","Partnerships","Advertising","Settings"])assert.ok(overview.includes(label));
+ const profile=new FormData();for(const [k,v] of Object.entries({display_name:"Test Reader",country:"Germany",bio:"Private fixture bio",website:"https://example.com/"}))profile.append(k,v);
+ assert.equal((await post("/account/settings",profile,reader)).status,303);assert.match(await text(get("/account/settings",reader)),/Private fixture bio/);assert.doesNotMatch(await text(get("/account/settings",developer)),/Private fixture bio/);
  const cards=await text(get("/games",developer));
  assert.match(cards,/action="\/game\/vote"/);
  assert.doesNotMatch(cards,/<small class="banner-votes">/);
