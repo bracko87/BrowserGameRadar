@@ -15,7 +15,7 @@ test("isolated account registration, authentication, sessions and roles", {timeo
     const origin="http://127.0.0.1:"+worker.port;
     const get=(path,cookie="")=>fetch(origin+path,{headers:{cookie},redirect:"manual"});
     const post=(path,body,cookie="",source=origin)=>fetch(origin+path,{method:"POST",headers:{origin:source,cookie},body:new URLSearchParams(body),redirect:"manual"});
-    const player={email:"player@example.invalid",password:"synthetic-player-2027",display_name:"Test <Player>",role:"player"};
+    const player={email:"player@example.invalid",password:"T3st!A92",display_name:"Test <Player>",role:"player"};
     const developer={email:"developer@example.invalid",password:"synthetic-developer-2027",display_name:"Test Developer",role:"developer"};
     assert.equal((await post("/register",player,"","https://other.invalid")).status,403);
     assert.equal((await post("/register",{...player,role:"admin"})).status,400);

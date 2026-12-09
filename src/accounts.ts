@@ -54,7 +54,7 @@ function formPage(register:boolean) {
   return response(register?"Create a test account":"Login",notice+
     '<form class="card info-panel submission-preview" method="post" action="'+(register?"/register":"/login")+'">'+
     (register?'<label>Display name <input name="display_name" maxlength="80" required></label><label>Account type <select name="role"><option value="player">Player</option><option value="developer">Developer</option></select></label>':'')+
-    '<label>Email <input type="email" name="email" maxlength="254" autocomplete="username" required></label><label>Password <input type="password" name="password" minlength="12" maxlength="128" autocomplete="'+(register?"new-password":"current-password")+'" required></label>'+
+    '<label>Email <input type="email" name="email" maxlength="254" autocomplete="username" required></label><label>Password <input type="password" name="password" minlength="8" maxlength="128" autocomplete="'+(register?"new-password":"current-password")+'" required></label>'+
     '<button class="button primary" type="submit">'+(register?"Create test account":"Login to test account")+'</button></form><p><a href="'+(register?"/login":"/register")+'">'+(register?"Already registered? Login":"Create a test account")+'</a></p>');
 }
 function field(form:URLSearchParams,name:string,max:number,min=1) {
@@ -65,7 +65,7 @@ function field(form:URLSearchParams,name:string,max:number,min=1) {
 function credentials(form:URLSearchParams) {
   const email=field(form,"email",254).trim().toLowerCase();
   if(!/^[^\s@]+@[^\s@]+\.invalid$/.test(email)) throw new InvalidSubmission("Use a synthetic email ending in .invalid.");
-  return {email,password:field(form,"password",128,12)};
+  return {email,password:field(form,"password",128,8)};
 }
 async function allowAttempt(db:D1Database,key:string) {
   const t=now(), window=t-600;

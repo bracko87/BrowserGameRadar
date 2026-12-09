@@ -162,7 +162,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
     if(form.has("password_digest")||form.has("password_salt"))return secure(message("Invalid account form.",400));
     if(form.has("password")){
      const values=form.getAll("password"),pw=values[0]??"",setup=path==="/account/confirm";
-     if(values.length!==1||pw.length<(setup?12:1)||pw.length>128||pw.includes("\0"))return secure(message(setup?"Choose a password with 12–128 characters.":"Enter your password.",400));
+     if(values.length!==1||pw.length<(setup?8:1)||pw.length>128||pw.includes("\0"))return secure(message(setup?"Choose a password with 8–128 characters.":"Enter your password.",400));
      const field=setup?"token":"identifier",v=form.getAll(field);
      if(v.length!==1||!v[0].trim()||v[0].length>254)return secure(message("Check your account details.",400));
      const check=await upstreamFetch(BACKEND+"/internal/credential-preflight",{method:"POST",headers:new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-public-origin":url.origin,origin:CANONICAL,"content-type":"application/x-www-form-urlencoded"}),body:new URLSearchParams({operation:setup?"setup":"login",[field]:v[0]}).toString(),redirect:"manual",signal:AbortSignal.timeout(8000)});

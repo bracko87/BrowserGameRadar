@@ -20,8 +20,11 @@ test("hosted registration, moderated owner rights, edits, news, following and no
   assert.ok(sent);
   const token=sent.text.match(/token=([a-f0-9]{64})/)[1];
   assert.equal((await get("/account/confirm?token="+token)).status,200);
-  assert.equal((await get("/account/confirm?token="+token)).status,200);
-  const accepted=await post("/account/confirm",{token,display_name:name,username:email.split("@")[0],password:"synthetic-passphrase-2027",remember:"yes"});
+  const setupPage=await get("/account/confirm?token="+token);
+  assert.equal(setupPage.status,200);
+  assert.match(await setupPage.text(),/name="password" minlength="8" maxlength="128"/);
+  assert.equal((await post("/account/confirm",{token,display_name:name,username:email.split("@")[0],password:"Test123",remember:"yes"})).status,400);
+  const accepted=await post("/account/confirm",{token,display_name:name,username:email.split("@")[0],password:"T3st!A92",remember:"yes"});
   assert.equal(accepted.status,303,await accepted.text());
   const cookie=accepted.headers.get("set-cookie");
   assert.match(cookie,/^__Host-bgr-user=[a-f0-9]{64}; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=2592000$/);
@@ -75,9 +78,9 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(await v3.text(),/Visitors today <strong>2<\/strong>/);
 
  const mailCount=(await mail()).length;
- const direct=await post("/login",{identifier:"DEVELOPER",password:"synthetic-passphrase-2027",remember:"yes"});
+ const direct=await post("/login",{identifier:"DEVELOPER",password:"T3st!A92",remember:"yes"});
  assert.equal(direct.status,303);assert.match(direct.headers.get("set-cookie"),/Max-Age=2592000$/);
- const byEmail=await post("/login",{identifier:"developer@example.com",password:"synthetic-passphrase-2027"});
+ const byEmail=await post("/login",{identifier:"developer@example.com",password:"T3st!A92"});
  assert.equal(byEmail.status,303);assert.doesNotMatch(byEmail.headers.get("set-cookie"),/Max-Age/);
  assert.equal((await post("/login",{identifier:"developer",password:"incorrect"})).status,401);
  assert.equal((await mail()).length,mailCount);
@@ -93,7 +96,9 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const adminResponse=await post("/owner-login",{email:"administrator@example.com",password});
  assert.equal(adminResponse.status,303,await adminResponse.text());
  const admin=adminResponse.headers.get("set-cookie").split(";")[0];
- assert.match(await text(get("/developer/submit",developer)),/Registered developer submission/);
+ const signedInSubmit=await text(get("/developer/submit",developer));
+ assert.match(signedInSubmit,/Registered developer submission/);
+ assert.match(signedInSubmit,/<a href="\/developer\/submit">Submit Game<\/a>/);
  const fields={title:"Community test game",developer:"Test Studio",email:"spoof@example.com",short_description:"A game for testing the hosted account workflow",description:"Original description",genre:"Sports",platform:"Browser",status:"Coming Soon",release_period:"Q2 2027",official_url:"https://community-example.com/",permission:"yes"};
  const pending=await post("/developer/submit",fields,developer);
  assert.equal(pending.status,201,await pending.text());
@@ -265,13 +270,13 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const reset=(await mail()).filter(m=>m.to[0]==="developer@example.com"&&m.subject.includes("account setup")).at(-1);
  const resetToken=reset.text.match(/token=([a-f0-9]{64})/)[1];
  assert.match(await text(get("/account/confirm?token="+resetToken)),/Choose a new password/);
- const changed=await post("/account/confirm",{token:resetToken,password:"replacement-passphrase-2027",remember:"yes"});
+ const changed=await post("/account/confirm",{token:resetToken,password:"N4w!B731",remember:"yes"});
  assert.equal(changed.status,303,await changed.text());
  const changedCookie=changed.headers.get("set-cookie").split(";")[0];
  assert.equal((await get("/account",direct.headers.get("set-cookie").split(";")[0])).status,303);
  assert.match(await text(get("/developer/games",changedCookie)),/Community test game/);
- assert.equal((await post("/login",{identifier:"developer",password:"synthetic-passphrase-2027"})).status,401);
- assert.equal((await post("/login",{identifier:"developer",password:"replacement-passphrase-2027",remember:"yes"})).status,303);
+ assert.equal((await post("/login",{identifier:"developer",password:"T3st!A92"})).status,401);
+ assert.equal((await post("/login",{identifier:"developer",password:"N4w!B731",remember:"yes"})).status,303);
  assert.equal((await post("/account/confirm",{token:resetToken,password:"another-passphrase-2027"})).status,410);
  }finally{await worker.stop();}
  await pilot.withDatabase(async db=>{
