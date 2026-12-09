@@ -14,7 +14,7 @@ const entries = [
       ],
       [
         "Community voting and discovery",
-        "<p>Verified members can cast one vote per UTC day across the portal. Community rankings reflect eligible votes. Game of the Day and featured recommendations are editorial or platform selections, not voting results. Paid placements are labelled as sponsored and do not purchase votes or awards.</p>"
+        "<p>Verified members can cast one vote per UTC day across the portal. Community rankings reflect eligible votes. Game of the Day is an editorial or platform selection, not a voting result. Paid placements are labelled as sponsored and do not purchase votes or awards.</p>"
       ],
       [
         "For developers",

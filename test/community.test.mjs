@@ -44,6 +44,8 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  });
  const home=await text(get("/"));
  assert.doesNotMatch(home,/hero-activity|Visitors today|Total votes|Votes today/);
+ assert.doesNotMatch(home,/id="featured"|Featured Games|data-carousel/);
+ assert.match(home,/Sponsored game placement/);
  assert.match(home,/<dl class="hero-stats"><div><dt>Listed games<\/dt>/);
  assert.match(home.match(/<section id="game-of-the-day">[\s\S]*?<\/section>/)?.[0]??"",/<div class="actions">[\s\S]*?Play Now[\s\S]*?View Game[\s\S]*?data-inline-vote[\s\S]*?name="game" value="tennis-legacy-rise-to-glory"/);
 

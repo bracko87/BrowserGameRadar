@@ -181,11 +181,10 @@ function ranking(games: RankedGame[], categories: Category[], voteEnabled=false)
   </div>`;
 }
 
-function editorialCarousel(pick: Game | null, featured: Game[], voteEnabled=false) {
-  if (!pick) return '<p class="card empty">An editorial pick will appear here once a game is selected.</p>';
-  const slides = [pick, ...featured.filter(game => game.slug !== pick.slug)];
-  return `<div class="card carousel" data-carousel role="region" aria-label="Game of the Day and featured games" aria-roledescription="carousel">
-    <div>${slides.map((game, index) => `<article class="pick-card" data-slide${index === 0 ? "" : " hidden"}>
+function editorialCard(game: Game | null, voteEnabled=false) {
+  if (!game) return '<p class="card empty">An editorial pick will appear here once a game is selected.</p>';
+  return `<div class="card editorial-pick" role="region" aria-label="Game of the Day">
+    <article class="pick-card">
       ${image(game, "pick-art")}
       <div class="card-body">
         <p class="eyebrow">${gameLabel(game)}</p>
@@ -193,12 +192,7 @@ function editorialCarousel(pick: Game | null, featured: Game[], voteEnabled=fals
         <p>${escapeHtml(game.short_description ?? game.description)}</p>
         <div class="actions">${playLink(game)}<a class="button secondary" href="${gameHref(game)}">View Game ${arrow}</a>${voteEnabled ? voteControl(game) : ""}</div>
       </div>
-    </article>`).join("")}</div>
-    ${slides.length > 1 ? `<div class="carousel-controls" hidden>
-      <button class="carousel-arrow" type="button" data-prev aria-label="Previous featured game">&larr;</button>
-      <p class="carousel-position" data-position aria-live="polite">1 of ${slides.length}</p>
-      <button class="carousel-arrow" type="button" data-next aria-label="Next featured game">&rarr;</button>
-    </div>` : ""}
+    </article>
   </div>`;
 }
 
@@ -213,7 +207,7 @@ function news(heading: "h2" | "h3") {
   return `<article class="card news-entry">
   <p class="eyebrow">Development update</p>
   <${heading}>The game directory preview has been refreshed</${heading}>
-  <p>Browse the updated editorial carousel, use search from the header and explore the partnership and advertising previews.</p>
+  <p>Browse the Game of the Day, use search from the header and explore the partnership and advertising previews.</p>
 </article>`;
 }
 
@@ -239,7 +233,7 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
       <div class="spotlight">
         <section id="game-of-the-day">
           <div class="section-head"><h2>Game of the Day</h2><span class="tag">Editorial selection</span></div>
-          ${editorialCarousel(games.pick, games.featured,voteEnabled)}
+          ${editorialCard(games.pick,voteEnabled)}
         </section>
         <section id="rankings">
           <div class="section-head"><h2>Top Games</h2><a href="/rankings?period=all-time">All rankings ${arrow}</a></div>
@@ -260,10 +254,6 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
           ${games.comingSoon.length ? homeGameBanners(games.comingSoon, categories,false,voteEnabled) : '<p class="card empty">No games in development are listed yet.</p>'}
         </section>
       </div>
-      <section id="featured">
-        <div class="section-head"><h2>Featured Games</h2><span class="tag">Platform promotions</span></div>
-        ${games.featured.length ? `<div class="featured-grid">${games.featured.map(game => gameCard(game,false,undefined,undefined,voteEnabled)).join("")}</div>` : '<p class="card empty">No featured games yet.</p>'}
-      </section>
       <aside class="ad-slots" aria-label="Advertising placement previews">
         <div><p class="eyebrow">Advertisement</p><h3>Premium homepage banner</h3><p>Available advertising position. No active campaign.</p><a href="/advertise">Advertising information ${arrow}</a></div>
         <div><p class="eyebrow">Sponsored placement</p><h3>Sponsored game placement</h3><p><a href="/advertise">Advertising information ${arrow}</a></p></div>

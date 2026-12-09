@@ -89,7 +89,7 @@ test("responsive layout, keyboard access and navigation", { timeout: 180000 }, a
                 const bounds = el.getBoundingClientRect();
                 if (bounds.left < -1 || bounds.right > screenWidth + 1) found.push(el.textContent.trim());
               }
-              for (const row of document.querySelectorAll(".header-inner,.header-search,.preview-search,.desktop-nav,.actions,.section-head,.carousel-controls,.hero-links")) {
+              for (const row of document.querySelectorAll(".header-inner,.header-search,.preview-search,.desktop-nav,.actions,.section-head,.hero-links")) {
                 const controls = [...row.children].filter(visible).map(el => el.getBoundingClientRect());
                 controls.forEach((rect, i) => {
                   for (const other of controls.slice(i + 1)) {
@@ -116,7 +116,7 @@ test("responsive layout, keyboard access and navigation", { timeout: 180000 }, a
                 [".hero h1", ".hero"], [".hero-copy > p:not(.eyebrow)", ".hero"],
                 [".hero-submit", ".hero-submit"], [".header-search button", ".header-search button"],
                 [".site-header .wordmark", ".site-header"], [".wordmark strong", ".site-header"],
-                [".card-body p:not(.eyebrow)", ".carousel"], [".rank-status p", ".rank-status"],
+                [".card-body p:not(.eyebrow)", ".editorial-pick"], [".rank-status p", ".rank-status"],
               ].map(([fg, bg]) => {
                 const a = luminance(getComputedStyle(document.querySelector(fg)).color);
                 const b = luminance(getComputedStyle(document.querySelector(bg)).backgroundColor);
@@ -183,15 +183,11 @@ test("responsive layout, keyboard access and navigation", { timeout: 180000 }, a
               assert.ok(await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Games", exact: true }).isVisible());
             }
 
-            const carousel = page.getByRole("region", { name: "Game of the Day and featured games" });
-            assert.ok(await carousel.getByRole("heading", { name: "Tennis Legacy" }).isVisible());
-            const next = carousel.getByRole("button", { name: "Next featured game" });
-            await next.focus();
-            await page.keyboard.press("Enter");
-            assert.ok(await carousel.getByRole("heading", { name: "ProPeloton Manager" }).isVisible());
-            assert.ok(await carousel.getByRole("link", { name: "View Game" }).isVisible());
-            await carousel.getByRole("button", { name: "Previous featured game" }).click();
-            assert.ok(await carousel.getByRole("heading", { name: "Tennis Legacy" }).isVisible());
+            const editorial = page.getByRole("region", { name: "Game of the Day", exact: true });
+            assert.ok(await editorial.getByRole("heading", { name: "Tennis Legacy" }).isVisible());
+            assert.ok(await editorial.getByRole("link", { name: "View Game" }).isVisible());
+            assert.equal(await page.locator("#featured, [data-carousel]").count(),0);
+            assert.ok(await page.locator(".ad-slots").isVisible());
 
             await page.getByRole("searchbox", { name: "Search games" }).fill("Tennis");
             await Promise.all([

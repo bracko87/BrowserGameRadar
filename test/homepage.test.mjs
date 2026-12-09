@@ -30,7 +30,7 @@ test("homepage, navigation and local catalog", async (t) => {
     assert.equal(home.status, 200);
     const html = await home.text();
     for (const heading of ["Game of the Day", "Top Games", "Browse by Category",
-      "Featured Games", "Recently Added Games", "Coming Soon", "Latest Game News"]) assert.ok(html.includes(heading));
+      "Recently Added Games", "Coming Soon", "Latest Game News"]) assert.ok(html.includes(heading));
     for (const category of ["sports", "management", "strategy", "simulation", "rpg", "multiplayer"]) {
       assert.ok(html.includes("/games?category=" + category));
     }
@@ -39,8 +39,10 @@ test("homepage, navigation and local catalog", async (t) => {
     assert.ok(html.includes('href="https://tennislegacygame.com/" rel="external">Play Now'));
     assert.match(html, /ProPeloton Manager/);
     assert.match(html, /href="\/coming-soon"/);
-    assert.match(html, /Visitors today <strong>&mdash;<\/strong>/);
-    assert.match(html, /Total votes <strong>&mdash;<\/strong>/);
+    assert.doesNotMatch(html, /hero-activity|Visitors today|Total votes|Votes today/);
+    assert.doesNotMatch(html, /id="featured"|Featured Games|data-carousel/);
+    assert.match(html, /class="ad-slots"/);
+    assert.match(html, /Sponsored game placement/);
     assert.match(html, /Listed games/);
     assert.doesNotMatch(html, /Browse by Platform|id="directory"|Pause radar/);
     assert.doesNotMatch(html, /By date added to the directory|Newly Published Games|All categories →/);

@@ -28,7 +28,8 @@ test("online preview HTTP, assets and isolation", async () => {
   assert.match(home, /Technical preview/);
   assert.match(home, /<meta name="robots" content="noindex">/);
   assert.match(home, /No rankings yet/);
-  assert.match(home, /Visitors today <strong>/);
+  assert.doesNotMatch(home, /hero-activity|Visitors today|Total votes|Votes today|id="featured"|Featured Games/);
+  assert.match(home, /Sponsored game placement/);
   for (const title of ["Tennis Legacy", "ProPeloton Manager", "Airlinerra"]) assert.ok(home.includes(title), title);
   assert.doesNotMatch(home, /Citadel Skies|Copper Valley/);
   for (const slug of ["sports", "management", "strategy", "simulation", "rpg", "multiplayer"]) {

@@ -132,11 +132,7 @@ p { overflow-wrap: anywhere; }
 .pick-card .actions { margin-top: .65rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .9rem; }
 
-.carousel { display: flex; flex-direction: column; justify-content: space-between; }
-.carousel-controls:not([hidden]) { display: flex; justify-content: flex-end; align-items: center; gap: .7rem; border-top: 1px solid var(--border); padding: .36rem .65rem; }
-.carousel-arrow { min-width: 32px; min-height: 30px; border: 1px solid var(--border); background: var(--page); color: var(--action); border-radius: 4px; cursor: pointer; }
-.carousel-arrow:hover { border-color: var(--action); background: var(--soft-green); }
-.carousel-position { color: var(--muted); font-size: .8rem; }
+.editorial-pick { display: flex; flex-direction: column; justify-content: space-between; }
 
 .ranking-card { display: flex; flex-direction: column; }
 .rank-status { padding: .75rem .85rem; }
@@ -182,7 +178,7 @@ p { overflow-wrap: anywhere; }
 .category-icon svg { width: 21px; height: 21px; }
 .category-icon { width: 30px; height: 30px; display: grid; place-items: center; color: var(--action); flex: none; }
 .category-arrow { margin-inline-start: auto; color: var(--action); font-size: 1.2rem; }
-.featured-grid, .recent-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.recent-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .recent-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .news-entry, .empty { padding: 1.05rem 1.25rem; }
 .news-entry h3 { margin: .3rem 0; }
@@ -280,7 +276,7 @@ p { overflow-wrap: anywhere; }
   .hero-links a { font-size: .83rem; }
   .radar { position: absolute; z-index: 2; right: -7px; bottom: 10px; width: min(39%, 185px); }
   .radar-toggle:not([hidden]) { bottom: 0; right: .3rem; font-size: .67rem; }
-  .spotlight, .featured-grid, .recent-grid, .discovery-grid, .ad-slots, #directory .listing-rows { grid-template-columns: 1fr; }
+  .spotlight, .recent-grid, .discovery-grid, .ad-slots, #directory .listing-rows { grid-template-columns: 1fr; }
   .spotlight, .home-content { gap: 24px; }
   .home-content { padding-block: 26px 40px; }
   .category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

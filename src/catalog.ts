@@ -206,9 +206,8 @@ export async function rankingPageGames(db:D1Database,preview:boolean,params:URLS
 export async function homepageGames(db: D1Database, preview: boolean, _query: string, demoVotes = false) {
   const rows = gameRows(preview);
   const lifecycle = preview ? "COALESCE(d.development_status, CASE WHEN p.upcoming = 1 THEN 'Coming Soon' ELSE 'Released' END)" : "d.development_status";
-  const [editorial, featured, released, comingSoon, recent, counts, members, ranked] = await Promise.all([
+  const [editorial, released, comingSoon, recent, counts, members, ranked] = await Promise.all([
     editorialGames(db, preview),
-    preview ? db.prepare(`${rows} WHERE p.kind = 'promotion' ORDER BY p.editorial_pick DESC, g.slug LIMIT 6`).all<Game>() : null,
     db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} = 'Released' ORDER BY listing_date DESC, g.slug LIMIT 3`).all<Game>(),
     db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} IN ('Coming Soon', 'In Development', 'Alpha', 'Beta', 'Early Access') ORDER BY d.planned_release_date IS NULL, d.planned_release_date, g.slug LIMIT 10`).all<Game>(),
     db.prepare(`${rows} WHERE ${visible(preview)} ORDER BY listing_date DESC, g.slug LIMIT 10`).all<Game>(),
@@ -216,5 +215,5 @@ export async function homepageGames(db: D1Database, preview: boolean, _query: st
     preview ? db.prepare("SELECT count(*) AS n FROM accounts WHERE disabled_at IS NULL AND role IN ('player','developer')").first<{n:number}>() : null,
     rankedGames(db, preview, demoVotes, 5),
   ]);
-  return { ranked, demoVotes, pick: editorial.current, featured: featured?.results ?? [], recent: recent.results, released: released.results, comingSoon: comingSoon.results, counts: counts ?? {total:0,released:0,upcoming:0}, members: members?.n ?? null };
+  return { ranked, demoVotes, pick: editorial.current, recent: recent.results, released: released.results, comingSoon: comingSoon.results, counts: counts ?? {total:0,released:0,upcoming:0}, members: members?.n ?? null };
 }
