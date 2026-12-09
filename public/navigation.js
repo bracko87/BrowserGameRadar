@@ -414,7 +414,7 @@ document.addEventListener("submit",async event=>{
  inlineVotePending=true;
  const buttons=[...document.querySelectorAll('form[data-inline-vote] button[type="submit"]')];
  const previous=buttons.map(b=>b.disabled);
- const clicked=form.querySelector('button[type="submit"]'),body=new URLSearchParams(new FormData(form));
+ const body=new URLSearchParams(new FormData(form));
  for(const b of buttons)b.disabled=true;
  let used=false;
  try{
