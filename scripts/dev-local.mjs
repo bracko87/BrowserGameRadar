@@ -4,7 +4,6 @@ import { mkdir, readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { resolve, relative, isAbsolute, extname, join } from "node:path";
 import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { createGateway } from "../netlify/functions/site.mjs";
 import { demoSeedSql, demoPassword } from "./dev-local-seed.mjs";
 import { readLocalAdmin } from "./local-admin.mjs";
@@ -110,17 +109,38 @@ async function handle(req){
   return response;
 }
 const server=createServer(async(req,res)=>{
+  // Local-only: finish reading the fetch body before writing HTTP headers.
+  // Browser navigation can close the socket while the upstream fetch is still
+  // active. Avoid converting that fetch body into a Node Readable that can
+  // emit a late, unhandled timeout after the destination has been destroyed.
+  const closed=()=>res.destroyed||res.writableEnded||res.socket?.destroyed;
+  res.on("error",e=>{if(!closed())console.error("Local response failed:",e.message);});
   try{
     const response=await handle(req);
+    let payload;
+    if(req.method==="HEAD"||!response.body){
+      if(response.body)await response.body.cancel();
+    }else if(closed()){
+      await response.body.cancel();
+      return;
+    }else{
+      payload=Buffer.from(await response.arrayBuffer());
+    }
+    if(closed())return;
     const headers=new Headers(response.headers);
     const localSetCookies=headers.getSetCookie().filter(value=>/^__Host-bgr-(user|owner|visitor|analytics)=/.test(value)).map(value=>value.replace(/^__Host-bgr-/,"bgr-dev-").replace(/; Secure(?=;|$)/,""));
     headers.delete("set-cookie");
+    if(payload)headers.set("content-length",String(payload.length));
     const outgoing=Object.fromEntries(headers);
     if(localSetCookies.length)outgoing["set-cookie"]=localSetCookies;
     res.writeHead(response.status,outgoing);
-    if(req.method==="HEAD"||!response.body){if(response.body)await response.body.cancel();res.end();}
-    else await pipeline(Readable.fromWeb(response.body),res);
-  }catch(e){console.error("Local request failed:",e.message);if(!res.headersSent)res.writeHead(500,{"content-type":"text/plain"});if(!res.destroyed)res.end("Local application error. Check CMD output.");}
+    res.end(payload);
+  }catch(e){
+    if(closed())return;
+    console.error("Local request failed:",e.message);
+    if(!res.headersSent)res.writeHead(e?.name==="TimeoutError"?504:500,{"content-type":"text/plain"});
+    if(!closed())res.end("Local application error. Check CMD output.");
+  }
 });
 let stopping=false;
 async function stop(){
