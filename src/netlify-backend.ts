@@ -1,6 +1,7 @@
 // Separate backend custom domain. No public SQL endpoint or Cloudflare API token.
 import worker from "./worker";
 import { recordVisitor, voteForGame } from "./voting";
+import { sponsored } from "./marketplace";
 import { hostedBeta } from "./hosted-beta";
 import { receiptDigest, receiveSubmission } from "./submissions";
 import { submissionPage } from "./public-pages";
@@ -60,11 +61,12 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   const live=env.BGR_ACCOUNTS_LIVE==="enabled"&&!!guest;
   if(route==="/internal/credential-preflight")return secure(live&&request.method==="POST"?await credentialPreflight(internal,env.DB):new Response("Not found",{status:404}));
   const account=live?await hostedAccount(internal,env.DB):null;
+  const visitorAnalytics=request.headers.get("x-bgr-analytics-enabled")==="1";
   if(route==="/game/vote")return secure(live?await voteForGame(internal,env.DB,account,demoVotes):new Response("Voting unavailable",{status:503}));
-  if(demoVotes&&request.method==="GET"&&request.headers.has("x-bgr-visitor-key")){try{await recordVisitor(env.DB,request.headers.get("x-bgr-visitor-key")??"");}catch{ /* Analytics must not block browsing. */ }}
+  if((demoVotes||visitorAnalytics&&request.headers.get("x-bgr-analytics-consent")==="yes")&&request.method==="GET"&&request.headers.has("x-bgr-visitor-key")){try{await recordVisitor(env.DB,request.headers.get("x-bgr-visitor-key")??"");}catch{ /* Analytics must not block browsing. */ }}
   if(live&&guest&&hostedAuthPaths.has(route))return secure(await accountNavigation(await hostedAuth(internal,env.DB,guest),account));
   if(live&&guest&&communityPaths.has(route))return secure(await accountNavigation(await communityRoute(internal,env.DB,account,guest),account));
-  if(route==="/review-admin")return secure(await hostedReviewAdmin(internal,env.DB,guest??undefined));
+  if(route==="/review-admin")return secure(await hostedReviewAdmin(internal,env.DB,guest??undefined,demoVotes));
   const privateMedia=/^\/admin-media\/([a-f0-9-]{36})$/.exec(route);
   if(privateMedia&&request.method==="GET")return secure(await privateReviewMedia(env.DB,privateMedia[1]));
   if(route==="/submit"||route==="/verify-submission"){
@@ -79,8 +81,9 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   }
   const result=await hostedBeta(internal,env.DB,key);
   if(result)return secure(result);
-  const community=live?await communityPublic(internal,env.DB,account,demoVotes):null;
-  return secure(await accountNavigation(community??await worker.fetch(internal,{DB:env.DB,PUBLIC_PREVIEW:"disabled",SUBMISSIONS_PILOT:"disabled",ACCOUNTS_PILOT:"disabled",LOCAL_REVIEW_ADMIN_KEY:"disabled",VOTES_LIVE:live?"enabled":"disabled"}),account));
+  const community=live?await communityPublic(internal,env.DB,account,demoVotes,visitorAnalytics):null;
+  const response=community??await worker.fetch(internal,{DB:env.DB,PUBLIC_PREVIEW:"disabled",SUBMISSIONS_PILOT:"disabled",ACCOUNTS_PILOT:"disabled",LOCAL_REVIEW_ADMIN_KEY:"disabled",VOTES_LIVE:live?"enabled":"disabled"});
+  return secure(await accountNavigation(live?await sponsored(response,env.DB,url.pathname):response,account));
  }catch{return secure(new Response("Backend temporarily unavailable",{status:503}));}
 }
 export default {async fetch(request,env){

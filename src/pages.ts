@@ -8,7 +8,7 @@ const navigation = [
 ] as const;
 
 export const infoPages = new Map<string, readonly [string, string]>([
-  ["/privacy", ["Privacy", "Development placeholder. The privacy notice is pending legal review."]],
+  ["/privacy", ["Privacy", "Optional visitor statistics: with your consent, a random signed browser identifier is used to count one consenting browser per UTC day. The identifier expires daily; daily records are retained for today and yesterday. No IP address or fingerprint is stored by this counter. Refusing does not affect access or voting. Use the analytics preferences in the footer to withdraw consent. Hosting, account, email and other processing details still require a complete reviewed privacy notice before public launch."]],
   ["/impressum", ["Impressum", "Development placeholder. The German legal notice and operator details are pending review."]],
   ["/terms", ["Terms", "Development placeholder. Terms are pending legal review."]],
 ]);
@@ -145,7 +145,7 @@ export function gameCard(game: Game, showDetails = false, voteReturn?: string, l
       <h3><a href="${gameHref(game)}">${escapeHtml(game.title)}</a></h3>
       <p>${escapeHtml(game.short_description ?? game.description)}</p>
       ${showDetails ? `<div class="game-meta"><span>${escapeHtml(game.business_model ?? "Business model unavailable")}</span></div>
-        ${listingDate ? `<p class="listing-date">${listingDate}</p>` : ""}<div class="game-card-actions"><a href="${gameHref(game)}">View profile</a>${website ? `<a href="${escapeHtml(website)}" rel="external">Official website</a>` : ""}${voteReturn ? `<form method="post" action="/game/vote"><input type="hidden" name="game" value="${escapeHtml(game.slug)}"><input type="hidden" name="return" value="${escapeHtml(voteReturn)}"><button class="button primary vote-button" type="submit" aria-label="Vote for ${escapeHtml(game.title)}">Vote</button></form>` : ""}</div>` : ""}
+        ${listingDate ? `<p class="listing-date">${listingDate}</p>` : ""}<div class="game-card-actions"><a href="${gameHref(game)}">View profile</a>${website ? `<a href="${escapeHtml(website)}" rel="external">Official website</a>` : ""}${voteReturn && game.development_status==="Released" && game.website_verification_status==="verified" ? `<form method="post" action="/game/vote"><input type="hidden" name="game" value="${escapeHtml(game.slug)}"><input type="hidden" name="return" value="${escapeHtml(voteReturn)}"><button class="button primary vote-button" type="submit" aria-label="Vote for ${escapeHtml(game.title)}">Vote</button></form>` : ""}</div>` : ""}
     </div>
   </article>`;
 }
@@ -304,7 +304,7 @@ export function directory(
   return page(title, `<div class="wrap interior">
     <h1>${escapeHtml(title)}</h1>
     <p>${scopeCopy}</p>
-    ${options.voteStatus==="accepted"?'<p class="vote-feedback" role="status">Thanks! Your vote has been counted.</p>':options.voteStatus==="already"?'<p class="vote-feedback" role="status">You have already voted for this game today.</p>':""}
+    ${options.voteStatus==="accepted"?'<p class="vote-feedback" role="status">Thanks! Your vote has been counted.</p>':options.voteStatus==="already"?'<p class="vote-feedback" role="status">You have already used your one vote today. Voting resets at midnight UTC.</p>':""}
     <form class="card catalog-filter" action="${escapeHtml(path)}" role="search" aria-label="Filter games">
       ${searchInput(query, "search", "Filter games by keyword")}
       ${category ? "" : `<label class="sr-only" for="category">Category</label>
@@ -366,7 +366,7 @@ function dateText(game: Game, scope: Scope) {
   return `Listed <time datetime="${date}">${date}</time>`;
 }
 
-export function profile(game: Game, details: { categories: Category[]; languages: GameLanguage[]; related: Game[]; platforms: GamePlatform[] }, community?:{social:string;news:string}) {
+export function profile(game: Game, details: { categories: Category[]; languages: GameLanguage[]; related: Game[]; platforms: GamePlatform[] }, community?:{social:string;news:string;awards?:string}) {
   const website = officialWebsite(game);
   const label = gameLabel(game);
   return page(game.title, `<div class="wrap interior profile">
@@ -376,7 +376,7 @@ export function profile(game: Game, details: { categories: Category[]; languages
       <div class="card-body">
         ${label ? `<p class="eyebrow">${label}</p>` : ""}
         <div class="profile-heading">${game.logo ? image(game, "profile-logo", game.logo) : '<img class="profile-logo" src="/brand/radar.svg" alt="" width="44" height="44">'}
-        <h1>${escapeHtml(game.title)}</h1></div>
+        <h1>${escapeHtml(game.title)}</h1></div>${community?.awards??""}
         <p>${escapeHtml(game.description)}</p>
         <dl class="profile-facts">
           <dt>Developer</dt><dd>${escapeHtml(game.developer ?? "Unavailable")}</dd>

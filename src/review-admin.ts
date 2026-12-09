@@ -1,5 +1,9 @@
 import { escapeHtml, page } from "./pages";
 import { adminEditGame, adminPublishedGames } from "./admin-game-edit";
+import { newsAdmin } from "./news-review";
+import { promotionAdmin,advertisingAdmin } from "./marketplace";
+import { awardsAdmin,voteKit } from "./annual-awards";
+import { adminNav } from "./expansion-common";
 import { readForm, receiptDigest, submissionGenres, submissionPlatforms } from "./submissions";
 import { platformOptions } from "./catalog";
 import { notifyAdministrator, sendDecision, type GuestConfig } from "./guest-intake";
@@ -50,7 +54,7 @@ async function queue(db:D1Database,hosted=false,request?:Request) {
  const details=hosted?'<dl class="admin-review-details">'+Object.entries(d).filter(([k])=>k!=="permission").map(([k,v])=>'<dt>'+escapeHtml(k.replace(/([A-Z])/g," $1"))+'</dt><dd>'+escapeHtml(Array.isArray(v)?v.join(", "):String(v??""))+'</dd>').join("")+'</dl>': '<pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(JSON.stringify(d,null,2))+'</pre>';
  return '<section class="card info-panel admin-review-item"><h2>'+escapeHtml(r.title)+'</h2><p><strong class="review-status">'+escapeHtml(label)+'</strong> · '+escapeHtml(r.developer)+(hosted?'<br>Contact: '+escapeHtml(r.contact_email)+' · '+(r.submitted_by_account_id?'Registered developer':r.public_guest?'Guest (contact unverified)':'Owner submission'):'')+'</p>'+(hosted&&r.published_slug?'<p><a class="button primary" href="/review-admin?game='+encodeURIComponent(r.published_slug)+'">Edit game</a> <a class="button secondary" href="/games/'+encodeURIComponent(r.published_slug)+'">View public listing</a></p>':'')+'<details><summary>Review submitted information</summary>'+details+preview+'</details>'+(hosted&&open&&!r.admin_notice_sent_at&&(r.public_guest||r.submitted_by_account_id)?actionForm(r.id,"retry-notice","Send administrator notification"):"")+(open?(hosted?'<details><summary>Approve and reply</summary>'+decisionForm(r,true)+'</details><details><summary>Reject and reply</summary>'+decisionForm(r,false)+'</details>':form(r.id,false)):"")+(hosted&&r.decision_body?'<details><summary>Decision email — '+(r.decision_sent_at?'sent to provider':'not sent')+'</summary><p>'+escapeHtml(r.decision_subject??"")+'</p><pre style="white-space:pre-wrap">'+escapeHtml(r.decision_body)+'</pre>'+(!r.decision_sent_at?actionForm(r.id,"retry-decision","Retry decision email"):"")+'</details>':"")+'</section>';
  });
- return screen('<p><a href="/review-admin">Refresh queue</a> · <a class="button primary" href="/review-admin?section=games">Manage published games</a> · <a href="/games">View catalogue</a></p>'+summary+'<div class="review-grid">'+(cards.join("")||'<p>No submissions yet.</p>')+'</div>'+paging,200,hosted);
+ return screen((hosted?adminNav:"")+'<p><a href="/review-admin">Refresh queue</a> · <a class="button primary" href="/review-admin?section=games">Manage published games</a> · <a href="/games">View catalogue</a></p>'+summary+'<div class="review-grid">'+(cards.join("")||'<p>No submissions yet.</p>')+'</div>'+paging,200,hosted);
 }
 function categorySlug(name:string){return name==="Idle & Incremental"?"other":name.toLowerCase();}
 async function publish(db:D1Database,id:string,hosted=false,decision?:{subject:string;body:string},config?:GuestConfig,grantExisting=false){
@@ -93,7 +97,7 @@ async function publish(db:D1Database,id:string,hosted=false,decision?:{subject:s
  ];
  await db.batch(statements);
  const delivery=decision?(config&&await sendDecision(db,config,id)?"<p>Decision email accepted by the email provider.</p>":"<p>Game published. Decision email pending; retry in the administrator queue.</p>"):"";
- return show('<h2>Game published successfully</h2>'+delivery+'<p><a class="button primary" href="/games/'+escapeHtml(slug)+'">Open game profile</a> <a class="button secondary" href="/review-admin">Review another submission</a></p>',201);
+ return show('<h2>Game published successfully</h2>'+delivery+'<p><a class="button primary" href="/games/'+escapeHtml(slug)+'">Open game profile</a> <a class="button secondary" href="/review-admin">Review another submission</a></p>'+ (hosted?voteKit(slug):""),201);
 }
 export async function localReviewAdmin(request:Request,db:D1Database,key:string){
  if(request.method==="GET")return login();
@@ -107,9 +111,15 @@ export async function localReviewAdmin(request:Request,db:D1Database,key:string)
  return screen("<p>Invalid action.</p>",400);
  }catch{return screen("<p>Review action failed. Check local database and submission details.</p>",503);}
 }
-export async function hostedReviewAdmin(request:Request,db:D1Database,config?:GuestConfig){
+export async function hostedReviewAdmin(request:Request,db:D1Database,config?:GuestConfig,demo=false){
  try {
   const params=new URL(request.url).searchParams;
+  if(request.method!=="GET"&&request.method!=="POST")return screen("<p>Method not allowed.</p>",405,true);
+  if(request.method==="POST"&&request.headers.get("origin")!==new URL(request.url).origin)return screen("<p>Request blocked.</p>",403,true);
+  if(params.get("section")==="news")return await newsAdmin(request,db,config);
+  if(params.get("section")==="promotion")return await promotionAdmin(db,request);
+  if(params.get("section")==="ads")return await advertisingAdmin(db,request);
+  if(params.get("section")==="awards")return await awardsAdmin(db,request,demo);
   if(params.has("game"))return await adminEditGame(request,db);
   if(params.get("section")==="games"&&request.method==="GET")return await adminPublishedGames(db,request);
   if(request.method==="GET")return await queue(db,true,request);

@@ -9,10 +9,11 @@ export async function voteForGame(request:Request,db:D1Database,account:HostedAc
  const form=new URLSearchParams(raw),slug=form.get("game")??"";
  if(form.getAll("game").length!==1||!/^[a-z0-9-]{1,80}$/.test(slug))return new Response("Invalid game",{status:400});
  const game=await getGame(db,false,slug);if(!game)return new Response("Game not found",{status:404});
- const result=await db.prepare("INSERT INTO game_vote_events(game_id,account_id,vote_day,demo_only) SELECT g.id,a.id,date('now'),? FROM games g JOIN public_game_details d ON d.game_id=g.id JOIN accounts a ON a.id=? WHERE g.id=? AND d.listing_status='published' AND d.published_at IS NOT NULL AND d.published_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now') AND a.disabled_at IS NULL AND a.email_verified_at IS NOT NULL AND a.role IN ('player','developer') ON CONFLICT DO NOTHING").bind(demoVotes?1:0,account.id,game.id).run();
+ if(game.development_status!=="Released"||game.website_verification_status!=="verified")return new Response("Voting is available only for released, verified games.",{status:409});
+ const result=await db.prepare("INSERT INTO game_vote_events(game_id,account_id,vote_day,demo_only) SELECT g.id,a.id,date('now'),? FROM games g JOIN public_game_details d ON d.game_id=g.id JOIN accounts a ON a.id=? WHERE g.id=? AND d.listing_status='published' AND d.development_status='Released' AND d.website_verification_status='verified' AND d.published_at IS NOT NULL AND d.published_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now') AND a.disabled_at IS NULL AND a.email_verified_at IS NOT NULL AND a.role IN ('player','developer') ON CONFLICT DO NOTHING").bind(demoVotes?1:0,account.id,game.id).run();
  const back=form.get("return")??"/games";
  const target=new URL("https://www.browsergameradar.com/games");
- try{const u=new URL(back,target);if(u.origin===target.origin&&/^\/(games|new-games(?:\/(?:released|upcoming))?|coming-soon|categories\/[a-z0-9-]+)$/.test(u.pathname)){target.pathname=u.pathname;target.search=u.search;}}catch{}
+ try{const u=new URL(back,target);if(u.origin===target.origin&&/^\/(games|new-games(?:\/(?:released|upcoming))?|coming-soon|categories\/[a-z0-9-]+|vote\/[a-z0-9-]+)$/.test(u.pathname)){target.pathname=u.pathname;target.search=u.search;}}catch{}
  target.searchParams.set("vote",result.meta.changes?"accepted":"already");
  return go(target.pathname+target.search);
 }
@@ -21,7 +22,7 @@ export async function recordVisitor(db:D1Database,key:string) {
  if(!/^[a-f0-9]{64}$/.test(key))return;
  await db.batch([db.prepare("DELETE FROM daily_visitors WHERE visit_day<date('now','-1 day')"),db.prepare("INSERT OR IGNORE INTO daily_visitors(visit_day,visitor_key) VALUES(date('now'),?)").bind(key)]);
 }
-export async function siteCounts(db:D1Database,demoVotes:boolean) {
+export async function siteCounts(db:D1Database,demoVotes:boolean,visitorAnalytics=false) {
  const result=await db.prepare("SELECT (SELECT count(*) FROM daily_visitors WHERE visit_day=date('now')) AS visitors,(SELECT coalesce(sum(v.total_votes),0) FROM game_vote_totals v WHERE v.demo_only=?) AS total,(SELECT count(*) FROM game_vote_events WHERE demo_only=? AND vote_day=date('now')) AS today").bind(demoVotes?1:0,demoVotes?1:0).first<{visitors:number;total:number;today:number}>();
- return {...(result??{visitors:0,total:0,today:0}),visitors:demoVotes?(result?.visitors??0):null};
+ return {...(result??{visitors:0,total:0,today:0}),visitors:demoVotes||visitorAnalytics?(result?.visitors??0):null};
 }

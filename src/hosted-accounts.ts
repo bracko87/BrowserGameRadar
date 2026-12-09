@@ -45,11 +45,13 @@ function authView(title:string,description:string,form:string,footer:string,stat
 }
 const trap='<div hidden><label>Leave blank <input name="website_confirm" tabindex="-1" autocomplete="off"></label></div>';
 const remember='<label class="remember-control"><input type="checkbox" name="remember" value="yes" checked> Keep me signed in on this device</label>';
-function loginPage(register:boolean,recovery=false){
+const voteNext=(value:string|null|undefined)=>/^\/vote\/[a-z0-9-]{1,80}$/.test(value??"")?value!:"";
+const nextField=(value:string)=>'<input type="hidden" name="next" value="'+escapeHtml(voteNext(value))+'">';
+function loginPage(register:boolean,recovery=false,next=""){
  const title=recovery?"Reset your password":register?"Create your account":"Welcome back";
  const desc=recovery?"Enter your account email. We will send a secure link if an account exists.":register?"Verify your email once, then choose a username and password.":"Sign in with your username or email and password.";
- const form='<form method="post" class="auth-form" action="'+(recovery?"/forgot-password":register?"/register":"/login")+'">'+(register||recovery?'<label>Email address<input name="email" type="email" maxlength="254" autocomplete="email" required></label>':'<label>Username or email<input name="identifier" maxlength="254" autocomplete="username" required></label><label>Password<input name="password" type="password" maxlength="128" autocomplete="current-password" required></label>'+remember+'<a href="/forgot-password">Forgot password or need to set one?</a>')+trap+'<button class="button primary" type="submit">'+(recovery?"Send recovery link":register?"Verify email":"Sign in")+'</button></form>';
- return authView(title,desc,form,(register||recovery?'<a href="/login">Back to sign in</a>':'New here? <a href="/register">Create a free account</a>')+'<p><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>');
+ const form='<form method="post" class="auth-form" action="'+(recovery?"/forgot-password":register?"/register":"/login")+'">'+nextField(next)+(register||recovery?'<label>Email address<input name="email" type="email" maxlength="254" autocomplete="email" required></label>':'<label>Username or email<input name="identifier" maxlength="254" autocomplete="username" required></label><label>Password<input name="password" type="password" maxlength="128" autocomplete="current-password" required></label>'+remember+'<a href="/forgot-password">Forgot password or need to set one?</a>')+trap+'<button class="button primary" type="submit">'+(recovery?"Send recovery link":register?"Verify email":"Sign in")+'</button></form>';
+ return authView(title,desc,form,(register||recovery?'<a href="/login?next='+encodeURIComponent(voteNext(next))+'">Back to sign in</a>':'New here? <a href="/register?next='+encodeURIComponent(voteNext(next))+'">Create a free account</a>')+'<p><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>');
 }
 type Credential={id:string;email:string;username:string|null;role:string;disabled_at:string|null;email_verified_at:string|null;password_salt:string;password_hash:string;password_iterations:number};
 const validUser=(v:string)=>/^[a-z0-9][a-z0-9_.-]{2,23}$/.test(v);
@@ -91,13 +93,13 @@ export async function hostedAuth(request:Request,db:D1Database,config:GuestConfi
  const url=new URL(request.url),path=url.pathname;
  try {
   if(request.method==="GET"){
-   if(path==="/register"||path==="/login"||path==="/forgot-password")return loginPage(path==="/register",path==="/forgot-password");
+   if(path==="/register"||path==="/login"||path==="/forgot-password")return loginPage(path==="/register",path==="/forgot-password",voteNext(url.searchParams.get("next")));
    if(path==="/account/confirm"){
     const token=url.searchParams.get("token")??"";
     const link=/^[a-f0-9]{64}$/.test(token)?await db.prepare("SELECT email FROM account_email_links WHERE token_hash=? AND expires_at>?").bind(await receiptDigest(token),now()).first<{email:string}>():null;
     if(!link)return hostedMessage("Link expired or invalid","Request a new link from the registration or password recovery page.",410);
     const existing=await db.prepare("SELECT username FROM accounts WHERE email=?").bind(link.email).first<{username:string|null}>();
-    return authView(existing?.username?"Choose a new password":"Finish setting up your account","Your email is verified when you complete this form.",'<form class="auth-form" method="post" action="/account/confirm"><input type="hidden" name="token" value="'+escapeHtml(token)+'">'+(existing?.username?'<p>Username: <strong>'+escapeHtml(existing.username)+'</strong></p>':'<label>Username<input name="username" minlength="3" maxlength="24" autocomplete="username" required></label><label>Display name (optional)<input name="display_name" maxlength="80" autocomplete="nickname"></label>')+'<label>New password<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><p class="auth-hint">Use at least 12 characters. A unique passphrase works well.</p>'+remember+'<button class="button primary" type="submit">Save password and sign in</button></form>','<a href="/login">Back to sign in</a>');
+    return authView(existing?.username?"Choose a new password":"Finish setting up your account","Your email is verified when you complete this form.",'<form class="auth-form" method="post" action="/account/confirm"><input type="hidden" name="token" value="'+escapeHtml(token)+'">'+nextField(voteNext(url.searchParams.get("next")))+(existing?.username?'<p>Username: <strong>'+escapeHtml(existing.username)+'</strong></p>':'<label>Username<input name="username" minlength="3" maxlength="24" autocomplete="username" required></label><label>Display name (optional)<input name="display_name" maxlength="80" autocomplete="nickname"></label>')+'<label>New password<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><p class="auth-hint">Use at least 12 characters. A unique passphrase works well.</p>'+remember+'<button class="button primary" type="submit">Save password and sign in</button></form>','<a href="/login">Back to sign in</a>');
    }
    return hostedMessage("Method not allowed","Use the sign-out button.",405);
   }
@@ -121,7 +123,7 @@ export async function hostedAuth(request:Request,db:D1Database,config:GuestConfi
    steps.push(db.prepare("INSERT INTO account_sessions(token_hash,account_id,expires_at,created_at) SELECT ?,id,?,? FROM accounts WHERE id=? AND password_hash=? AND disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").bind(await receiptDigest(session),t+(keep?ttl:shortTtl),t,account.id,account.password_hash));
    const results=await db.batch(steps);
    if(!results.at(-1)?.meta.changes)return hostedMessage("Sign-in unsuccessful","Please sign in again.",401);
-   return go("/account",cookie(session,keep?ttl:null));
+   return go(voteNext(form.get("next"))||"/account",cookie(session,keep?ttl:null));
   }
   if(path==="/register"||path==="/forgot-password"){
    const email=field(form,"email",254).toLowerCase();
@@ -133,7 +135,7 @@ export async function hostedAuth(request:Request,db:D1Database,config:GuestConfi
    if(account&&(account.disabled_at||!["player","developer"].includes(account.role))||path==="/forgot-password"&&!account||path==="/register"&&account?.username)return msg;
    const token=randomHex(32),digest=await receiptDigest(token),t=now();
    await db.batch([db.prepare("DELETE FROM account_email_links WHERE expires_at<=?").bind(t),db.prepare("DELETE FROM community_limits WHERE (scope LIKE 'auth-email:%' AND length(period)<10 AND CAST(period AS INTEGER)<?) OR (scope='auth-global' AND period<?)").bind(Math.floor(t/600)-144,day),db.prepare("INSERT INTO account_email_links(token_hash,email,expires_at,created_at) VALUES (?,?,?,?)").bind(digest,email,t+900,t)]);
-   const destination=config.origin+"/account/confirm?token="+token;
+   const destination=config.origin+"/account/confirm?token="+token+(voteNext(form.get("next"))?"&next="+encodeURIComponent(voteNext(form.get("next"))):"");
    const sent=await mail(config,email,"Your Browser Game Radar account setup link","Open this link to set or reset your password:\n\n"+destination+"\n\nThe link expires in 15 minutes. If you did not request it, ignore this email.","account-setup/"+digest,undefined,{kind:"setup",url:destination,label:"Set password"});
    if(!sent){await db.prepare("DELETE FROM account_email_links WHERE token_hash=?").bind(digest).run();return hostedMessage("Email unavailable","The email could not be sent. Please try again later.",503);}
    return msg;
@@ -161,7 +163,7 @@ export async function hostedAuth(request:Request,db:D1Database,config:GuestConfi
     db.prepare("DELETE FROM account_email_links WHERE email=? AND "+proof+" AND EXISTS(SELECT 1 FROM accounts WHERE "+allowed+")").bind(link.email,digest,link.email,at,link.email,hash)
    ]);
    if(!results[0]?.meta.changes||!results[2]?.meta.changes)return hostedMessage("Link expired or used","Request a new link.",410);
-   return go("/account",cookie(session,keep?ttl:null));
+   return go(voteNext(form.get("next"))||"/account",cookie(session,keep?ttl:null));
   }
   return hostedMessage("Method not allowed","Open the account page.",405);
  }catch(e){if(e instanceof InvalidSubmission)return hostedMessage("Check your details",e.message,400);return hostedMessage("Account unavailable","Please try again later.",503);}
