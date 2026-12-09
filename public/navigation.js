@@ -225,18 +225,22 @@ if (gameSubmission instanceof HTMLFormElement) {
     const slot = input.name.replace(/^upload_/, "");
     const remove = gameSubmission.elements.namedItem("remove_" + slot);
     const url = gameSubmission.elements.namedItem(slot + "_url");
-    // Only the administrator editor has removal controls. Selecting a replacement
-    // clears removal and the other replacement method, and vice versa.
+    // Disable removal while a replacement is selected so a mistaken click
+    // cannot silently discard the new image. Clearing the replacement restores removal.
     if (ownerEdit && remove instanceof HTMLInputElement && url instanceof HTMLInputElement) {
+      const syncRemoval = () => {
+        remove.disabled = Boolean(input.files?.length || url.value.trim());
+        if (remove.disabled) remove.checked = false;
+      };
       input.addEventListener("change", () => {
-        if (input.files?.length) { remove.checked = false; url.value = ""; }
+        if (input.files?.length) url.value = "";
+        syncRemoval();
       });
       url.addEventListener("input", () => {
-        if (url.value.trim()) { remove.checked = false; input.value = ""; void prepareSelected(input); }
+        if (url.value.trim() && input.files?.length) { input.value = ""; void prepareSelected(input); }
+        syncRemoval();
       });
-      remove.addEventListener("change", () => {
-        if (remove.checked) { input.value = ""; url.value = ""; void prepareSelected(input); }
-      });
+      syncRemoval();
     }
     input.addEventListener("change", () => prepareSelected(input));
   }
