@@ -30,7 +30,7 @@ const message=(text,status)=>new Response(text,{status,headers:{"Content-Type":"
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{Location:path,...(cookie?{"Set-Cookie":cookie}:{})}});
 const nextPath=value=>value==="/submit"?"/submit":"/review-admin";
 const userCookie="__Host-bgr-user";
-const userPost=new Set(["/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/vote","/privacy/analytics","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request"]);
+const userPost=new Set(["/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/vote","/game/visit","/privacy/analytics","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request"]);
 const cookie=(value,age)=>COOKIE+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+age;
 function validSession(request,password,now){
  const found=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+"="));
@@ -129,7 +129,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   }
   // Daily signed browser identifier; consent required outside isolated tests.
   const day=new Date().toISOString().slice(0,10);
-  const browserRequest=!/bot|crawler|spider|headless|curl|wget|preview|playwright/i.test(request.headers.get("user-agent")??"")&&!/prefetch|prerender/i.test((request.headers.get("purpose")??"")+" "+(request.headers.get("sec-purpose")??""));
+  const browserRequest=!!request.headers.get("user-agent")&&!/bot|crawler|spider|headless|curl|wget|preview|playwright|bgr-local-qa/i.test(request.headers.get("user-agent")??"")&&!/prefetch|prerender/i.test((request.headers.get("purpose")??"")+" "+(request.headers.get("sec-purpose")??""));
   const countVisit=(localVisitorTesting===true||analyticsEnabled&&consent&&browserRequest)&&request.method==="GET"&&(request.headers.get("accept")??"").includes("text/html")&&/^\/(?:$|games(?:\/[a-z0-9-]+)?$|new-games(?:\/(?:released|upcoming))?$|coming-soon$|rankings$|categories(?:\/[a-z0-9-]+)?$|news$|cross-promotion$|advertise$|awards$)/.test(path);
   let newVisitor="",visitorKey="";
   if(countVisit){
@@ -142,9 +142,19 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    }
    visitorKey=hash(gatewayKey,"daily-count:"+day+":"+id);
   }
+  let outboundKey="";
+  if(path==="/game/visit"){
+   if(request.method!=="POST")return secure(message("Method not allowed",405));
+   if(!analyticsEnabled||!consent||!browserRequest)return secure(new Response(null,{status:204}));
+   const values=cookieParts.filter(s=>s.startsWith(visitorCookie+"="));
+   const parts=values.length===1?values[0].slice(visitorCookie.length+1).split("."):[];
+   if(parts.length!==3||parts[0]!==day||!/^[a-f0-9]{32}$/.test(parts[1])||!equal(parts[2],hash(gatewayKey,"visitor:"+day+":"+parts[1])))return secure(new Response(null,{status:204}));
+   outboundKey=hash(gatewayKey,"outbound-count:"+day+":"+parts[1]);
+  }
   const target=new URL(BACKEND);target.pathname=url.pathname;target.search=url.search;
   const headers=new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-owner":owner?"1":"0","x-bgr-public-origin":url.origin});
   if(analyticsEnabled)headers.set("x-bgr-analytics-enabled","1");
+  if(outboundKey){headers.set("x-bgr-outbound-key",outboundKey);headers.set("x-bgr-analytics-consent","yes");}
   if(visitorKey){headers.set("x-bgr-visitor-key",visitorKey);if(analyticsEnabled&&consent)headers.set("x-bgr-analytics-consent","yes");}
   const users=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(userCookie+"="));
   if(users.length===1&&/^__Host-bgr-user=[a-f0-9]{64}$/.test(users[0]))headers.set("cookie",users[0]);
@@ -152,7 +162,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   let body;
   if(request.method==="POST"){
    headers.set("origin",CANONICAL);
-   try{body=await boundedBody(request,maxBody);}catch{return secure(message("Combined upload exceeds 3 MiB. Check the image compression results.",413));}
+   try{body=await boundedBody(request,path==="/game/visit"?256:maxBody);}catch{return secure(message("Combined upload exceeds 3 MiB. Check the image compression results.",413));}
   }
   try{
    if(request.method==="POST"&&["/login","/account/confirm"].includes(path)){
@@ -197,7 +207,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    }
    if(analyticsEnabled&&request.method==="GET"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")&&!privateRoute){
     const html=await response.text();
-    const preferences='<section class="wrap analytics-preferences" aria-label="Optional visitor statistics"><p>Optional anonymous browser statistics. We count consenting browsers once per UTC day. <a href="/privacy">Privacy</a>. Current preference: '+(consent?"Allowed":"Not allowed")+'</p><form method="post" action="/privacy/analytics"><button class="button secondary" name="choice" value="yes">Allow statistics</button> <button class="button secondary" name="choice" value="no">Decline / withdraw</button></form></section>';
+    const preferences='<section class="wrap analytics-preferences" data-bgr-analytics-consent="'+(consent?"yes":"no")+'" aria-label="Optional visitor statistics"><p>Optional anonymous browser statistics. We count consenting browsers and official-game link clicks (once per browser, per game, per UTC day). <a href="/privacy">Privacy</a>. Current preference: '+(consent?"Allowed":"Not allowed")+'</p><form method="post" action="/privacy/analytics"><button class="button secondary" name="choice" value="yes">Allow statistics</button> <button class="button secondary" name="choice" value="no">Decline / withdraw</button></form></section>';
     return secure(new Response(html.replace('<footer class="site-footer">',preferences+'<footer class="site-footer">'),{status:response.status,headers:out}));
    }
    return secure(new Response(response.body,{status:response.status,headers:out}));

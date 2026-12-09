@@ -52,7 +52,7 @@ export default {
     const preview = String(env.PUBLIC_PREVIEW) === "enabled";
     try {
       if (pathname === "/health") {
-        await env.DB.prepare(`SELECT g.id FROM games g, categories, public_game_details, game_languages, editorial_picks, game_platforms, platforms, game_submissions, accounts, account_sessions, game_ownership_claims, game_owners, submission_publications, submission_media, game_vote_totals, game_vote_events, daily_visitors, admin_game_media, news_review, news_limits, promotion_offers, promotion_applications, advertising_requests, annual_awards, award_finalized
+        await env.DB.prepare(`SELECT g.id FROM games g, categories, public_game_details, game_languages, editorial_picks, game_platforms, platforms, game_submissions, accounts, account_sessions, game_ownership_claims, game_owners, submission_publications, submission_media, game_vote_totals, game_vote_events, daily_visitors, admin_game_media, news_review, news_limits, promotion_offers, promotion_applications, advertising_requests, annual_awards, award_finalized, outbound_click_keys, outbound_click_daily
           ${preview ? ", game_preview_details" : ""} LIMIT 0`).run();
         return Response.json({ status: "ok" }, { headers: { "Cache-Control": "no-store" } });
       }

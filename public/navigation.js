@@ -353,3 +353,16 @@ if (gameSubmission instanceof HTMLFormElement) {
     // prepared files without changing the displayed original selections.
   });
 }
+
+
+// Optional aggregate click telemetry; the normal direct link is never blocked.
+function recordOfficialLinkClick(event){
+ if(!event.isTrusted||event.defaultPrevented||(event.type==="auxclick"&&event.button!==1))return;
+ const link=event.target instanceof Element?event.target.closest("a[data-outbound-game]"):null;
+ if(!link||!link.dataset.outboundGame)return;
+ if(document.querySelector('[data-bgr-analytics-consent="yes"]')){
+  try{navigator.sendBeacon("/game/visit",new URLSearchParams({game:link.dataset.outboundGame}));}catch{/* navigation remains independent */}
+ }
+}
+document.addEventListener("click",recordOfficialLinkClick);
+document.addEventListener("auxclick",recordOfficialLinkClick);

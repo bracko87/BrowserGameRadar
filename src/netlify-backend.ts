@@ -1,6 +1,7 @@
 // Separate backend custom domain. No public SQL endpoint or Cloudflare API token.
 import worker from "./worker";
 import { recordVisitor, voteForGame } from "./voting";
+import { recordOutboundClick } from "./monitoring";
 import { sponsored } from "./marketplace";
 import { hostedBeta } from "./hosted-beta";
 import { receiptDigest, receiveSubmission } from "./submissions";
@@ -38,7 +39,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
  const isOwner=request.headers.get("x-bgr-owner")==="1";
  if((route==="/review-admin"||route.startsWith("/admin-media/"))&&!isOwner)return secure(new Response("Owner login required",{status:403}));
  if(!["GET","HEAD","POST"].includes(request.method))return secure(new Response("Method not allowed",{status:405}));
- if(request.method==="POST"&&(request.headers.get("origin")!==canonical||!(["/submit","/review-admin","/verify-submission","/internal/admin-email-check","/internal/credential-preflight","/game/vote"].includes(route)||hostedAuthPaths.has(route)||communityPostPaths.has(route))))return secure(new Response("Request blocked",{status:403}));
+ if(request.method==="POST"&&(request.headers.get("origin")!==canonical||!(["/submit","/review-admin","/verify-submission","/internal/admin-email-check","/internal/credential-preflight","/game/vote","/game/visit"].includes(route)||hostedAuthPaths.has(route)||communityPostPaths.has(route))))return secure(new Response("Request blocked",{status:403}));
  const target=new URL(canonical);target.pathname=url.pathname;target.search=url.search;
  const headers=new Headers();
  for(const name of ["content-type","accept","content-length"]) {
@@ -62,11 +63,16 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   if(route==="/internal/credential-preflight")return secure(live&&request.method==="POST"?await credentialPreflight(internal,env.DB):new Response("Not found",{status:404}));
   const account=live?await hostedAccount(internal,env.DB):null;
   const visitorAnalytics=request.headers.get("x-bgr-analytics-enabled")==="1";
+  if(route==="/game/visit"){
+   if(request.method!=="POST")return secure(new Response(null,{status:405}));
+   if(!visitorAnalytics||request.headers.get("x-bgr-analytics-consent")!=="yes")return secure(new Response(null,{status:204}));
+   return secure(await recordOutboundClick(internal,env.DB,request.headers.get("x-bgr-outbound-key")??""));
+  }
   if(route==="/game/vote")return secure(live?await voteForGame(internal,env.DB,account,demoVotes):new Response("Voting unavailable",{status:503}));
   if((demoVotes||visitorAnalytics&&request.headers.get("x-bgr-analytics-consent")==="yes")&&request.method==="GET"&&request.headers.has("x-bgr-visitor-key")){try{await recordVisitor(env.DB,request.headers.get("x-bgr-visitor-key")??"");}catch{ /* Analytics must not block browsing. */ }}
   if(live&&guest&&hostedAuthPaths.has(route))return secure(await accountNavigation(await hostedAuth(internal,env.DB,guest),account));
   if(live&&guest&&communityPaths.has(route))return secure(await accountNavigation(await communityRoute(internal,env.DB,account,guest),account));
-  if(route==="/review-admin")return secure(await hostedReviewAdmin(internal,env.DB,guest??undefined,demoVotes));
+  if(route==="/review-admin")return secure(await hostedReviewAdmin(internal,env.DB,guest??undefined,demoVotes,visitorAnalytics));
   const privateMedia=/^\/admin-media\/([a-f0-9-]{36})$/.exec(route);
   if(privateMedia&&request.method==="GET")return secure(await privateReviewMedia(env.DB,privateMedia[1]));
   if(route==="/submit"||route==="/verify-submission"){

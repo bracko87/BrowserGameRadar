@@ -4,6 +4,7 @@ import { newsAdmin } from "./news-review";
 import { promotionAdmin,advertisingAdmin } from "./marketplace";
 import { awardsAdmin,voteKit } from "./annual-awards";
 import { adminScreen } from "./admin-layout";
+import { monitoringAdmin } from "./monitoring";
 import { editPending,validAdminSubmissionId } from "./admin-pending-edit";
 import { readForm, receiptDigest, submissionGenres, submissionPlatforms, InvalidSubmission } from "./submissions";
 import { platformOptions } from "./catalog";
@@ -120,11 +121,12 @@ export async function localReviewAdmin(request:Request,db:D1Database,key:string)
  return screen("<p>Invalid action.</p>",400);
  }catch{return screen("<p>Review action failed. Check local database and submission details.</p>",503);}
 }
-export async function hostedReviewAdmin(request:Request,db:D1Database,config?:GuestConfig,demo=false){
+export async function hostedReviewAdmin(request:Request,db:D1Database,config?:GuestConfig,demo=false,analyticsEnabled=false){
  try {
   const params=new URL(request.url).searchParams;
   if(request.method!=="GET"&&request.method!=="POST")return screen("<p>Method not allowed.</p>",405,true);
   if(request.method==="POST"&&request.headers.get("origin")!==new URL(request.url).origin)return screen("<p>Request blocked.</p>",403,true);
+  if(params.get("section")==="monitoring")return await monitoringAdmin(db,request,demo,analyticsEnabled);
   if(params.get("section")==="news")return await newsAdmin(request,db,config);
   if(params.get("section")==="promotion")return await promotionAdmin(db,request);
   if(params.get("section")==="ads")return await advertisingAdmin(db,request);
