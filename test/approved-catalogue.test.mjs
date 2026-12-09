@@ -74,7 +74,7 @@ test("owner-approved catalogue import, lifecycle and Coming Soon routes", { time
 });
 
 
-test("daily released game rotation and one complimentary Grepolis slot",{timeout:90000},async t=>{
+test("daily released game rotation and separate complimentary ProPeloton and Grepolis slots",{timeout:90000},async t=>{
   const pilot=await localWorker(t);pilot.migrate();pilot.importCatalogue();
   await pilot.withDatabase(async db=>{
     await db.prepare("DELETE FROM editorial_picks").run();
@@ -94,7 +94,10 @@ test("daily released game rotation and one complimentary Grepolis slot",{timeout
     const section=html=>html.match(/<section id="game-of-the-day">[\s\S]*?<\/section>/)?.[0]??"";
     assert.ok(homes.every(h=>section(h)===section(homes[0])));
     assert.ok(homes[0].includes("Sponsored placement · Complimentary promotion"));
-    assert.match(homes[0],/Premium homepage banner[\s\S]*house-promotion[\s\S]*href="\/games\/grepolis"/);
+    const ads=homes[0].match(/<aside class="ad-slots"[^>]*>[\s\S]*?<\/aside>/)?.[0]??"";
+    assert.match(ads,/data-promotion="propeloton-manager"[\s\S]*href="\/games\/propeloton-manager"[\s\S]*data-promotion="grepolis"[\s\S]*href="\/games\/grepolis"/);
+    assert.match(ads,/class="sponsor-background"/);
+    assert.equal((ads.match(/data-promotion="grepolis"/g)??[]).length,1);
     await age(2);
     await get();const second=await pick();assert.ok(["rotation-grepolis","rotation-other"].includes(second));assert.notEqual(first,second);
     await age(1);
@@ -103,6 +106,8 @@ test("daily released game rotation and one complimentary Grepolis slot",{timeout
     await pilot.withDatabase(async db=>{await db.prepare("UPDATE public_game_details SET listing_status='suspended' WHERE game_id IN ('owner-tennis-legacy','rotation-grepolis')").run();});
     const last=await get();assert.equal(await pick(),"rotation-other");assert.doesNotMatch(last,/Sponsored placement · Complimentary promotion/);
     assert.match(last,/Sponsored game placement/);
+    assert.doesNotMatch(last,/data-promotion="grepolis"/);
+    assert.match(last,/data-promotion="propeloton-manager"/);
     await pilot.withDatabase(async db=>{
       assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM game_vote_events").first()).n,0);
       assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM advertising_requests").first()).n,0);

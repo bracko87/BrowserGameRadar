@@ -12,7 +12,7 @@
     "db:migrate": "wrangler d1 migrations apply DB --local --persist-to .wrangler/local",
     "typecheck": "wrangler types worker-configuration.d.ts && tsc --noEmit",
     "build": "wrangler deploy --env=\"\" --dry-run --outdir dist",
-    "test": "node --test test/infrastructure.test.mjs test/homepage.test.mjs test/public-interface.test.mjs test/approved-catalogue.test.mjs test/submission-intake.test.mjs test/accounts.test.mjs test/ownership.test.mjs test/local-publication.test.mjs test/hosted-beta.test.mjs test/netlify-integration.test.mjs test/public-guest.test.mjs test/community.test.mjs test/release-production.test.mjs test/expansion-sql.test.mjs test/local-admin.test.mjs",
+    "test": "node --test --test-concurrency=1 test/infrastructure.test.mjs test/homepage.test.mjs test/public-interface.test.mjs test/approved-catalogue.test.mjs test/submission-intake.test.mjs test/accounts.test.mjs test/ownership.test.mjs test/local-publication.test.mjs test/hosted-beta.test.mjs test/netlify-integration.test.mjs test/public-guest.test.mjs test/community.test.mjs test/release-production.test.mjs test/expansion-sql.test.mjs test/local-admin.test.mjs",
     "db:preview": "wrangler d1 migrations apply DB --local --persist-to .wrangler/preview && wrangler d1 execute DB --local --persist-to .wrangler/preview --file fixtures/catalog-preview.sql",
     "dev:preview": "wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to .wrangler/preview --var PUBLIC_PREVIEW:enabled",
     "test:browser": "node --test --test-concurrency=1 test/responsive.test.mjs test/catalogue-responsive.test.mjs test/guest-browser.test.mjs",

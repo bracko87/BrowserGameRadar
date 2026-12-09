@@ -23,7 +23,7 @@ export async function localWorker(test) {
     return execFileSync(process.execPath, [
       resolve("node_modules/wrangler/bin/wrangler.js"), "d1", ...args,
       "--config", config, "--local", "--persist-to", persistTo,
-    ], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: 45_000 });
+    ], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: 120_000 });
   }
 
   return {

@@ -257,3 +257,6 @@ Account sidebar now also appears on submission, news, partnerships and advertisi
 
 ### Complimentary sponsor cards and voting integration visibility (2026-12-09)
 ProPeloton Manager occupies the first homepage promotional slot, preserving Grepolis in the second, only when published and website verified; upcoming status is explicitly disclosed. Both appear on the advertising information page as complimentary promotions. All sponsor artwork covers its card at 10% opacity, with readable fully opaque foreground text. No paid ad inventory, billing, organic ranking or votes altered. Developer vote kits now default open and registered submission confirmation explains when voting links arrive. Added test assertions; local runtime and browser checks pending; no deployment or database migration.
+
+### Local release-test stabilization (2026-12-09)
+Windows full-suite output showed multiple isolated Wrangler migration invocations killed by the shared 45-second timeout. Run the application test files sequentially to limit competing local Workerd processes; increase the per-command timeout to 120 seconds without skipping failures or migrations. Update the stale catalogue assertion to verify the two actual disclosed promotional slots, their links and Grepolis removal on suspension. Full local retest required. No deployment or production changes.
