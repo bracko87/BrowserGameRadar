@@ -3,7 +3,7 @@
 import {spawn} from "node:child_process";
 import {resolve} from "node:path";
 const root=resolve(import.meta.dirname,"..");
-const interval=5*60*1000;
+const interval=2*60*1000;
 let child,timer,stopping=false;
 function stop(){
  stopping=true;clearTimeout(timer);
@@ -21,7 +21,7 @@ function run(){
  child.once("close",(code,signal)=>{
   child=null;
   console.log("Isolated journey: "+(code===0?"PASS":"FAIL ("+(signal??code)+")"));
-  if(!stopping){console.log("Next isolated run in five minutes. Ctrl+C stops.");timer=setTimeout(run,interval);}
+  if(!stopping){console.log("Next isolated run in two minutes. Ctrl+C stops.");timer=setTimeout(run,interval);}
  });
 }
 console.log("LOCAL QA ONLY — no IP rotation, no external traffic, no real votes. Ctrl+C stops.");

@@ -12,7 +12,7 @@ const periods = {
   winners: "Previous monthly winners",
 } as const;
 
-export function rankingsPage(categories: Category[], params: URLSearchParams, allTime: RankedGame[] = [], demoVotes = false) {
+export function rankingsPage(categories: Category[], params: URLSearchParams, allTime: RankedGame[] = [], demoVotes = false,voteEnabled=false) {
   const request = params.get("period") ?? "all-time";
   const period = Object.hasOwn(periods, request) ? request as keyof typeof periods : "all-time";
   const category = categories.find(item => item.slug === params.get("category"));
@@ -35,7 +35,7 @@ export function rankingsPage(categories: Category[], params: URLSearchParams, al
     </form>` : ""}
     <section class="card info-panel">
       <h2>${escapeHtml(heading)}</h2>
-      ${allTime.length ? homeGameBanners(allTime.slice(0,15),categories,true) : `<p class="empty">${period==="winners"?"Previous monthly winners will appear after the first voting cycle.":"No rankings yet."}</p>`}
+      ${allTime.length ? homeGameBanners(allTime.slice(0,15),categories,true,voteEnabled) : `<p class="empty">${period==="winners"?"Previous monthly winners will appear after the first voting cycle.":"No rankings yet."}</p>`}
       <nav class="pagination" aria-label="Ranking pages">${pageNumber>1?`<a class="button secondary" href="${pageLink(pageNumber-1)}">Previous page</a>`:""}<span>Page ${pageNumber} &middot; 15 games per page</span>${hasNext?`<a class="button secondary" href="${pageLink(pageNumber+1)}">Next page</a>`:""}</nav>
       <a href="/games">Browse games</a>
     </section>

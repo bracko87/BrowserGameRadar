@@ -118,12 +118,13 @@ test("isolated browser user: discover, sign in, vote once, open mock game and cl
   await ctx.routeWebSocket("**/*",ws=>ws.close());
   const page=await ctx.newPage();page.setDefaultTimeout(10000);
   assert.equal((await page.goto(origin+"/"))?.status(),200);
+  assert.ok(await page.locator('#recent .banner-vote[href="/vote/'+slug+'"]').isVisible());
   assert.equal((await page.goto(origin+"/games"))?.status(),200);
   await page.locator('a[href="/games/'+slug+'"]').first().click();
   await page.waitForURL(origin+"/games/"+slug);
   assert.equal(await page.getByRole("heading",{name:title,exact:true}).count(),1);
   t.diagnostic("PASS 1 — guest discovers a fictional game and opens its profile.");
-  await page.locator('a[href="/vote/'+slug+'"]').first().click();
+  await page.locator('.profile-actions a[href="/vote/'+slug+'"]').click();
   await page.waitForURL(origin+"/vote/"+slug);
   assert.equal(await page.getByRole("button",{name:"Confirm vote"}).count(),0);
   await page.getByRole("link",{name:"Sign in to vote"}).click();

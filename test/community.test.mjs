@@ -43,6 +43,12 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  });
  const home=await text(get("/"));
  const ranking=home.match(/<section id="rankings">[\s\S]*?<\/section>/)?.[0]??"";
+ assert.match(ranking,/class="banner-vote[^"]*" href="\/vote\/tennis-legacy-rise-to-glory"/);
+ assert.match(home.match(/<section id="recent">[\s\S]*?<\/section>/)?.[0]??"",/class="banner-vote[^"]*" href="\/vote\//);
+ assert.match(home.match(/<section id="coming-soon">[\s\S]*?<\/section>/)?.[0]??"",/class="banner-vote vote-not-open"/);
+ const profileVote=await text(get("/games/tennis-legacy-rise-to-glory"));
+ assert.match(profileVote,/<div class="actions profile-actions">[\s\S]*?Play Now[\s\S]*?href="\/vote\/tennis-legacy-rise-to-glory"/);
+ assert.match(await text(get("/vote/airlinerra")),/Voting opens when the game is released and verified/);
  assert.match(ranking,/1,005 votes/);
  assert.match(ranking,/<span class="banner-meta"><small class="banner-category">Simulation<\/small><small class="banner-votes">1,005 votes<\/small>/);
  assert.doesNotMatch(ranking,/#1|#2|Sample votes/);
