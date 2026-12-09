@@ -56,7 +56,7 @@ export async function adminEditGame(request:Request,db:D1Database){
    input("Release date or expected period","release_period",game.release_period??game.planned_release_date??"",100)+
    '<h2>Links</h2>'+input("Official website","official_url",game.official_url??"",1000,false,"url")+check("verify_link","yes","I verified the official destination (required when changing it).")+
    input("Store page","store_url",media.storeUrl??"",1000,false,"url")+input("Video / trailer URL","video_url",media.videoUrl??"",1000,false,"url")+
-   '<h2>Images</h2><p>Existing images stay unchanged unless you select a replacement or explicitly remove them. PNG, JPEG or WebP, max. 5 MB each. Cover: recommended 1600 × 700 px (16:7).</p><div class="admin-edit-images">'+slots.map(slot=>'<fieldset><legend>'+labels[slot]+'</legend>'+preview(current[slot])+input("Replacement image URL (optional)",slot+"_url","",1000,false,"url")+'<label>Upload replacement<input type="file" name="upload_'+slot+'" accept="image/png,image/jpeg,image/webp"></label>'+check("remove_"+slot,"yes","Remove current image")+'</fieldset>').join("")+'</div>'+
+   '<h2>Images</h2><p>Existing images stay unchanged unless you select a replacement or explicitly remove them. A replacement automatically replaces the current image; no removal checkbox is needed. PNG, JPEG or WebP, max. 5 MB each. Cover: recommended 1600 × 700 px (16:7).</p><div class="admin-edit-images">'+slots.map(slot=>'<fieldset><legend>'+labels[slot]+'</legend>'+preview(current[slot])+input("Replacement image URL (optional)",slot+"_url","",1000,false,"url")+'<label>Upload replacement<input type="file" name="upload_'+slot+'" accept="image/png,image/jpeg,image/webp"></label>'+check("remove_"+slot,"yes","Remove current image")+'</fieldset>').join("")+'</div>'+
    '<p id="owner-edit-status" role="status" hidden></p><p><button class="button primary" type="submit">Save game changes</button> <a class="button secondary" href="/review-admin?section=games">Cancel</a></p></form>');
  }
  if(request.method!=="POST")return screen("Method not allowed","<p>Use the edit form.</p>",405);
@@ -79,7 +79,8 @@ export async function adminEditGame(request:Request,db:D1Database){
   const next:Record<(typeof slots)[number],string|null>={...current},steps:D1PreparedStatement[]=[];
   for(const slot of slots){
    const upload=uploads.find(m=>m.slot===slot),url=httpsLink(field(form,slot+"_url",1000,false)),remove=form.get("remove_"+slot)==="yes";
-   if(remove&&(upload||url)||upload&&url)throw new InvalidSubmission("Choose just one replacement or removal for each image.");
+   // Replacement already removes the old image; a checked removal flag must not discard the replacement.
+   if(upload&&url)throw new InvalidSubmission("Choose either an uploaded image or a replacement URL for "+slot.replaceAll("_"," ")+".");
    if(!upload&&!url&&!remove)continue;
    steps.push(db.prepare("DELETE FROM admin_game_media WHERE game_id=? AND slot=?").bind(game.id,slot));
    if(upload){

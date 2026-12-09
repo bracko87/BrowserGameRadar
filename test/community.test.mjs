@@ -302,6 +302,8 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const changes=new FormData();
  for(const [k,v] of Object.entries({title:"Airlinerra",developer:"Next Quest Studio",short_description:"Admin updated short text",description:"Administrator updated the published catalogue.",category:"simulation",additional_category:"management",platform:"browser",status:"In Development",model:"",release_period:"",official_url:"",store_url:"",video_url:""}))changes.append(k,v);
  changes.append("upload_cover",new Blob([png],{type:"image/png"}),"admin-cover.png");
+ // Reproduce the recording: a replacement plus removal checkbox means replace.
+ changes.set("remove_cover","yes");
  assert.equal((await post(adminEdit,changes,reader)).status,401);
  assert.equal((await post(adminEdit,changes,admin,"https://other.invalid")).status,403);
  const saved=await post(adminEdit,changes,admin);
@@ -312,6 +314,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const adminMedia=edited.match(/src="(\/review-media\/[a-f0-9-]{36})"/)[1];
  assert.equal((await get(adminMedia)).headers.get("content-type"),"image/png");
  changes.delete("upload_cover");
+ changes.delete("remove_cover");
  changes.set("description","Second administrator text update.");
  assert.equal((await post(adminEdit,changes,admin)).status,303);
  assert.ok((await text(get("/games/airlinerra"))).includes(adminMedia));

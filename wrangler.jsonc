@@ -82,7 +82,8 @@
         "SUBMISSIONS_PILOT": "disabled",
         "ACCOUNTS_PILOT": "disabled",
         "LOCAL_REVIEW_ADMIN_KEY": "disabled",
-        "BGR_MAIL_FROM": "noreply@nextqueststudio.net",
+        "BGR_MAIL_FROM": "noreply@browsergameradar.com",
+        "BGR_SUPPORT_EMAIL": "support@browsergameradar.com",
         "BGR_ACCOUNTS_LIVE": "enabled"
       },
       "d1_databases": [

@@ -11,7 +11,7 @@ INSERT INTO public_game_details (
   development_status, listing_status, website_verification_status, last_verified_at, platform_owned
 ) VALUES
   ('owner-tennis-legacy', 'Create your own professional tennis player, develop your skills, compete in international tournaments and rise through the world rankings.',
-   'Build a tennis career, develop your player and compete in international tournaments.', 'Next Quest Studio', 'Free to play', 'tennis', NULL,
+   'Build a tennis career, develop your player and compete in international tournaments.', 'Aleksandar Levnajic', 'Free to play', 'tennis', NULL,
    'https://tennislegacygame.com/', NULL, 0, '2026-12-06T00:00:00Z', 'category-sports',
    1, 0, 1, NULL, 'Released', 'published', 'verified', '2026-12-06T00:00:00Z', 1)
 ON CONFLICT(game_id) DO NOTHING;

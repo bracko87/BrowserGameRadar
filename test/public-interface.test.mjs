@@ -57,7 +57,7 @@ test("public catalog interface and publication isolation", { timeout: 90000 }, a
     assert.match(pc, /Orbit Test 01/);
     assert.doesNotMatch(pc, /Orbit Test 02/);
     assert.match(await html("/games/catalog-test-01"), /Windows PC/);
-    assert.match(await html("/submit"), /Without registration[\s\S]*With a developer account[\s\S]*Form preview only/);
+    assert.match(await html("/submit"), /Without registration[\s\S]*With an account[\s\S]*Form preview only/);
     assert.match(await html("/awards"), /Hall of Fame/);
     assert.match(await html("/rankings?period=annual"), /Annual rankings/);
     const firstRank=await html("/rankings?period=all-time");

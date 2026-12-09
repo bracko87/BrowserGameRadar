@@ -221,7 +221,25 @@ if (gameSubmission instanceof HTMLFormElement) {
       refreshSubmit();
     }
   }
-  if (active) for (const input of fileInputs) input.addEventListener("change", () => prepareSelected(input));
+  if (active) for (const input of fileInputs) {
+    const slot = input.name.replace(/^upload_/, "");
+    const remove = gameSubmission.elements.namedItem("remove_" + slot);
+    const url = gameSubmission.elements.namedItem(slot + "_url");
+    // Only the administrator editor has removal controls. Selecting a replacement
+    // clears removal and the other replacement method, and vice versa.
+    if (ownerEdit && remove instanceof HTMLInputElement && url instanceof HTMLInputElement) {
+      input.addEventListener("change", () => {
+        if (input.files?.length) { remove.checked = false; url.value = ""; }
+      });
+      url.addEventListener("input", () => {
+        if (url.value.trim()) { remove.checked = false; input.value = ""; void prepareSelected(input); }
+      });
+      remove.addEventListener("change", () => {
+        if (remove.checked) { input.value = ""; url.value = ""; void prepareSelected(input); }
+      });
+    }
+    input.addEventListener("change", () => prepareSelected(input));
+  }
   // Keep the normal browser submission path. Replace image entries during
   // formdata construction, rather than recursively calling requestSubmit
   // inside the original submit event (which can be ignored by the browser).

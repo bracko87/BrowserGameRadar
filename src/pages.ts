@@ -387,7 +387,7 @@ export function profile(game: Game, details: { categories: Category[]; languages
           <dt>Platforms</dt><dd>${escapeHtml(details.platforms.map(platform => platform.name).join(", ") || "Not specified")}</dd>
           <dt>Development status</dt><dd>${escapeHtml(game.development_status)}</dd>
           <dt>${game.development_status==="Released"?"Reported release":"Planned release"}</dt><dd>${game.release_period ? escapeHtml(game.release_period) : game.planned_release_date ? `<time datetime="${escapeHtml(game.planned_release_date)}">${escapeHtml(game.planned_release_date)}</time>` : "To be announced"}</dd>
-          <dt>Platform ownership</dt><dd>${game.platform_owned === 1 ? "Owned by Next Quest Studio; promotional listing" : "Independent listing"}</dd>
+          <dt>Platform ownership</dt><dd>${game.platform_owned === 1 ? "Operator-owned game; promotional listing" : "Independent listing"}</dd>
           <dt>Registration</dt><dd>${game.registration_required === null ? "Unavailable" : game.registration_required ? "Required to play" : "Not required to play"}</dd>
           <dt>Guest access</dt><dd>${game.guest_access === null ? "Unavailable" : game.guest_access ? "Available" : "Not available"}</dd>
           <dt>Multiplayer</dt><dd>${game.multiplayer_availability === null ? "Unavailable" : game.multiplayer_availability ? "Available" : "Not available"}</dd>

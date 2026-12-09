@@ -1,7 +1,6 @@
 import { page, escapeHtml } from "./pages";
 
-// Operator details follow the existing Next Quest Studio legal notice.
-// Owner must confirm the same operator and complete the legal release checklist.
+// The named individual remains the legal operator; public contact uses the Radar support mailbox.
 const entries = [
   {
     "path": "/about",
@@ -22,7 +21,7 @@ const entries = [
       ],
       [
         "Independent games, one directory",
-        "<p>Browser Game Radar is a project of Next Quest Studio. Listed games belong to their respective developers; playing a game normally takes you to its own website or store. The portal does not operate third-party games.</p>"
+        "<p>Listed games belong to their respective developers; playing a game normally takes you to its own website or store. The portal does not operate third-party games.</p>"
       ]
     ]
   },
@@ -33,7 +32,7 @@ const entries = [
     "sections": [
       [
         "General enquiries",
-        "<p>Email the studio at <a href=\"mailto:contact@nextqueststudio.net\">contact@nextqueststudio.net</a>. Include “Browser Game Radar” in your subject line and a short description of your question. Do not send passwords, recovery codes or payment card details.</p><p><a class=\"button primary\" href=\"mailto:contact@nextqueststudio.net?subject=Browser%20Game%20Radar%20enquiry\">Send an email</a></p>"
+        "<p>Email Browser Game Radar at <a href=\"mailto:support@browsergameradar.com\">support@browsergameradar.com</a>. Include “Browser Game Radar” in your subject line and a short description of your question. Do not send passwords, recovery codes or payment card details.</p><p><a class=\"button primary\" href=\"mailto:support@browsergameradar.com?subject=Browser%20Game%20Radar%20enquiry\">Send an email</a></p>"
       ],
       [
         "Game listings and developer support",
@@ -41,7 +40,7 @@ const entries = [
       ],
       [
         "Report content or an unsafe link",
-        "<p>To report misleading, infringing or potentially unlawful content, email <a href=\"mailto:contact@nextqueststudio.net\">contact@nextqueststudio.net</a> with the exact listing or news URL, a clear explanation of the issue, any relevant supporting information and a contact address for a reply. Include a good-faith statement that the information you provide is accurate. Please avoid unnecessary personal information. Reports will be considered by the operator; urgent threats should also be reported to the appropriate authorities.</p>"
+        "<p>To report misleading, infringing or potentially unlawful content, email <a href=\"mailto:support@browsergameradar.com\">support@browsergameradar.com</a> with the exact listing or news URL, a clear explanation of the issue, any relevant supporting information and a contact address for a reply. Include a good-faith statement that the information you provide is accurate. Please avoid unnecessary personal information. Reports will be considered by the operator; urgent threats should also be reported to the appropriate authorities.</p>"
       ],
       [
         "Privacy, advertising and partnerships",
@@ -56,7 +55,7 @@ const entries = [
     "sections": [
       [
         "1. Controller and contact",
-        "<p><strong>Next Quest Studio</strong><br/>Sole proprietorship<br/>Owner: Aleksandar Levnajic<br/>Horst-Embacher-Allee 3<br/>22850 Norderstedt<br/>Germany</p><p>Privacy enquiries and requests: <a href=\"mailto:contact@nextqueststudio.net\">contact@nextqueststudio.net</a>. Further operator information is in our <a href=\"/impressum\">Impressum</a>.</p>"
+        "<p><strong>Aleksandar Levnajic</strong><br/>Sole proprietor<br/>Horst-Embacher-Allee 3<br/>22850 Norderstedt<br/>Germany</p><p>Privacy enquiries and requests: <a href=\"mailto:support@browsergameradar.com\">support@browsergameradar.com</a>. Further operator information is in our <a href=\"/impressum\">Impressum</a>.</p>"
       ],
       [
         "2. Website delivery and security",
@@ -76,7 +75,7 @@ const entries = [
       ],
       [
         "6. External links, images and service providers",
-        "<p>Game links open independent websites with their own privacy notices. Some developer-provided artwork is loaded from external HTTPS image hosts, which can receive ordinary connection data such as an IP address. Netlify, Cloudflare and Resend process service data in their respective roles; correspondence may be handled through the studio email provider. The operator must assess applicable processor agreements and safeguards for transfers outside the EEA, including adequacy decisions or standard contractual clauses where appropriate. Contact us for information on relevant safeguards.</p>"
+        "<p>Game links open independent websites with their own privacy notices. Some developer-provided artwork is loaded from external HTTPS image hosts, which can receive ordinary connection data such as an IP address. Netlify, Cloudflare and Resend process service data in their respective roles; correspondence may be handled through the Browser Game Radar email provider. The operator must assess applicable processor agreements and safeguards for transfers outside the EEA, including adequacy decisions or standard contractual clauses where appropriate. Contact us for information on relevant safeguards.</p>"
       ],
       [
         "7. Storage and deletion",
@@ -84,7 +83,7 @@ const entries = [
       ],
       [
         "8. Your rights",
-        "<p>Subject to the conditions of the GDPR, you have rights of access, correction, erasure, restriction, portability and objection, including objection to processing based on legitimate interests. You can withdraw consent at any time and complain to a supervisory authority. Contact <a href=\"mailto:contact@nextqueststudio.net\">contact@nextqueststudio.net</a>. The supervisory authority in Schleswig-Holstein is the <a href=\"https://www.datenschutzzentrum.de/\" rel=\"external\">Unabhängiges Landeszentrum für Datenschutz Schleswig-Holstein (ULD)</a>.</p>"
+        "<p>Subject to the conditions of the GDPR, you have rights of access, correction, erasure, restriction, portability and objection, including objection to processing based on legitimate interests. You can withdraw consent at any time and complain to a supervisory authority. Contact <a href=\"mailto:support@browsergameradar.com\">support@browsergameradar.com</a>. The supervisory authority in Schleswig-Holstein is the <a href=\"https://www.datenschutzzentrum.de/\" rel=\"external\">Unabhängiges Landeszentrum für Datenschutz Schleswig-Holstein (ULD)</a>.</p>"
       ],
       [
         "9. Contact enquiries and changes",
@@ -99,15 +98,15 @@ const entries = [
     "sections": [
       [
         "Anbieter / Operator",
-        "<p><strong>Next Quest Studio</strong><br/>Sole proprietorship<br/>Owner: Aleksandar Levnajic<br/>Horst-Embacher-Allee 3<br/>22850 Norderstedt<br/>Germany</p>"
+        "<p><strong>Aleksandar Levnajic</strong><br/>Sole proprietor<br/>Horst-Embacher-Allee 3<br/>22850 Norderstedt<br/>Germany</p>"
       ],
       [
         "Kontakt / Contact",
-        "<p>Email: <a href=\"mailto:contact@nextqueststudio.net\">contact@nextqueststudio.net</a></p><p><a href=\"/contact\">Contact and reporting information</a></p>"
+        "<p>Email: <a href=\"mailto:support@browsergameradar.com\">support@browsergameradar.com</a></p><p><a href=\"/contact\">Contact and reporting information</a></p>"
       ],
       [
         "Handelsregister / Commercial register",
-        "<p>Next Quest Studio is not entered in the German commercial register.</p>"
+        "<p>The individual operator is not entered in the German commercial register.</p>"
       ],
       [
         "Verantwortlich für Inhalte / Responsible for content",

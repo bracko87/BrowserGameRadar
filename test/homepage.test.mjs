@@ -93,7 +93,8 @@ test("homepage, navigation and local catalog", async (t) => {
       assert.ok(html.includes('href="'+path+'" aria-current="page"'));
       assert.doesNotMatch(html,/Development placeholder/);
     }
-    assert.match(await (await worker.fetch("/contact")).text(),/mailto:contact@nextqueststudio\.net/);
+    assert.match(await (await worker.fetch("/contact")).text(),/mailto:support@browsergameradar\.com/);
+    for(const route of ["/about","/contact","/privacy","/impressum","/terms"])assert.doesNotMatch(await (await worker.fetch(route)).text(),/next\s*quest\s*studio|nextqueststudio\.net/i);
 
     const searched = await (await worker.fetch("/games?q=TRAIN+YOUR+PLAYER")).text();
     assert.match(searched, /Tennis Legacy/);

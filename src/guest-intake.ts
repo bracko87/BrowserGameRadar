@@ -25,6 +25,8 @@ export function guestConfig(env:GuestEnv,origin:string,signingKey:string,send:ty
  if(provider!=="resend")return null;
  const mailKey=env.BGR_RESEND_API_KEY??"",from=env.BGR_MAIL_FROM??"";
  if(!mailKey.startsWith("re_")||!emailPattern.test(from))return null;
+ // Never send from the former studio domain even if a stale environment variable remains.
+ if(/@nextqueststudio\.net$/i.test(from))return null;
  return {provider,mailKey,from,admin,support:emailPattern.test(support)?support:undefined,origin,signingKey,send:(input,init)=>send(input,init)};
 }
 export function guestPage(title:string,message:string,status=200,extra=""){
@@ -71,7 +73,7 @@ export async function mail(config:GuestConfig,to:string,subject:string,body:stri
    if(!accepted)console.warn("BGR MailerSend not queued; HTTP status:",response.status);
    return accepted;
   }
-  const r=await config.send("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+config.mailKey,"Content-Type":"application/json","Idempotency-Key":key},body:JSON.stringify({from:"Browser Game Radar <"+config.from+">",to:[to],subject,text:body,...(design?{html:emailHtml(body,design)}:{}),...(replyTo?{reply_to:replyTo}:{})}),signal:AbortSignal.timeout(8000)});
+  const r=await config.send("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+config.mailKey,"Content-Type":"application/json","Idempotency-Key":key},body:JSON.stringify({from:"Browser Game Radar <"+config.from+">",to:[to],subject,text:body,...(design?{html:emailHtml(body,design)}:{}),...((replyTo??config.support)?{reply_to:replyTo??config.support}:{})}),signal:AbortSignal.timeout(8000)});
   if(!r.ok)console.warn("BGR mail provider HTTP status:",r.status);
   return r.ok;
  }catch{console.warn("BGR mail provider request failed");return false;}
