@@ -35,7 +35,7 @@ function d1(...args){
 }
 console.log("Initializing isolated local D1 database (no production access)...");
 d1("migrations","apply","DB");
-d1("execute","DB","--file","imports/nexus-005-authorized-catalogue.sql");
+d1("execute","DB","--file","imports/current-catalogue.sql");
 d1("execute","DB","--command",demoSeedSql());
 
 const {unstable_dev}=await import("wrangler");

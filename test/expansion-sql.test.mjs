@@ -40,3 +40,36 @@ test("community migration parity, historical ballots, portal cap and moderation 
   assert.throws(()=>db.exec("INSERT INTO annual_awards(year,category,game_id,title_snapshot,votes,reason,finalized_at) VALUES (2026,'community','owner-airlinerra','Other synthetic winner',1,'Isolated schema test','2027-01-01')"));
  }finally{db.close();}
 });
+
+test("one-time catalogue reset preserves history and permits subsequent manual listings",()=>{
+ const db=new DatabaseSync(":memory:");
+ try{
+  db.exec("PRAGMA foreign_keys=ON");
+  for(const name of readdirSync(base).filter(n=>n.endsWith(".sql")).sort()){
+   if(name.startsWith("0019"))break;
+   db.exec(readFileSync(new URL(name,base),"utf8"));
+  }
+  db.exec(readFileSync(new URL("../imports/nexus-005-authorized-catalogue.sql",import.meta.url),"utf8"));
+  db.exec("INSERT INTO game_vote_events(game_id,account_id,vote_day,demo_only) VALUES ('owner-airlinerra','historical','2026-12-01',0)");
+  const name="0019_tennis_only_catalogue.sql",reset=readFileSync(new URL(name,base),"utf8");
+  assert.equal(reset,readFileSync(new URL(name,production),"utf8"));
+  db.exec(reset);
+  const visible=()=>db.prepare("SELECT game_id FROM public_game_details WHERE listing_status='published' ORDER BY game_id").all().map(row=>row.game_id);
+  assert.deepEqual(visible(),["owner-tennis-legacy"]);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM games").get().n,3);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM game_vote_events").get().n,1);
+  const retained=readFileSync(new URL("../imports/current-catalogue.sql",import.meta.url),"utf8");
+  db.exec(retained);
+  assert.deepEqual(visible(),["owner-tennis-legacy"]);
+  db.exec("UPDATE public_game_details SET listing_status='published' WHERE game_id='owner-airlinerra'");
+  db.exec(retained);
+  assert.deepEqual(visible(),["owner-airlinerra","owner-tennis-legacy"]);
+  const fresh=new DatabaseSync(":memory:");
+  try{
+   fresh.exec("PRAGMA foreign_keys=ON");
+   for(const filename of readdirSync(base).filter(n=>n.endsWith(".sql")).sort())fresh.exec(readFileSync(new URL(filename,base),"utf8"));
+   fresh.exec(retained);fresh.exec(retained);
+   assert.equal(fresh.prepare("SELECT COUNT(*) AS n FROM games").get().n,1);
+  }finally{fresh.close();}
+ }finally{db.close();}
+});
