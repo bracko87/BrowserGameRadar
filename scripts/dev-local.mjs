@@ -7,6 +7,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGateway } from "../netlify/functions/site.mjs";
 import { demoSeedSql, demoPassword } from "./dev-local-seed.mjs";
+import { readLocalAdmin } from "./local-admin.mjs";
 
 const root=resolve(import.meta.dirname,"..");
 process.chdir(root);
@@ -14,7 +15,9 @@ const port=8787;
 const localOrigin="http://127.0.0.1:"+port;
 const syntheticOrigin="https://browsergameradar.netlify.app";
 const apiOrigin="https://api.browsergameradar.com";
-const key="a".repeat(64), ownerPassword="b".repeat(48);
+const key="a".repeat(64);
+const savedAdmin=await readLocalAdmin(root);
+const {email:ownerEmail,password:ownerPassword}=savedAdmin??{email:"administrator@example.com",password:"b".repeat(48)};
 const state=resolve(".wrangler/full-local");
 const config=resolve("wrangler.jsonc");
 const publicDir=resolve("public");
@@ -42,7 +45,7 @@ const worker=await unstable_dev("test/support/community-backend-worker.ts",{
   experimental:{disableDevRegistry:true,disableExperimentalWarning:true,watch:false},
 });
 const backend="http://127.0.0.1:"+worker.port;
-const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:ownerPassword,BGR_ADMIN_EMAIL:"administrator@example.com",BGR_PREVIEW_ORIGIN:syntheticOrigin,BGR_VISITOR_ANALYTICS:"enabled"},(url,options)=>{
+const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:ownerPassword,BGR_ADMIN_EMAIL:ownerEmail,BGR_PREVIEW_ORIGIN:syntheticOrigin,BGR_VISITOR_ANALYTICS:"enabled"},(url,options)=>{
   const u=new URL(url);
   if(u.origin!==apiOrigin)throw new Error("Local gateway refused external upstream");
   return fetch(backend+u.pathname+u.search,options);
@@ -126,10 +129,19 @@ try{
     const response=await fetch(localOrigin+path,{signal:AbortSignal.timeout(15000)});
     if(!response.ok||!(await response.text()).includes(needle))throw new Error("Startup smoke check failed: "+path+" (HTTP "+response.status+")");
   }
+  // Exercise the real loopback form and cookie forwarding, not a bypass.
+  const login=await fetch(localOrigin+"/owner-login",{method:"POST",headers:{origin:localOrigin},body:new URLSearchParams({email:ownerEmail,password:ownerPassword}),redirect:"manual",signal:AbortSignal.timeout(15000)});
+  const session=login.headers.getSetCookie().find(c=>c.startsWith("bgr-dev-owner="))?.split(";")[0];
+  if(login.status!==303||!session)throw Error("Local administrator login check failed. Run npm run admin:reset and restart.");
+  const access=await fetch(localOrigin+"/review-admin",{headers:{cookie:session},redirect:"manual",signal:AbortSignal.timeout(15000)});
+  if(access.status!==200)throw Error("Local administrator signed in but dashboard returned HTTP "+access.status+". Check backend errors; resetting the password will not fix a dashboard error.");
+  await access.body?.cancel();
+  console.log("Local administrator login and dashboard checks passed.");
   console.log("Local full-stack smoke checks passed: health, homepage, games, login, registration, news, partnerships, advertising, awards and vote page.");
   console.log("Website: "+localOrigin);
   console.log("Test email inbox: "+localOrigin+"/__dev-mail");
-  console.log("Local admin: "+localOrigin+"/owner-login (administrator@example.com; password: "+ownerPassword+")");
+  console.log("Local admin: "+localOrigin+"/owner-login ("+ownerEmail+")");
+  console.log(savedAdmin?"Using your saved local password. Reset with npm run admin:reset.":"Default local password: "+"b".repeat(48)+" (change it using npm run admin:reset).");
   console.log("Local demo users: demo-developer / demo-partner / demo-player; initial password: "+demoPassword);
   console.log("Use test accounts only. No live database or email provider is connected. Ctrl+C stops the local server.");
 }catch(e){console.error(e.message);await stop();process.exitCode=1;}
