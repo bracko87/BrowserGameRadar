@@ -59,3 +59,6 @@ Store development lifecycle separately from listing approval and website verific
 Platform, genre, online/offline and business model are distinct classifications. Guest and registered submissions are free and enter moderation; contact details are private. Only verified owners can manage published profiles and news. Keep preview protections until acceptance. No synthetic traffic, votes or sponsored influence on rankings. No paid services without owner approval.
 
 | NEXUS-024 | Netlify/GitHub workflow and protected hosted beta cutover | NEXUS-023, validated staging |
+
+## Public community expansion (2026-12-09)
+See [Public community expansion design](PUBLIC_COMMUNITY_EXPANSION.md) for the owner's requested moderated member news, cross-promotion marketplace, €9 advertising proposal, four annual awards, portal-wide daily vote policy and embeddable vote buttons. The specification distinguishes requested rules from recommended defaults; implementation and production acceptance are pending. It supersedes the older direct-publication news and launch platform/genre-award scope when the new packages are implemented. Synthetic testing is isolated from real metrics.
