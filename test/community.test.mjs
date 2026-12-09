@@ -9,7 +9,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  try{
  const backend="http://127.0.0.1:"+worker.port,origin="https://browsergameradar.netlify.app";
  const key="a".repeat(64),password="b".repeat(48);
- const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password,BGR_PREVIEW_ORIGIN:origin},(url,options)=>{const u=new URL(url);return fetch(backend+u.pathname+u.search,options);},undefined,true);
+ const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password,BGR_PREVIEW_ORIGIN:origin,BGR_VISITOR_ANALYTICS:"enabled"},(url,options)=>{const u=new URL(url);return fetch(backend+u.pathname+u.search,options);},undefined,true);
  const get=(path,cookie="")=>gateway(new Request(origin+path,{headers:{cookie}}));
  const post=(path,body,cookie="",source=origin)=>gateway(new Request(origin+path,{method:"POST",headers:{origin:source,cookie},body:body instanceof FormData?body:new URLSearchParams(body)}));
  const text=async response=>await (await response).text();
@@ -96,6 +96,19 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const adminResponse=await post("/owner-login",{email:"administrator@example.com",password});
  assert.equal(adminResponse.status,303,await adminResponse.text());
  const admin=adminResponse.headers.get("set-cookie").split(";")[0];
+ const monitorPath="/review-admin?section=monitoring";
+ assert.equal((await get(monitorPath,developer)).status,303);
+ const click=(cookie,agent="Mozilla/5.0")=>gateway(new Request(origin+"/game/visit",{method:"POST",headers:{origin,cookie,"user-agent":agent},body:new URLSearchParams({game:"tennis-legacy-rise-to-glory"})}));
+ const opted="__Host-bgr-analytics=yes; "+visitor;
+ assert.equal((await click(visitor)).status,204);
+ assert.equal((await click(opted,"BGR-local-qa")).status,204);
+ assert.equal((await click(opted)).status,204);
+ assert.equal((await click(opted)).status,204);
+ const monitorHtml=await text(get(monitorPath,admin));
+ assert.match(monitorHtml,/Monitoring &amp; Statistics/);
+ assert.match(monitorHtml,/Outbound clicks today<\/span><strong>1<\/strong>/);
+ assert.match(monitorHtml,/LOCAL TEST ENVIRONMENT/);
+ assert.match(await text(get("/games/tennis-legacy-rise-to-glory")),/data-outbound-game="tennis-legacy-rise-to-glory"/);
  const signedInSubmit=await text(get("/developer/submit",developer));
  assert.match(signedInSubmit,/Registered developer submission/);
  assert.match(signedInSubmit,/<a href="\/developer\/submit">Submit Game<\/a>/);

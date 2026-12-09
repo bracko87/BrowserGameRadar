@@ -73,3 +73,31 @@ test("one-time catalogue reset preserves history and permits subsequent manual l
   }finally{fresh.close();}
  }finally{db.close();}
 });
+
+
+test("outbound click aggregation deduplicates per game/browser/day without modifying votes",()=>{
+ const db=new DatabaseSync(":memory:");
+ try{
+  db.exec("PRAGMA foreign_keys=ON");
+  for(const name of readdirSync(base).filter(n=>n.endsWith(".sql")).sort()){
+   if(name.startsWith("0020"))break;
+   db.exec(readFileSync(new URL(name,base),"utf8"));
+  }
+  db.exec(readFileSync(new URL("../imports/nexus-005-authorized-catalogue.sql",import.meta.url),"utf8"));
+  const file="0020_monitoring_clicks.sql",migration=readFileSync(new URL(file,base),"utf8");
+  assert.equal(migration,readFileSync(new URL(file,production),"utf8"));
+  db.exec(migration);
+  const insert=db.prepare("INSERT OR IGNORE INTO outbound_click_keys(game_id,click_day,browser_key) VALUES (?,?,?)"),day="2026-12-09",game="owner-tennis-legacy";
+  const first="a".repeat(64),second="b".repeat(64);
+  assert.equal(insert.run(game,day,first).changes,1);
+  assert.equal(insert.run(game,day,first).changes,0);
+  assert.equal(insert.run(game,day,second).changes,1);
+  assert.equal(insert.run(game,"2026-12-10",first).changes,1);
+  assert.equal(insert.run("owner-airlinerra",day,first).changes,1);
+  const count=()=>db.prepare("SELECT clicks FROM outbound_click_daily WHERE game_id=? AND click_day=?").get(game,day).clicks;
+  assert.equal(count(),2);
+  db.exec("DELETE FROM outbound_click_keys WHERE click_day='2026-12-09'");
+  assert.equal(count(),2);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM game_vote_events").get().n,0);
+ }finally{db.close();}
+});

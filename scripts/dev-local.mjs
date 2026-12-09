@@ -8,6 +8,8 @@ import { pipeline } from "node:stream/promises";
 import { createGateway } from "../netlify/functions/site.mjs";
 import { demoSeedSql, demoPassword } from "./dev-local-seed.mjs";
 import { readLocalAdmin } from "./local-admin.mjs";
+import { startLocalMonitor } from "./local-monitor.mjs";
+let monitor;
 
 const root=resolve(import.meta.dirname,"..");
 process.chdir(root);
@@ -99,7 +101,13 @@ async function handle(req){
   if(req.method==="POST")headers.set("origin",syntheticOrigin);
   const target=new URL(syntheticOrigin);target.pathname=url.pathname;target.search=url.search;
   const request=new Request(target,{method:req.method,headers,...(req.method==="POST"?{body:Readable.toWeb(req),duplex:"half"}:{})});
-  return gateway(request);
+  const response=await gateway(request);
+  if(req.method==="GET"&&url.pathname==="/review-admin"&&url.searchParams.get("section")==="monitoring"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")){
+    const html=await response.text();
+    const h=new Headers(response.headers);h.delete("content-length");
+    return new Response(html.replace("<!-- LOCAL_MONITOR_REPORT -->",monitor?.render()??"<p>Local monitor not started yet.</p>"),{status:response.status,headers:h});
+  }
+  return response;
 }
 const server=createServer(async(req,res)=>{
   try{
@@ -117,6 +125,7 @@ const server=createServer(async(req,res)=>{
 let stopping=false;
 async function stop(){
   if(stopping)return;stopping=true;
+  monitor?.stop();
   server.close();server.closeAllConnections();
   const timer=setTimeout(()=>process.exit(1),10000);timer.unref();
   try{await worker.stop();}finally{clearTimeout(timer);}
@@ -136,9 +145,11 @@ try{
   const access=await fetch(localOrigin+"/review-admin",{headers:{cookie:session},redirect:"manual",signal:AbortSignal.timeout(15000)});
   if(access.status!==200)throw Error("Local administrator signed in but dashboard returned HTTP "+access.status+". Check backend errors; resetting the password will not fix a dashboard error.");
   await access.body?.cancel();
+  monitor=startLocalMonitor();
   console.log("Local administrator login and dashboard checks passed.");
   console.log("Local full-stack smoke checks passed: health, homepage, games, login, registration, news, partnerships, advertising, awards and vote page.");
   console.log("Website: "+localOrigin);
+  console.log("Monitoring (every five minutes, local only): "+localOrigin+"/review-admin?section=monitoring");
   console.log("Test email inbox: "+localOrigin+"/__dev-mail");
   console.log("Local admin: "+localOrigin+"/owner-login ("+ownerEmail+")");
   console.log(savedAdmin?"Using your saved local password. Reset with npm run admin:reset.":"Default local password: "+"b".repeat(48)+" (change it using npm run admin:reset).");

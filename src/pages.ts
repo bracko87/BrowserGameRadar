@@ -110,9 +110,9 @@ function image(game: Game, className = "game-art", key = game.artwork) {
 function playLink(game: Game) {
   const official = officialWebsite(game);
   if (!official) return "";
-  if (game.development_status === "Released") return `<a class="button primary" href="${escapeHtml(official)}" rel="external" data-outbound-game="${escapeHtml(game.slug)}">Play Now <span aria-hidden="true">&#8599;</span></a>`;
-  if (game.development_status === "Early Access") return `<a class="button primary" href="${escapeHtml(official)}" rel="external" data-outbound-game="${escapeHtml(game.slug)}">Play Early Access <span aria-hidden="true">&#8599;</span></a>`;
-  if (game.development_status === "Coming Soon" && game.registration_required === 1) return `<a class="button secondary" href="${escapeHtml(official)}" rel="external" data-outbound-game="${escapeHtml(game.slug)}">Register at the official website <span aria-hidden="true">&#8599;</span></a>`;
+  if (game.development_status === "Released") return `<a class="button primary" data-outbound-game="${escapeHtml(game.slug)}" href="${escapeHtml(official)}" rel="external">Play Now <span aria-hidden="true">&#8599;</span></a>`;
+  if (game.development_status === "Early Access") return `<a class="button primary" data-outbound-game="${escapeHtml(game.slug)}" href="${escapeHtml(official)}" rel="external">Play Early Access <span aria-hidden="true">&#8599;</span></a>`;
+  if (game.development_status === "Coming Soon" && game.registration_required === 1) return `<a class="button secondary" data-outbound-game="${escapeHtml(game.slug)}" href="${escapeHtml(official)}" rel="external">Register at the official website <span aria-hidden="true">&#8599;</span></a>`;
   return "";
 }
 
@@ -145,7 +145,7 @@ export function gameCard(game: Game, showDetails = false, voteReturn?: string, l
       <h3><a href="${gameHref(game)}">${escapeHtml(game.title)}</a></h3>
       <p>${escapeHtml(game.short_description ?? game.description)}</p>
       ${showDetails ? `<div class="game-meta"><span>${escapeHtml(game.business_model ?? "Business model unavailable")}</span></div>
-        ${listingDate ? `<p class="listing-date">${listingDate}</p>` : ""}<div class="game-card-actions"><a href="${gameHref(game)}">View profile</a>${website ? `<a href="${escapeHtml(website)}" rel="external" data-outbound-game="${escapeHtml(game.slug)}">Official website</a>` : ""}${voteReturn && game.development_status==="Released" && game.website_verification_status==="verified" ? `<form method="post" action="/game/vote"><input type="hidden" name="game" value="${escapeHtml(game.slug)}"><input type="hidden" name="return" value="${escapeHtml(voteReturn)}"><button class="button primary vote-button" type="submit" aria-label="Vote for ${escapeHtml(game.title)}">Vote</button></form>` : ""}</div>` : ""}
+        ${listingDate ? `<p class="listing-date">${listingDate}</p>` : ""}<div class="game-card-actions"><a href="${gameHref(game)}">View profile</a>${website ? `<a data-outbound-game="${escapeHtml(game.slug)}" href="${escapeHtml(website)}" rel="external">Official website</a>` : ""}${voteReturn && game.development_status==="Released" && game.website_verification_status==="verified" ? `<form method="post" action="/game/vote"><input type="hidden" name="game" value="${escapeHtml(game.slug)}"><input type="hidden" name="return" value="${escapeHtml(voteReturn)}"><button class="button primary vote-button" type="submit" aria-label="Vote for ${escapeHtml(game.title)}">Vote</button></form>` : ""}</div>` : ""}
     </div>
   </article>`;
 }
@@ -392,7 +392,7 @@ export function profile(game: Game, details: { categories: Category[]; languages
           <dt>Release date</dt><dd>${game.verified_release_date ? `<time datetime="${escapeHtml(game.verified_release_date)}">${escapeHtml(game.verified_release_date)}</time> (verified)` : "Not verified"}</dd>
           <dt>Website verification</dt><dd>${game.website_verification_status === "verified" ? `Verified${game.last_verified_at ? ` on ${escapeHtml(game.last_verified_at.slice(0, 10))}` : ""}` : "Pending"}</dd>
           <dt>Listing date</dt><dd>${escapeHtml(game.listing_date.slice(0, 10))}</dd>
-          <dt>Official website</dt><dd>${website ? `<a href="${escapeHtml(website)}" rel="external" data-outbound-game="${escapeHtml(game.slug)}">${escapeHtml(new URL(website).hostname)}</a>` : "Unavailable"}</dd>
+          <dt>Official website</dt><dd>${website ? `<a data-outbound-game="${escapeHtml(game.slug)}" href="${escapeHtml(website)}" rel="external">${escapeHtml(new URL(website).hostname)}</a>` : "Unavailable"}</dd>
         </dl>
         <ul class="pills" aria-label="Game categories">${details.categories.map(category => `<li><a href="${categoryHref(category)}">${category.is_primary ? "Primary: " : ""}${escapeHtml(category.name)}</a></li>`).join("")}</ul>
         ${playLink(game) || '<p class="muted">No play link is available for this listing.</p>'}

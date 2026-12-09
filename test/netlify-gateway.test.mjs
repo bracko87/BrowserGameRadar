@@ -184,3 +184,29 @@ test("optional production visitor analytics counts only consenting browsers and 
  assert.match(withdrawn.headers.get("set-cookie"),/__Host-bgr-visitor=;.*Max-Age=0/);
  assert.equal((await gateway(post("/privacy/analytics",{choice:"yes"},"",origin,"https://other.invalid"))).status,403);
 });
+
+
+test("outbound clicks require consent, signed daily cookie and ordinary browser request",async()=>{
+ const calls=[],gateway=createGateway({...env,BGR_VISITOR_ANALYTICS:"enabled"},async(url,options)=>{
+  calls.push({url,headers:options.headers});
+  return options.method==="POST"?new Response(null,{status:204}):new Response('<html><footer class="site-footer"></footer></html>',{headers:{"content-type":"text/html"}});
+ });
+ const accept={accept:"text/html","user-agent":"Mozilla/5.0"};
+ const consent="__Host-bgr-analytics=yes";
+ const click=(cookie="",agent="Mozilla/5.0",source=origin)=>gateway(req("/game/visit",{method:"POST",headers:{origin:source,cookie,"user-agent":agent,"x-bgr-outbound-key":"f".repeat(64)},body:new URLSearchParams({game:"tennis-legacy-rise-to-glory"})}));
+ const page=await gateway(req("/",{headers:{...accept,cookie:consent}}));
+ const visitor=page.headers.get("set-cookie").split(";")[0];
+ assert.equal((await click(visitor)).status,204);
+ assert.equal((await click(consent)).status,204);
+ assert.equal((await click(consent+"; "+visitor,"BGR-local-qa")).status,204);
+ assert.equal((await click(consent+"; "+visitor,"Mozilla/5.0","https://other.invalid")).status,403);
+ assert.equal(calls.length,1);
+ assert.equal((await gateway(req("/game/visit"))).status,405);
+ assert.equal((await click(consent+"; "+visitor)).status,204);
+ const first=calls.at(-1).headers.get("x-bgr-outbound-key");
+ assert.match(first,/^[a-f0-9]{64}$/);assert.notEqual(first,"f".repeat(64));
+ assert.equal(calls.at(-1).headers.get("x-bgr-analytics-consent"),"yes");
+ assert.equal((await click(consent+"; "+visitor)).status,204);
+ assert.equal(calls.at(-1).headers.get("x-bgr-outbound-key"),first);
+ assert.equal(calls.length,3);
+});
