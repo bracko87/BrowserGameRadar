@@ -1,4 +1,5 @@
 import { escapeHtml, page, homepage, profile, newsPage } from "./pages";
+import { gamePlatformPoints } from "./platform-points";
 import { catalogFilters, getGame, homepageGames, listCategories, profileDetails, rankingPageGames, type Game } from "./catalog";
 import { newsMember } from "./news-review";
 import { promotionPublic,promotionMember,advertisePublic,advertisingMember } from "./marketplace";
@@ -173,7 +174,7 @@ export async function communityPublic(request:Request,db:D1Database,account:Host
  const [details,latest,counts]=await Promise.all([profileDetails(db,false,game),latestNews(db,game.id,5),db.prepare("SELECT (SELECT COUNT(*) FROM game_likes WHERE game_id=?) AS likes,(SELECT COUNT(*) FROM game_follows WHERE game_id=?) AS follows,(SELECT COUNT(*) FROM game_likes WHERE game_id=? AND account_id=?) AS liked,(SELECT COUNT(*) FROM game_follows WHERE game_id=? AND account_id=?) AS followed").bind(game.id,game.id,game.id,account?.id??"",game.id,account?.id??"").first<{likes:number;follows:number;liked:number;followed:number}>()]);
  const action=(kind:string,active:boolean,label:string)=>'<form method="post" action="/game/reaction">'+hidden("game",game.slug)+hidden("kind",kind)+hidden("operation",active?"remove":"add")+'<button class="button secondary" type="submit">'+label+'</button></form>';
  const social='<p>'+ (counts?.follows??0)+' followers · '+(counts?.likes??0)+' likes</p>'+(account?'<div class="community-actions">'+action("follow",!!counts?.followed,counts?.followed?"Unfollow":"Follow game")+action("like",!!counts?.liked,counts?.liked?"Unlike":"Like game")+'</div><p>Follow to receive release and news updates in your account.</p>':'<p><a href="/login">Sign in</a> or <a href="/register">create an account</a> to follow or like this game.</p>');
- return profile(game,details,{social,news:newsCards(latest,true),awards:await profileAwards(db,game.id),voteStatus:url.searchParams.get("vote")??undefined});
+ return profile(game,details,{social,news:newsCards(latest,true),awards:await profileAwards(db,game.id),platformPoints:game.development_status==="Released"?await gamePlatformPoints(db,game.id):undefined,voteStatus:url.searchParams.get("vote")??undefined});
 }
 export async function accountNavigation(response:Response,account:HostedAccount|null){
  if(!account||!response.headers.get("content-type")?.startsWith("text/html"))return response;

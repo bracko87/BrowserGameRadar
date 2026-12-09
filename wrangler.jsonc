@@ -66,6 +66,7 @@
     },
     "netlify_backend": {
       "name": "browser-game-radar-backend",
+      "triggers": { "crons": ["5 0 * * *"] },
       "main": "src/netlify-backend.ts",
       "workers_dev": false,
       "preview_urls": false,

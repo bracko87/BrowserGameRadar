@@ -54,6 +54,8 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(home.match(/<section id="recent">[\s\S]*?<\/section>/)?.[0]??"",/data-inline-vote[\s\S]*?class="banner-vote"/);
  assert.match(home.match(/<section id="coming-soon">[\s\S]*?<\/section>/)?.[0]??"",/class="banner-vote vote-not-open"/);
  const profileVote=await text(get("/games/tennis-legacy-rise-to-glory"));
+ assert.match(profileVote,/Platform points<\/dt><dd><strong>0<\/strong>/);
+ assert.match(profileVote,/Random daily awards, not player votes/);
  assert.doesNotMatch(profileVote.match(/<div class="actions profile-actions">[\s\S]*?<\/div>/)?.[0]??"",/data-inline-vote|>Vote<\/button>/);
  assert.match(profileVote,/<h2>Voting and rankings<\/h2>[\s\S]*?data-inline-vote[\s\S]*?name="game" value="tennis-legacy-rise-to-glory"/);
  assert.match(await text(get("/vote/airlinerra")),/Voting opens when the game is released and verified/);
@@ -144,6 +146,8 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(monitorHtml,/Monitoring &amp; Statistics/);
  assert.match(monitorHtml,/Outbound clicks today<\/span><strong>1<\/strong>/);
  assert.match(monitorHtml,/LOCAL TEST ENVIRONMENT/);
+ assert.match(monitorHtml,/Random daily platform points/);
+ assert.match(monitorHtml,/Not yet run/);
  assert.match(await text(get("/games/tennis-legacy-rise-to-glory")),/data-outbound-game="tennis-legacy-rise-to-glory"/);
  const signedInSubmit=await text(get("/developer/submit",developer));
  assert.match(signedInSubmit,/Registered game submission/);

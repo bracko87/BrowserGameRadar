@@ -14,7 +14,7 @@ const entries = [
       ],
       [
         "Community voting and discovery",
-        "<p>Verified members can cast one vote per UTC day across the portal. Community rankings reflect eligible votes. Game of the Day rotates daily among published, released games, prioritizing games that have not appeared before and then the least recently selected. It is not a voting result. Paid placements are labelled as sponsored, and any complimentary promotions are disclosed. Neither changes votes or awards.</p>"
+        "<p>Verified members can cast one vote per UTC day across the portal. Community rankings reflect eligible votes. Game of the Day rotates daily among published, released games, prioritizing games that have not appeared before and then the least recently selected. It is not a voting result. Paid placements are labelled as sponsored, and any complimentary promotions are disclosed. Neither changes votes or awards. Released games may also receive 0–4 randomly assigned platform points per day, starting at zero. These points are not player votes, do not measure popularity and do not affect community rankings or awards.</p>"
       ],
       [
         "For developers",
@@ -142,7 +142,7 @@ const entries = [
       ],
       [
         "5. Rankings and promotions",
-        "<p>Organic rankings are based on eligible community voting. Editorial selections and sponsored placements are separate from ranking results. Paid visibility does not purchase votes, rankings or awards. No minimum traffic, clicks or commercial outcome is guaranteed.</p>"
+        "<p>Organic rankings are based on eligible community voting. Editorial selections and sponsored placements are separate from ranking results. Paid visibility does not purchase votes, rankings or awards. Random daily platform points are a separate display value, not evidence of player activity. No minimum traffic, clicks or commercial outcome is guaranteed.</p>"
       ],
       [
         "6. Optional advertising",

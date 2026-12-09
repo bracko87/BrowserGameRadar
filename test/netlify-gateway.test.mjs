@@ -51,6 +51,9 @@ test("legacy hosting retains its assets binding while Netlify backend stays asse
  const config=JSON.parse(await readFile(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
  assert.deepEqual(config.env.production.assets,{"directory":"./public","binding":"ASSETS","run_worker_first":true});
  assert.equal(config.env.netlify_backend.assets,undefined);
+ assert.deepEqual(config.env.netlify_backend.triggers.crons,["5 0 * * *"]);
+ assert.equal(config.triggers,undefined);
+ assert.equal(config.env.production.triggers,undefined);
  assert.equal(config.env.production.d1_databases[0].database_id,config.env.netlify_backend.d1_databases[0].database_id);
 });
 

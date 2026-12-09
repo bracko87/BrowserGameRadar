@@ -1,5 +1,6 @@
 // Separate backend custom domain. No public SQL endpoint or Cloudflare API token.
 import worker from "./worker";
+import { awardPlatformPoints, platformPointsCron } from "./platform-points";
 import { recordVisitor, voteForGame } from "./voting";
 import { recordOutboundClick } from "./monitoring";
 import { sponsored } from "./marketplace";
@@ -92,7 +93,11 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   return secure(await accountNavigation(live?await sponsored(response,env.DB,url.pathname):response,account));
  }catch{return secure(new Response("Backend temporarily unavailable",{status:503}));}
 }
-export default {async fetch(request,env){
+export default {
+ async scheduled(controller,env){
+  if(controller.cron===platformPointsCron)await awardPlatformPoints(env.DB,controller.scheduledTime);
+ },
+ async fetch(request,env){
  const response=await backendFetch(request,env);
  const commit=env.BGR_RELEASE_COMMIT??"";
  if(!/^[a-f0-9]{40}$/.test(commit))return response;

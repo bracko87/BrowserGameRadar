@@ -101,3 +101,40 @@ test("outbound click aggregation deduplicates per game/browser/day without modif
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM game_vote_events").get().n,0);
  }finally{db.close();}
 });
+
+
+test("daily platform points start at zero, persist zero awards, and never modify votes",()=>{
+ const db=new DatabaseSync(":memory:");
+ try{
+  db.exec("PRAGMA foreign_keys=ON");
+  for(const name of readdirSync(base).filter(n=>n.endsWith(".sql")).sort())db.exec(readFileSync(new URL(name,base),"utf8"));
+  const file="0021_platform_points.sql";
+  assert.equal(readFileSync(new URL(file,base),"utf8"),readFileSync(new URL(file,production),"utf8"));
+  db.exec(readFileSync(new URL("../imports/nexus-005-authorized-catalogue.sql",import.meta.url),"utf8"));
+  const add=(id,status,listing,published)=>{db.prepare("INSERT INTO games(id,slug,title) VALUES(?,?,?)").run(id,id,id);db.prepare("INSERT INTO public_game_details(game_id,description,development_status,listing_status,published_at) VALUES(?,?,?,?,?)").run(id,"Synthetic fixture",status,listing,published);};
+  add("point-old","Released","published","2026-12-01T10:00:00Z");
+  add("point-new","Released","published","2026-12-10T00:00:00Z");
+  add("point-upcoming","Coming Soon","published","2026-12-01T10:00:00Z");
+  add("point-suspended","Released","suspended","2026-12-01T10:00:00Z");
+  const count=()=>db.prepare("SELECT COUNT(*) AS n FROM platform_point_daily").get().n;
+  assert.equal(count(),0);
+  db.exec("INSERT INTO game_vote_events(game_id,account_id,vote_day,demo_only) VALUES ('owner-tennis-legacy','point-test-ballot','2026-12-09',0)");
+  const votesBefore=db.prepare("SELECT * FROM game_vote_totals ORDER BY game_id,demo_only").all();
+  const run=db.prepare("INSERT INTO platform_point_runs(award_day) VALUES (?) ON CONFLICT(award_day) DO NOTHING");
+  const rows=()=>db.prepare("SELECT game_id,award_day,points FROM platform_point_daily ORDER BY award_day,game_id").all();
+  run.run("2026-12-10");
+  assert.deepEqual(rows().map(r=>r.game_id),["owner-tennis-legacy","point-old"]);
+  const first=rows();
+  run.run("2026-12-10");assert.deepEqual(rows(),first);
+  run.run("2026-12-11");
+  assert.deepEqual(rows().filter(r=>r.award_day==="2026-12-11").map(r=>r.game_id),["owner-tennis-legacy","point-new","point-old"]);
+  for(const r of rows())assert.ok(Number.isInteger(r.points)&&r.points>=0&&r.points<=4);
+  // A zero-point day is a recorded award and cannot be rerolled.
+  db.prepare("UPDATE platform_point_daily SET points=0 WHERE game_id='point-old' AND award_day='2026-12-10'").run();
+  const zero=rows();run.run("2026-12-10");assert.deepEqual(rows(),zero);
+  assert.throws(()=>db.exec("UPDATE platform_point_daily SET points=5"));
+  assert.throws(()=>db.exec("UPDATE platform_point_daily SET points=-1"));
+  assert.deepEqual(db.prepare("SELECT * FROM game_vote_totals ORDER BY game_id,demo_only").all(),votesBefore);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM game_vote_events").get().n,1);
+ }finally{db.close();}
+});
