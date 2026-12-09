@@ -75,7 +75,8 @@ export async function adminEditGame(request:Request,db:D1Database){
   const linkChanged=destination!==(game.official_url??"");
   if(linkChanged&&destination&&form.get("verify_link")!=="yes")throw new InvalidSubmission("Confirm that you verified the changed official destination.");
   if(await db.prepare("SELECT 1 FROM games WHERE lower(title)=lower(?) AND id<>?").bind(title,game.id).first())throw new InvalidSubmission("Another game already uses this title.");
-  const next={...current},steps:D1PreparedStatement[]=[];
+  // Every image slot can be explicitly cleared, including screenshot slots.
+  const next:Record<(typeof slots)[number],string|null>={...current},steps:D1PreparedStatement[]=[];
   for(const slot of slots){
    const upload=uploads.find(m=>m.slot===slot),url=httpsLink(field(form,slot+"_url",1000,false)),remove=form.get("remove_"+slot)==="yes";
    if(remove&&(upload||url)||upload&&url)throw new InvalidSubmission("Choose just one replacement or removal for each image.");
