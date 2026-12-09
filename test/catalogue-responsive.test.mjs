@@ -83,6 +83,7 @@ test("approved Coming Soon catalogue is responsive and links to profiles safely"
         await page.locator('[name="platform"][value="Browser"]').check();
         await page.locator('[name="official_url"]').fill("https://example.invalid");
         await page.locator('[name="email"]').fill("compression@example.invalid");
+        await page.locator('[name="submission_role"]').selectOption("owner");
         await page.locator('[name="permission"]').check();
         await page.locator('[name="official_url"]').fill("http://example.invalid");
         await page.locator('[name="official_url"]').blur();

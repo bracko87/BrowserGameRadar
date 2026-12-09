@@ -137,9 +137,11 @@ if (gameSubmission instanceof HTMLFormElement) {
     }
     website.addEventListener("blur", () => checkRelease(true));
     store.addEventListener("blur", () => checkRelease(true));
+    const relationship = gameSubmission.elements.namedItem("submission_role");
     const permission = gameSubmission.elements.namedItem("permission");
-    permission.addEventListener("change", () => feedback(permission, permission.checked ? "" : "Confirm permission to submit this game.", !permission.checked));
-    permission.addEventListener("invalid", () => feedback(permission, "Confirm permission to submit this game.", true));
+    relationship?.addEventListener("change",()=>{permission.checked=false;feedback(permission,"");});
+    permission.addEventListener("change", () => feedback(permission, permission.checked ? "" : "Accept the game submission terms.", !permission.checked));
+    permission.addEventListener("invalid", () => feedback(permission, "Accept the game submission terms.", true));
     gameSubmission.addEventListener("submit", event => {
       if (!checkRelease(true)) {
         event.preventDefault();

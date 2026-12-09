@@ -82,7 +82,7 @@ export async function notifyAdministrator(db:D1Database,config:GuestConfig,id:st
  const row=await db.prepare("SELECT title,admin_notice_sent_at FROM game_submissions WHERE id=? AND intake_kind='owner_beta' AND review_ready_at IS NOT NULL").bind(id).first<{title:string;admin_notice_sent_at:string|null}>();
  if(!row)return false;
  if(row.admin_notice_sent_at)return true;
- const sent=await mail(config,config.admin,"BrowserGameRadar: new game submission","A game submission is waiting for your review. Contact information and game details are available in the private administrator panel:\n\n"+config.origin+"/review-admin\n\nThe submitted contact address has not necessarily been verified. Review ownership and official links before publishing.","guest-admin/"+id,undefined,{kind:"admin",game:row.title,url:config.origin+"/review-admin",label:"Review submission"});
+ const sent=await mail(config,config.admin,"BrowserGameRadar: new game submission","A game submission is waiting for your review. Contact information and game details are available in the private administrator panel:\n\n"+config.origin+"/review-admin\n\nThe submitted contact address has not necessarily been verified. Review the submitter relationship, media rights and official links before publishing. Community recommendations do not grant ownership.","guest-admin/"+id,undefined,{kind:"admin",game:row.title,url:config.origin+"/review-admin",label:"Review submission"});
  if(sent)await db.prepare("UPDATE game_submissions SET admin_notice_sent_at=COALESCE(admin_notice_sent_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?").bind(id).run();
  return sent;
  }catch{console.warn("BGR notifyAdministrator failed");return false;}

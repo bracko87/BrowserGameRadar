@@ -134,7 +134,7 @@ const entries = [
       ],
       [
         "3. Game submissions and intellectual property",
-        "<p>Submit games and media only when you own the material or have permission to use it. Provide accurate descriptions, release status and official links. By submitting content you grant the operator a non-exclusive permission to display and promote that material within the directory and related service features for the duration of its listing. Third-party trademarks and game assets remain the property of their respective rights holders.</p>"
+        "<p>Game owners, authorized representatives, players and community members may submit games for administrator review. Provide accurate, independently written or authorized descriptions, release status and official links. Non-owners must identify themselves as community submitters and must not imply developer affiliation or authority. A community recommendation does not grant ownership, editing rights or official developer privileges and cannot replace an existing listing. Submit media only if you have permission or another lawful basis to use it; leave optional media blank if unsure. By submitting content you agree that the operator may display it within the directory and related service features only to the extent you are entitled to authorize such use. Third-party trademarks and assets remain the property of their respective rights holders. Rights holders may request correction or removal via our contact page.</p>"
       ],
       [
         "4. Reviews, corrections and moderation",

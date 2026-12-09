@@ -41,6 +41,7 @@ test("guest browser submits without CAPTCHA and keeps entered fields on failure"
   await form.locator('[name="status"]').selectOption("Released");
   await form.locator('[name="official_url"]').fill("https://example.com/");
   await form.locator('[name="email"]').fill("guest@example.com");
+  await form.locator('[name="submission_role"]').selectOption("community");
   await form.locator('[name="permission"]').check();
   const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGMUa3FnIAUwkaR6VMOohiGlAQDjSwEBPi8fHwAAAABJRU5ErkJggg==","base64");
   await form.locator('[name="upload_cover"]').setInputFiles({name:"cover.png",mimeType:"image/png",buffer:png});

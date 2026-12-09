@@ -146,7 +146,8 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(monitorHtml,/LOCAL TEST ENVIRONMENT/);
  assert.match(await text(get("/games/tennis-legacy-rise-to-glory")),/data-outbound-game="tennis-legacy-rise-to-glory"/);
  const signedInSubmit=await text(get("/developer/submit",developer));
- assert.match(signedInSubmit,/Registered developer submission/);
+ assert.match(signedInSubmit,/Registered game submission/);
+ assert.match(signedInSubmit,/Player \/ community member/);
  assert.match(signedInSubmit,/<a href="\/developer\/submit">Submit Game<\/a>/);
  const fields={title:"Community test game",developer:"Test Studio",email:"spoof@example.com",short_description:"A game for testing the hosted account workflow",description:"Original description",genre:"Sports",platform:"Browser",status:"Coming Soon",release_period:"Q2 2027",official_url:"https://community-example.com/",permission:"yes"};
  const pending=await post("/developer/submit",fields,developer);
@@ -311,6 +312,27 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.doesNotMatch(await text(get("/account/notifications",reader)),/New ·/);
  assert.equal((await post("/game/reaction",{game:"community-test-game",kind:"follow",operation:"remove"},reader)).status,303);
  assert.doesNotMatch(await text(get("/account/following",reader)),/Community test game/);
+ // Community recommendations are moderated, but cannot confer ownership, even if an admin
+ // sends a forged grant_existing field. The submission editor must preserve the relationship.
+ const fanFields={...fields,title:"Community recommendation fixture",official_url:"https://community-recommendation.example.com/",status:"Released",submission_role:"community"};
+ assert.equal((await post("/developer/submit",{...fanFields,permission:"no"},reader)).status,400);
+ assert.equal((await post("/developer/submit",fanFields,reader)).status,201);
+ const fanQueue=await text(get("/review-admin?status=pending",admin));
+ assert.match(fanQueue,/Player \/ community member \(no ownership rights\)/);
+ let communityId;
+ await pilot.withDatabase(async db=>{communityId=(await db.prepare("SELECT id FROM game_submissions WHERE title=?").bind(fanFields.title).first()).id;});
+ assert.equal((await get("/games/community-recommendation-fixture")).status,404);
+ const fanEdit=new FormData();
+ for(const [k,v] of Object.entries({...fanFields,submission_role:"owner",revision:""}))fanEdit.append(k,v);
+ assert.equal((await post("/review-admin?submission="+communityId,fanEdit,admin)).status,303);
+ let fanRevision;
+ await pilot.withDatabase(async db=>{const d=JSON.parse((await db.prepare("SELECT details_json FROM game_submissions WHERE id=?").bind(communityId).first()).details_json);assert.equal(d.submissionRole,"community");fanRevision=d.adminRevision;});
+ assert.equal((await post("/review-admin",{id:communityId,action:"publish",confirm:"yes",grant_existing:"yes",subject:"Approved recommendation",reply:"Published as community listing.",revision:fanRevision},admin)).status,201);
+ assert.equal((await get("/games/community-recommendation-fixture")).status,200);
+ assert.equal((await get("/developer/edit?game=community-recommendation-fixture",reader)).status,403);
+ assert.equal((await post("/developer/news?game=community-recommendation-fixture",{title:"Unauthorized",body:"Not developer"},reader)).status,403);
+ assert.match(await text(get("/developer/games",reader)),/Community recommendation fixture/);
+ await pilot.withDatabase(async db=>{assert.equal((await db.prepare("SELECT count(*) AS n FROM game_owners o JOIN games g ON g.id=o.game_id WHERE g.slug='community-recommendation-fixture'").first()).n,0);});
  const out=await post("/logout",{},developer);
  assert.equal(out.status,303);assert.match(out.headers.get("set-cookie"),/Max-Age=0/);
  assert.equal((await get("/account",developer)).status,303);

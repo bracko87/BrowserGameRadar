@@ -76,7 +76,7 @@ export async function submissionInput(request:Request) {
   return {form,media};
 }
 export function validateSubmission(form: URLSearchParams, hosted = false) {
-  const names: Record<string,string> = {title:"Game title",developer:"Developer / studio",short_description:"Short description",description:"Full description",languages:"Supported languages",release_period:"Release date",email:"Contact email",official_url:"Official website",store_url:"Store page",video_url:"Video URL",logo_url:"Logo URL",cover_url:"Cover URL",screenshot_1:"Screenshot 1 URL",screenshot_2:"Screenshot 2 URL",screenshot_3:"Screenshot 3 URL",permission:"Ownership confirmation"};
+  const names: Record<string,string> = {title:"Game title",developer:"Developer / studio",short_description:"Short description",description:"Full description",languages:"Supported languages",release_period:"Release date",email:"Contact email",official_url:"Official website",store_url:"Store page",video_url:"Video URL",logo_url:"Logo URL",cover_url:"Cover URL",screenshot_1:"Screenshot 1 URL",screenshot_2:"Screenshot 2 URL",screenshot_3:"Screenshot 3 URL",permission:"Submission terms acceptance",submission_role:"Relationship to the game"};
   const field = (name: string, max: number, required = false) => {
     const values = form.getAll(name);
     if (values.length > 1) throw new InvalidSubmission("Repeated form field.");
@@ -110,7 +110,11 @@ export function validateSubmission(form: URLSearchParams, hosted = false) {
     } catch { throw new InvalidSubmission("Links must be valid HTTPS addresses."); }
   };
   if (field("website_confirm", 100)) throw new InvalidSubmission("Submission rejected.");
-  if (field("permission", 3, true) !== "yes") throw new InvalidSubmission("Confirm permission to submit this game.");
+  // Preserve old owner-only forms and existing integrations; explicit community submissions
+  // never constitute an ownership or management claim.
+  const submissionRole=choice("submission_role",["owner","community"],form.has("submission_role"))||"owner";
+  if (field("permission", 3, true) !== "yes") throw new InvalidSubmission("Accept the game submission terms.");
+  if(submissionRole==="community"&&form.get("ownership_claim")==="yes")throw new InvalidSubmission("Community submissions cannot claim ownership.");
   const title = field("title",120,true);
   const developer = field("developer",120,true);
   const email = field("email",254,true).toLowerCase();
@@ -138,6 +142,8 @@ export function validateSubmission(form: URLSearchParams, hosted = false) {
     logoUrl: link("logo_url"), coverUrl: link("cover_url"),
     screenshots: [link("screenshot_1"),link("screenshot_2"),link("screenshot_3")].filter(Boolean),
     permission: true,
+    submissionRole,
+    submissionTermsVersion: "2026-12-09",
   };
   return { title, developer, email, details };
 }
@@ -147,7 +153,7 @@ function result(title: string, message: string, status: number) {
   return page(title, '<div class="wrap interior"><h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(message)+'</p><p>Use your browser Back button to return to the completed form. Check the selected files before trying again.</p><a href="/submit">Start a new submission</a></div>', status);
 }
 
-export type SubmissionIdentity = { id: string; email: string };
+export type SubmissionIdentity = { id: string; email: string; role?:string };
 export async function receiptDigest(value: string) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
   return Array.from(digest,byte=>byte.toString(16).padStart(2,"0")).join("");
@@ -161,13 +167,14 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     // Account identity is taken exclusively from the authenticated session.
     if (identity) form.set("email", identity.email);
     const input = validateSubmission(form, hosted);
+    if(identity?.role==="player"&&input.details.submissionRole!=="community")throw new InvalidSubmission("Choose Player / community member for this account, or contact the administrator to verify developer status.");
     if(guest){
       if(!await quota(db,input.email))return result("Submission limit reached","Please try again tomorrow.",429);
     }
     const keyBytes = new TextEncoder().encode(JSON.stringify([...(guest ? identity ? ["registered",identity.id] : ["public_guest"] : hosted ? ["owner_beta"] : []),input.email,input.title.normalize("NFKC").toLowerCase()]));
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",keyBytes));
     const key = Array.from(digest,byte=>byte.toString(16).padStart(2,"0")).join("");
-    const receipt = identity || hosted ? null : Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,"0")).join("");
+    const receipt = identity || hosted || input.details.submissionRole==="community" ? null : Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,"0")).join("");
     const id=crypto.randomUUID();
     const existing=await db.prepare("SELECT id FROM game_submissions WHERE dedupe_key=?").bind(key).first<{id:string}>();
     if(existing){
@@ -192,7 +199,7 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     if(guest){
       // The private queue is authoritative. Email failure must not make a visitor resubmit.
       await notifyAdministrator(db,guest,id);
-      return guestPage("Submission received",identity?"Thank you for submitting your game. Our administrator will review it. You can track the decision in My Game Radar; no additional email verification is required.":"Thank you for submitting your game. Our administrator will review your submission and contact you by email about the decision. No email verification or account is required.",201);
+      return guestPage("Submission received",identity?"Thank you for submitting a game. Our administrator will review it. You can track the decision in My Game Radar; no additional email verification is required.":"Thank you for submitting a game. Our administrator will review your submission and contact you by email about the decision. No email verification or account is required.",201);
     }
     if(hosted) return page("Submission received", '<div class="wrap interior"><h1>Submission received</h1><p>Your game and images were saved to the hosted database. Your contact address is private. No verification email has been sent; owner review is required before publication.</p><p><a class="button primary" href="/review-admin">Review submission</a> <a href="/games">Browse games</a></p></div>',201);
     const message = "Your synthetic submission is stored privately and is pending email verification. No email was sent and no game was published. You can now review and publish it locally using the local review administrator.";

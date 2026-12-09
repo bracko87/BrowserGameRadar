@@ -119,8 +119,8 @@ export async function communityRoute(request:Request,db:D1Database,account:Hoste
   if(path==="/account"||path==="/developer")return dashboard(db,account);
   if(path==="/developer/games")return myGames(db,account);
   if(path==="/developer/submit"){
-   if(account.role!=="developer")return fail("Developer account required.",403);
-   return request.method==="GET"?submissionPage(true,true,true,true,true):receiveSubmission(request,db,account,true,config);
+   if(!["developer","player"].includes(account.role))return fail("Verified member account required.",403);
+   return request.method==="GET"?submissionPage(true,true,true,true,true,account.role==="player"):receiveSubmission(request,db,account,true,config);
   }
   if(path==="/developer/edit")return editGame(db,account,request);
   if(path==="/developer/news"||path==="/news/submit")return await newsMember(request,db,account,path==="/developer/news");
