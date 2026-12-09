@@ -113,7 +113,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(pendingEditor,/Recommended 1600 × 700 px/);
  const pendingEdit=new FormData();
  for(const [name,value] of Object.entries({...fields,description:"Corrected by administrator before publication",official_url:"https://community-example.com/updated",revision:""}))pendingEdit.append(name,value);
- const imageBytes=Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,0]);
+ const imageBytes=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGMUa3FnIAUwkaR6VMOohiGlAQDjSwEBPi8fHwAAAABJRU5ErkJggg==","base64");
  pendingEdit.append("upload_cover",new Blob([imageBytes],{type:"image/png"}),"cover.png");
  assert.equal((await post(editPendingPath,pendingEdit,developer)).status,401);
  assert.equal((await post(editPendingPath,pendingEdit,admin,"https://other.invalid")).status,403);
