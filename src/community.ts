@@ -1,6 +1,5 @@
 import { escapeHtml, page, homepage, profile, newsPage } from "./pages";
 import { catalogFilters, getGame, homepageGames, listCategories, profileDetails, rankingPageGames, type Game } from "./catalog";
-import { siteCounts } from "./voting";
 import { newsMember } from "./news-review";
 import { promotionPublic,promotionMember,advertisePublic,advertisingMember } from "./marketplace";
 import { awardsPublic,profileAwards,voteLanding,voteKit } from "./annual-awards";
@@ -160,7 +159,7 @@ export async function communityPublic(request:Request,db:D1Database,account:Host
  if(/^\/vote\/[a-z0-9-]{1,80}$/.test(path))return voteLanding(db,request,account,demoVotes);
  if(path==="/"){
   const [categories,games,latest,members]=await Promise.all([listCategories(db),homepageGames(db,false,catalogFilters(url.searchParams).query,demoVotes),latestNews(db,undefined,3),db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").first<{n:number}>()]);
-  return homepage(categories.results,{...games,members:members?.n??0},newsCards(latest,true),await siteCounts(db,demoVotes,visitorAnalytics),true,url.searchParams.get("vote")??undefined);
+  return homepage(categories.results,{...games,members:members?.n??0},newsCards(latest,true),true,url.searchParams.get("vote")??undefined);
  }
  if(path==="/rankings")return rankingsPage((await listCategories(db)).results,url.searchParams,await rankingPageGames(db,false,url.searchParams,demoVotes),demoVotes,true);
  if(path==="/news"){

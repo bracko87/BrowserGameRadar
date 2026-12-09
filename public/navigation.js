@@ -400,7 +400,7 @@ async function refreshHomeVoteTotals(){
   const response=await fetch(location.href,{headers:{accept:"text/html"},credentials:"same-origin",redirect:"error",cache:"no-store"});
   if(!response.ok)return;
   const doc=new DOMParser().parseFromString(await response.text(),"text/html");
-  for(const selector of ["#rankings .home-ranking",".hero-activity"]){
+  for(const selector of ["#rankings .home-ranking"]){
    const current=document.querySelector(selector),updated=doc.querySelector(selector);
    if(current&&updated)current.replaceWith(document.importNode(updated,true));
   }

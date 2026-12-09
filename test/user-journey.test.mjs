@@ -146,7 +146,8 @@ test("isolated browser user: discover, sign in, vote once, open mock game and cl
   await page.locator("#rankings .banner-title").filter({hasText:title}).waitFor();
   assert.match(await page.locator("#rankings").innerText(),/1 vote\b/);
   assert.equal(await page.locator("#rankings form[data-inline-vote]").count(),0);
-  assert.match(await page.locator(".hero-activity").innerText(),/Votes today 1/);
+  assert.equal(await page.locator(".hero-activity").count(),0);
+  assert.match(await page.locator(".hero-stats").innerText(),/Listed games/i);
   await page.goto(profileURL);
   await vote.click();
   await page.getByText("You have already used your one vote today. Voting resets at midnight UTC.",{exact:true}).waitFor();

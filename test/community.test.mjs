@@ -43,6 +43,8 @@ test("hosted registration, moderated owner rights, edits, news, following and no
   await db.prepare("INSERT OR IGNORE INTO editorial_picks(selected_on,game_id) VALUES(date('now'),'owner-tennis-legacy')").run();
  });
  const home=await text(get("/"));
+ assert.doesNotMatch(home,/hero-activity|Visitors today|Total votes|Votes today/);
+ assert.match(home,/<dl class="hero-stats"><div><dt>Listed games<\/dt>/);
  assert.match(home.match(/<section id="game-of-the-day">[\s\S]*?<\/section>/)?.[0]??"",/<div class="actions">[\s\S]*?Play Now[\s\S]*?View Game[\s\S]*?data-inline-vote[\s\S]*?name="game" value="tennis-legacy-rise-to-glory"/);
 
  const ranking=home.match(/<section id="rankings">[\s\S]*?<\/section>/)?.[0]??"";
@@ -83,16 +85,31 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(daily,/2 votes/);
  assert.match(daily,/15 games per page/);
  assert.match(await text(get("/rankings?period=all-time")),/844 votes/);
- assert.match(await text(get("/")) ,/Votes today <strong>2<\/strong>/);
+ await pilot.withDatabase(async db=>{
+  const count=await db.prepare("SELECT COUNT(*) AS n FROM game_vote_events WHERE demo_only=1 AND vote_day=date('now')").first();
+  assert.equal(count.n,2);
+ });
  const browserVisit=async(cookie="")=>gateway(new Request(origin+"/",{headers:{accept:"text/html",cookie}}));
  const v1=await browserVisit();
  const visitor=v1.headers.get("set-cookie").split(";")[0];
  assert.match(visitor,/^__Host-bgr-visitor=/);
- assert.match(await v1.text(),/Visitors today <strong>1<\/strong>/);
+ assert.doesNotMatch(await v1.text(),/hero-activity|Visitors today|Total votes|Votes today/);
+ await pilot.withDatabase(async db=>{
+  const count=await db.prepare("SELECT COUNT(*) AS n FROM daily_visitors WHERE visit_day=date('now')").first();
+  assert.equal(count.n,1);
+ });
  const v2=await browserVisit(visitor);
- assert.match(await v2.text(),/Visitors today <strong>1<\/strong>/);
+ assert.doesNotMatch(await v2.text(),/hero-activity|Visitors today|Total votes|Votes today/);
+ await pilot.withDatabase(async db=>{
+  const count=await db.prepare("SELECT COUNT(*) AS n FROM daily_visitors WHERE visit_day=date('now')").first();
+  assert.equal(count.n,1);
+ });
  const v3=await browserVisit();
- assert.match(await v3.text(),/Visitors today <strong>2<\/strong>/);
+ assert.doesNotMatch(await v3.text(),/hero-activity|Visitors today|Total votes|Votes today/);
+ await pilot.withDatabase(async db=>{
+  const count=await db.prepare("SELECT COUNT(*) AS n FROM daily_visitors WHERE visit_day=date('now')").first();
+  assert.equal(count.n,2);
+ });
 
  const mailCount=(await mail()).length;
  const direct=await post("/login",{identifier:"DEVELOPER",password:"T3st!A92",remember:"yes"});

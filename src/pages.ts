@@ -222,7 +222,7 @@ function news(heading: "h2" | "h3") {
 </article>`;
 }
 
-export function homepage(categories: Category[], games: Awaited<ReturnType<typeof import("./catalog").homepageGames>>, communityNews?:string, stats?:{visitors:number|null;total:number;today:number},voteEnabled=false,voteStatus?:string) {
+export function homepage(categories: Category[], games: Awaited<ReturnType<typeof import("./catalog").homepageGames>>, communityNews?:string, voteEnabled=false,voteStatus?:string) {
   return page("", `
     <section class="hero">
       <div class="wrap hero-inner">
@@ -235,7 +235,6 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
             <a href="/#game-of-the-day">${icon('<path d="m8 5 12 7-12 7z"/>')} Play</a>
           </nav>
           <dl class="hero-stats"><div><dt>Listed games</dt><dd>${games.counts.total}</dd></div><div><dt>Released</dt><dd>${games.counts.released}</dd></div><div><dt>Upcoming</dt><dd>${games.counts.upcoming}</dd></div><div><dt>Members</dt><dd>${games.members === null ? "&mdash;" : games.members}</dd></div></dl>
-          <p class="hero-activity"><span title="Unique consenting browsers per UTC day">Visitors today <strong>${stats?.visitors?.toLocaleString("en")??"&mdash;"}</strong></span><span>Total votes <strong>${stats?.total.toLocaleString("en")??"&mdash;"}</strong></span><span>Votes today <strong>${stats?.today.toLocaleString("en")??"&mdash;"}</strong></span></p>
         </div>
         ${radar}
       </div>
