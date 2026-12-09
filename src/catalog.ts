@@ -154,13 +154,43 @@ export async function profileDetails(db: D1Database, preview: boolean, game: Gam
   return { categories: categories.results as Category[], languages: languages.results as GameLanguage[], related: related.results as Game[], platforms: platforms.results as GamePlatform[] };
 }
 
+// One persistent selection per UTC day. Unseen released games are chosen randomly;
+ // once every eligible game has appeared, the least recently selected is next.
+ // The conditional insert/upsert is atomic, including concurrent first visits.
 export async function editorialGames(db: D1Database, preview: boolean) {
   const rows = gameRows(preview).replace("SELECT g.id", "SELECT e.selected_on, g.id");
-  const { results } = await db.prepare(`${rows} JOIN editorial_picks e ON e.game_id = g.id
-    WHERE ${visible(preview)} AND e.selected_on <= date('now') ORDER BY e.selected_on DESC LIMIT 12`).all<Game>();
-  const current = results.find(game => game.selected_on === new Date().toISOString().slice(0, 10));
-  const fallback = current ? null : preview ? await db.prepare(`${gameRows(true)} WHERE p.editorial_pick = 1`).first<Game>() : await db.prepare(`${gameRows(false)} WHERE ${visible(false)} AND d.development_status='Released' AND g.slug IN ('tennis-legacy-rise-to-glory','tennis-legacy') AND EXISTS (SELECT 1 FROM submission_publications sp JOIN game_submissions s ON s.id=sp.submission_id WHERE sp.game_id=g.id AND s.intake_kind='owner_beta') ORDER BY d.published_at DESC LIMIT 1`).first<Game>();
-  return { current: current ?? fallback, previous: results.filter(game => game !== current) };
+  const history = () => db.prepare(`${rows} JOIN editorial_picks e ON e.game_id = g.id
+    WHERE ${visible(preview)} ${preview?"":"AND d.development_status='Released'"} AND e.selected_on <= date('now') ORDER BY e.selected_on DESC LIMIT 12`).all<Game>();
+  let { results } = await history();
+  const day = new Date().toISOString().slice(0,10);
+  let current = results.find(game => game.selected_on === day);
+  if (!preview && !current) {
+    await db.prepare(`INSERT INTO editorial_picks(selected_on,game_id)
+      SELECT date('now'), g.id FROM games g JOIN public_game_details d ON d.game_id=g.id
+      WHERE ${published} AND d.development_status='Released'
+        AND NOT EXISTS (
+          SELECT 1 FROM editorial_picks today JOIN public_game_details td ON td.game_id=today.game_id
+          WHERE today.selected_on=date('now') AND td.listing_status='published'
+            AND td.published_at IS NOT NULL AND td.published_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+            AND td.development_status='Released'
+        )
+      ORDER BY (SELECT MAX(e.selected_on) FROM editorial_picks e WHERE e.game_id=g.id AND e.selected_on<date('now')) ASC, random()
+      LIMIT 1
+      ON CONFLICT(selected_on) DO UPDATE SET game_id=excluded.game_id`).run();
+    ({results}=await history());
+    current=results.find(game=>game.selected_on===new Date().toISOString().slice(0,10));
+  }
+  const fallback = !current && preview ? await db.prepare(`${gameRows(true)} WHERE p.editorial_pick=1`).first<Game>() : null;
+  return {current:current??fallback,previous:results.filter(game=>game!==current)};
+}
+
+// A complimentary, clearly disclosed house promotion, not a paid campaign.
+// Do not create a listing or display an unapproved game simply to fill a slot.
+async function homepageHousePromotion(db:D1Database,preview:boolean){
+  if(preview)return null;
+  return db.prepare(`${gameRows(false)} WHERE ${visible(false)} AND d.development_status='Released'
+    AND d.website_verification_status='verified' AND lower(trim(g.title))='grepolis'
+    AND d.official_url IS NOT NULL ORDER BY g.slug LIMIT 1`).first<Game>();
 }
 
 export type RankedGame = Game & { total_votes: number; ranking_month?: string };
@@ -206,7 +236,7 @@ export async function rankingPageGames(db:D1Database,preview:boolean,params:URLS
 export async function homepageGames(db: D1Database, preview: boolean, _query: string, demoVotes = false) {
   const rows = gameRows(preview);
   const lifecycle = preview ? "COALESCE(d.development_status, CASE WHEN p.upcoming = 1 THEN 'Coming Soon' ELSE 'Released' END)" : "d.development_status";
-  const [editorial, released, comingSoon, recent, counts, members, ranked] = await Promise.all([
+  const [editorial, released, comingSoon, recent, counts, members, ranked, housePromotion] = await Promise.all([
     editorialGames(db, preview),
     db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} = 'Released' ORDER BY listing_date DESC, g.slug LIMIT 3`).all<Game>(),
     db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} IN ('Coming Soon', 'In Development', 'Alpha', 'Beta', 'Early Access') ORDER BY d.planned_release_date IS NULL, d.planned_release_date, g.slug LIMIT 10`).all<Game>(),
@@ -214,6 +244,7 @@ export async function homepageGames(db: D1Database, preview: boolean, _query: st
     db.prepare(`SELECT count(*) AS total, count(CASE WHEN ${lifecycle}='Released' THEN 1 END) AS released, count(CASE WHEN ${lifecycle} IN ('Coming Soon','In Development','Alpha','Beta','Early Access') THEN 1 END) AS upcoming FROM games g LEFT JOIN public_game_details d ON g.id=d.game_id ${preview ? "LEFT JOIN game_preview_details p ON g.id=p.game_id" : ""} WHERE ${visible(preview)}`).first<{total:number;released:number;upcoming:number}>(),
     preview ? db.prepare("SELECT count(*) AS n FROM accounts WHERE disabled_at IS NULL AND role IN ('player','developer')").first<{n:number}>() : null,
     rankedGames(db, preview, demoVotes, 5),
+    homepageHousePromotion(db,preview),
   ]);
-  return { ranked, demoVotes, pick: editorial.current, recent: recent.results, released: released.results, comingSoon: comingSoon.results, counts: counts ?? {total:0,released:0,upcoming:0}, members: members?.n ?? null };
+  return { ranked, demoVotes, pick: editorial.current, housePromotion, recent: recent.results, released: released.results, comingSoon: comingSoon.results, counts: counts ?? {total:0,released:0,upcoming:0}, members: members?.n ?? null };
 }

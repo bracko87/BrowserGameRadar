@@ -233,7 +233,7 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
       ${voteFeedback(voteStatus)}
       <div class="spotlight">
         <section id="game-of-the-day">
-          <div class="section-head"><h2>Game of the Day</h2><span class="tag">Editorial selection</span></div>
+          <div class="section-head"><h2>Game of the Day</h2><span class="tag">${games.pick?.selected_on&&!games.pick.kind?"Daily rotation":"Editorial selection"}</span></div>
           ${editorialCard(games.pick,voteEnabled)}
         </section>
         <section id="rankings">
@@ -263,7 +263,7 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
       <div class="wrap home-lower">
       <aside class="ad-slots" aria-label="Advertising placement previews">
         <div><p class="eyebrow">Advertisement</p><h3>Premium homepage banner</h3><p>Available advertising position. No active campaign.</p><a href="/advertise">Advertising information ${arrow}</a></div>
-        <div><p class="eyebrow">Sponsored placement</p><h3>Sponsored game placement</h3><p><a href="/advertise">Advertising information ${arrow}</a></p></div>
+        ${games.housePromotion ? `<div class="house-promotion"><p class="eyebrow">Sponsored placement · Complimentary promotion</p><div class="house-promotion-content">${(games.housePromotion.artwork||games.housePromotion.logo)?image(games.housePromotion,"house-promotion-art",games.housePromotion.artwork||games.housePromotion.logo):""}<div><h3>${escapeHtml(games.housePromotion.title)}</h3><p>${escapeHtml(games.housePromotion.short_description||games.housePromotion.description.slice(0,180))}</p><div class="actions"><a class="button secondary" href="${gameHref(games.housePromotion)}">View Game ${arrow}</a>${playLink(games.housePromotion)}</div></div></div></div>` : `<div><p class="eyebrow">Sponsored placement</p><h3>Sponsored game placement</h3><p><a href="/advertise">Advertising information ${arrow}</a></p></div>`}
       </aside>
       <section id="news">
         <div class="section-head"><h2>Latest Game News</h2><a href="/news">All news ${arrow}</a></div>

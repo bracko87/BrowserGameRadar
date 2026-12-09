@@ -72,3 +72,40 @@ test("owner-approved catalogue import, lifecycle and Coming Soon routes", { time
     await html("/games/not-a-game", 404);
   } finally { await worker.stop(); }
 });
+
+
+test("daily released game rotation and one complimentary Grepolis slot",{timeout:90000},async t=>{
+  const pilot=await localWorker(t);pilot.migrate();pilot.importCatalogue();
+  await pilot.withDatabase(async db=>{
+    await db.prepare("DELETE FROM editorial_picks").run();
+    for(const [id,title,slug] of [["rotation-grepolis","Grepolis","grepolis"],["rotation-other","Rotation other","rotation-other"],["rotation-suspended","Suspended fixture","rotation-suspended"]]){
+      await db.prepare("INSERT INTO games(id,title,slug) VALUES(?,?,?)").bind(id,title,slug).run();
+      await db.prepare("INSERT INTO public_game_details(game_id,description,official_url,development_status,listing_status,website_verification_status,published_at) VALUES(?,?,?,'Released',?,'verified','2026-01-01T00:00:00Z')").bind(id,"Isolated rotation fixture","https://example.invalid/"+slug,id==="rotation-suspended"?"suspended":"published").run();
+    }
+    await db.prepare("INSERT INTO editorial_picks(selected_on,game_id) VALUES(date('now','-3 days'),'owner-tennis-legacy')").run();
+  });
+  const worker=await pilot.startWorker();
+  const pick=async()=>{let id;await pilot.withDatabase(async db=>{id=(await db.prepare("SELECT game_id FROM editorial_picks WHERE selected_on=date('now')").first())?.game_id;});return id;};
+  const get=async()=>{const r=await worker.fetch("/");assert.equal(r.status,200);return r.text();};
+  const age=async n=>pilot.withDatabase(async db=>{await db.prepare("UPDATE editorial_picks SET selected_on=date('now',?) WHERE selected_on=date('now')").bind("-"+n+" days").run();});
+  try{
+    const homes=await Promise.all([get(),get(),get()]);
+    const first=await pick();assert.ok(["rotation-grepolis","rotation-other"].includes(first));
+    const section=html=>html.match(/<section id="game-of-the-day">[\s\S]*?<\/section>/)?.[0]??"";
+    assert.ok(homes.every(h=>section(h)===section(homes[0])));
+    assert.ok(homes[0].includes("Sponsored placement · Complimentary promotion"));
+    assert.match(homes[0],/Premium homepage banner[\s\S]*house-promotion[\s\S]*href="\/games\/grepolis"/);
+    await age(2);
+    await get();const second=await pick();assert.ok(["rotation-grepolis","rotation-other"].includes(second));assert.notEqual(first,second);
+    await age(1);
+    await get();assert.equal(await pick(),"owner-tennis-legacy");
+    // A selected game that is no longer released/published must disappear immediately.
+    await pilot.withDatabase(async db=>{await db.prepare("UPDATE public_game_details SET listing_status='suspended' WHERE game_id IN ('owner-tennis-legacy','rotation-grepolis')").run();});
+    const last=await get();assert.equal(await pick(),"rotation-other");assert.doesNotMatch(last,/Sponsored placement · Complimentary promotion/);
+    assert.match(last,/Sponsored game placement/);
+    await pilot.withDatabase(async db=>{
+      assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM game_vote_events").first()).n,0);
+      assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM advertising_requests").first()).n,0);
+    });
+  }finally{await worker.stop();}
+});
