@@ -26,6 +26,7 @@ test("public catalog interface and publication isolation", { timeout: 90000 }, a
     await db.prepare("INSERT INTO game_languages VALUES (?, ?, ?)").bind("test-02", "de", "German").run();
     await db.prepare("INSERT INTO editorial_picks VALUES (?, ?)").bind("2025-01-05", "test-01").run();
     await db.batch(ids.map(id=>db.prepare("INSERT INTO game_vote_totals(game_id,total_votes) VALUES (?,?)").bind("test-"+id,Number(id))));
+    await db.prepare("UPDATE public_game_details SET website_verification_status='verified' WHERE game_id LIKE 'test-%' AND game_id<>'test-03'").run();
     await db.prepare("INSERT INTO game_vote_totals(game_id,demo_only,total_votes) VALUES ('test-01',1,999999)").run();
   });
   const worker = await pilot.startWorker();
@@ -62,14 +63,15 @@ test("public catalog interface and publication isolation", { timeout: 90000 }, a
     const firstRank=await html("/rankings?period=all-time");
     const secondRank=await html("/rankings?period=all-time&page=2");
     assert.equal((firstRank.match(/class="home-game-banner"/g)??[]).length,15);
-    assert.equal((secondRank.match(/class="home-game-banner"/g)??[]).length,12);
+    assert.equal((secondRank.match(/class="home-game-banner"/g)??[]).length,10);
     assert.match(firstRank,/15 games per page/);
     assert.match(firstRank,/Next page/);
     assert.doesNotMatch(secondRank,/Next page/);
     assert.ok(firstRank.indexOf("Orbit Test 27")<firstRank.indexOf("Orbit Test 26"));
     assert.doesNotMatch(firstRank,/Orbit Test 28|Orbit Test 01|999,999 votes/);
+    assert.doesNotMatch(secondRank,/Orbit Test 02|Orbit Test 03/);
     const sportRank=await html("/rankings?period=category&category=strategy");
-    assert.equal((sportRank.match(/class="home-game-banner"/g)??[]).length,2);
+    assert.equal((sportRank.match(/class="home-game-banner"/g)??[]).length,1);
     assert.doesNotMatch(await html("/new-games"),/aria-label="Game discovery"/);
     assert.doesNotMatch(await html("/coming-soon"),/aria-label="Game discovery"/);
     assert.match(await html("/categories"), /href="\/categories\/strategy"/);
