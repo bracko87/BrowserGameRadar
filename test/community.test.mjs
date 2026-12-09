@@ -314,7 +314,12 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.doesNotMatch(await text(get("/account/following",reader)),/Community test game/);
  // Community recommendations are moderated, but cannot confer ownership, even if an admin
  // sends a forged grant_existing field. The submission editor must preserve the relationship.
+ await pilot.withDatabase(async db=>{await db.prepare("UPDATE accounts SET role='player' WHERE email='reader@example.com'").run();});
+ const playerForm=await text(get("/developer/submit",reader));
+ assert.match(playerForm,/Player \/ community member/);
+ assert.doesNotMatch(playerForm,/<option value="owner">/);
  const fanFields={...fields,title:"Community recommendation fixture",official_url:"https://community-recommendation.example.com/",status:"Released",submission_role:"community"};
+ assert.equal((await post("/developer/submit",{...fanFields,submission_role:"owner"},reader)).status,400);
  assert.equal((await post("/developer/submit",{...fanFields,permission:"no"},reader)).status,400);
  assert.equal((await post("/developer/submit",fanFields,reader)).status,201);
  const fanQueue=await text(get("/review-admin?status=pending",admin));
@@ -333,6 +338,13 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.equal((await post("/developer/news?game=community-recommendation-fixture",{title:"Unauthorized",body:"Not developer"},reader)).status,403);
  assert.match(await text(get("/developer/games",reader)),/Community recommendation fixture/);
  await pilot.withDatabase(async db=>{assert.equal((await db.prepare("SELECT count(*) AS n FROM game_owners o JOIN games g ON g.id=o.game_id WHERE g.slug='community-recommendation-fixture'").first()).n,0);});
+ const duplicateFields={...fanFields,title:"Community duplicate fixture"};
+ assert.equal((await post("/developer/submit",duplicateFields,reader)).status,201);
+ let duplicateId;
+ await pilot.withDatabase(async db=>{duplicateId=(await db.prepare("SELECT id FROM game_submissions WHERE title=?").bind(duplicateFields.title).first()).id;});
+ assert.equal((await post("/review-admin",{id:duplicateId,action:"publish",confirm:"yes",grant_existing:"yes",subject:"Duplicate",reply:"Should not publish."},admin)).status,409);
+ assert.equal((await get("/games/community-duplicate-fixture")).status,404);
+ await pilot.withDatabase(async db=>{await db.prepare("UPDATE accounts SET role='developer' WHERE email='reader@example.com'").run();});
  const out=await post("/logout",{},developer);
  assert.equal(out.status,303);assert.match(out.headers.get("set-cookie"),/Max-Age=0/);
  assert.equal((await get("/account",developer)).status,303);

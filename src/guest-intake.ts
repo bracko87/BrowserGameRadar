@@ -99,5 +99,5 @@ export async function sendDecision(db:D1Database,config:GuestConfig,id:string) {
 }
 // Older email links are obsolete; they must never mutate or verify guest identities.
 export async function verifyGuest(_request:Request,_db:D1Database,_config:GuestConfig) {
- return guestPage("No email verification required","Thank you for submitting your game. Our administrator will review it and contact you by email if needed.");
+ return guestPage("No email verification required","Thank you for submitting a game. Our administrator will review it and contact you by email if needed.");
 }

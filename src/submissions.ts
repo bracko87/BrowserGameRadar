@@ -143,7 +143,7 @@ export function validateSubmission(form: URLSearchParams, hosted = false) {
     screenshots: [link("screenshot_1"),link("screenshot_2"),link("screenshot_3")].filter(Boolean),
     permission: true,
     submissionRole,
-    submissionTermsVersion: "2026-12-09",
+    submissionTermsVersion: form.has("submission_role")?"2026-12-09":undefined,
   };
   return { title, developer, email, details };
 }
