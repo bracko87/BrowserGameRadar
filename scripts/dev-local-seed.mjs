@@ -8,6 +8,7 @@ export function demoSeedSql(){
  // Remove only the preinstalled fictional moderation request and ownership fixture.
  statements.push("DELETE FROM game_submissions WHERE id='dev-demo-pending-submission' AND submitted_by_account_id='dev-demo-developer' AND NOT EXISTS(SELECT 1 FROM submission_publications WHERE submission_id=game_submissions.id)");
  statements.push("DELETE FROM game_owners WHERE game_id='owner-airlinerra' AND account_id='dev-demo-partner' AND verification_note='Synthetic local partnership test ownership' AND EXISTS(SELECT 1 FROM public_game_details WHERE game_id='owner-airlinerra' AND listing_status='suspended')");
+ statements.push("DELETE FROM game_vote_events WHERE demo_only=1 AND EXISTS(SELECT 1 FROM public_game_details d WHERE d.game_id=game_vote_events.game_id AND d.listing_status='suspended')");
  statements.push("DELETE FROM game_vote_totals WHERE demo_only=1 AND EXISTS(SELECT 1 FROM public_game_details d WHERE d.game_id=game_vote_totals.game_id AND d.listing_status='suspended')");
  const users=[["dev-demo-developer","demo-developer@example.com","Demo Developer","developer","demo-developer"],["dev-demo-player","demo-player@example.com","Demo Player","player","demo-player"],["dev-demo-partner","demo-partner@example.com","Demo Partner","developer","demo-partner"]];
  for(const [id,email,name,role,username] of users){
