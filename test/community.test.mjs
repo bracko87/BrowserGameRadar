@@ -40,8 +40,11 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  }
  await pilot.withDatabase(async db=>{
   await db.prepare("INSERT OR REPLACE INTO game_vote_totals(game_id,demo_only,total_votes) VALUES ('owner-tennis-legacy',1,842),('owner-airlinerra',1,1005)").run();
+  await db.prepare("INSERT OR IGNORE INTO editorial_picks(selected_on,game_id) VALUES(date('now'),'owner-tennis-legacy')").run();
  });
  const home=await text(get("/"));
+ assert.match(home.match(/<section id="game-of-the-day">[\s\S]*?<\/section>/)?.[0]??"",/<div class="actions">[\s\S]*?Play Now[\s\S]*?View Game[\s\S]*?href="\/vote\/tennis-legacy-rise-to-glory"/);
+
  const ranking=home.match(/<section id="rankings">[\s\S]*?<\/section>/)?.[0]??"";
  assert.match(ranking,/class="banner-vote[^"]*" href="\/vote\/tennis-legacy-rise-to-glory"/);
  assert.match(home.match(/<section id="recent">[\s\S]*?<\/section>/)?.[0]??"",/class="banner-vote[^"]*" href="\/vote\//);
