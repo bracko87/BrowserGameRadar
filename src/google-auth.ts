@@ -1,5 +1,5 @@
 // Authorization code flow. Secrets, tokens and PKCE verifier remain on the backend.
-import { hostedMessage, communityLimit, voteNext, field, type HostedAccount } from "./hosted-accounts";
+import { hostedMessage, communityLimit, voteNext, field, userSession, type HostedAccount } from "./hosted-accounts";
 import { receiptDigest, readForm } from "./submissions";
 import { page, escapeHtml } from "./pages";
 export type GoogleEnv={BGR_GOOGLE_CLIENT_ID?:string;BGR_GOOGLE_CLIENT_SECRET?:string};
@@ -76,7 +76,10 @@ export async function googleRoute(request:Request,db:D1Database,env:GoogleEnv,ac
   }
   if(!a||!valid(a,email))return failure("This Google identity could not be connected. Use your existing sign-in.",403);
   const session=random(32),t=now();
-  const result=await db.batch([db.prepare("DELETE FROM account_sessions WHERE expires_at<=?").bind(t),db.prepare("INSERT INTO account_sessions(token_hash,account_id,expires_at,created_at) SELECT ?,id,?,? FROM accounts WHERE id=? AND email=? AND email_verified_at IS NOT NULL AND disabled_at IS NULL AND role IN ('player','developer')").bind(await receiptDigest(session),t+86400,t,a.id,email)]);
+  const previous=userSession(request),steps=[db.prepare("DELETE FROM account_sessions WHERE expires_at<=?").bind(t)];
+  if(previous)steps.push(db.prepare("DELETE FROM account_sessions WHERE token_hash=?").bind(await receiptDigest(previous)));
+  steps.push(db.prepare("INSERT INTO account_sessions(token_hash,account_id,expires_at,created_at) SELECT ?,id,?,? FROM accounts WHERE id=? AND email=? AND email_verified_at IS NOT NULL AND disabled_at IS NULL AND role IN ('player','developer')").bind(await receiptDigest(session),t+86400,t,a.id,email));
+  const result=await db.batch(steps);
   if(!result.at(-1)?.meta.changes)return failure();
   // Same-origin document makes the Strict session cookie available on next navigation.
   const next=flow.next_path==="/account/settings"?flow.next_path:voteNext(flow.next_path)||"/account";

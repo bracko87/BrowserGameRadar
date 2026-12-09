@@ -252,3 +252,5 @@ Migration 0025 adds optional private profile fields and avatar; overview cards c
 
 ### Google authentication (2026-12-09)
 Migration 0026 adds stable Google identities and one-time OAuth state. Google buttons are enabled only with canonical-origin backend credentials BGR_GOOGLE_CLIENT_ID and BGR_GOOGLE_CLIENT_SECRET. Create a Google Cloud web OAuth client for https://www.browsergameradar.com/auth/google/callback; configure consent screen and store both values as Cloudflare Worker secrets. Google code exchange, PKCE, one-time state and verified email; Gmail can reuse existing verified account; other existing emails require explicit link from Settings. No access tokens stored, no administrator privileges. No deployment or live provider test performed.
+
+Account sidebar now also appears on submission, news, partnerships and advertising member screens. Synthetic OAuth integration tests cover registration, verified Gmail account reuse, session creation, replay and unverified identity rejection; tests need to run locally before release. Optional profile image is private, limited to 512 KiB, and can be removed.

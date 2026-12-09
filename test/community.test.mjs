@@ -405,3 +405,46 @@ test("hosted registration, moderated owner rights, edits, news, following and no
   assert.equal(row.contact_email,"developer@example.com");assert.equal(row.public_guest,0);assert.equal(row.status,"pending_review");assert.ok(row.submitted_by_account_id&&row.decision_sent_at);
  });
 });
+
+test("Google registration, existing account synchronization, and replay protection (synthetic provider)",{timeout:180000},async t=>{
+ const pilot=await localWorker(t);pilot.migrate();pilot.importCatalogue();
+ await pilot.withDatabase(async db=>{
+  for(const [id,email] of [["google-existing-fixture","existing-google@gmail.com"],["google-external-fixture","external@example.com"]]){
+   await db.prepare("INSERT INTO accounts(id,email,display_name,role,password_salt,password_hash,password_iterations,email_verified_at) VALUES (?,?,?,'developer',?,?,600000,?)").bind(id,email,"Existing Radar name","a".repeat(32),"b".repeat(64),new Date().toISOString()).run();
+  }
+  await db.prepare("INSERT INTO game_follows(account_id,game_id,created_at) VALUES (?,?,?)").bind("google-existing-fixture","owner-tennis-legacy",new Date().toISOString()).run();
+ });
+ const worker=await pilot.startWorker(false,false,false,"disabled","test/support/community-backend-worker.ts");
+ try{
+ const origin="https://www.browsergameradar.com",backend="http://127.0.0.1:"+worker.port,key="a".repeat(64),password="b".repeat(48);
+ const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password},(url,options)=>{const u=new URL(url);return fetch(backend+u.pathname+u.search,options);},undefined,true);
+ const get=(path,cookie="")=>gateway(new Request(origin+path,{headers:{cookie}}));
+ const post=(path,form,cookie="")=>gateway(new Request(origin+path,{method:"POST",headers:{origin,cookie},body:new URLSearchParams(form)}));
+ assert.match(await (await get("/login")).text(),/Continue with Google/);assert.match(await (await get("/register")).text(),/Continue with Google/);
+ async function flow(code,form={},cookie=""){
+  const start=await post("/auth/google/start",form,cookie);assert.equal(start.status,303,await start.text());
+  const u=new URL(start.headers.get("location"));assert.equal(u.origin,"https://accounts.google.com");assert.equal(u.searchParams.get("code_challenge_method"),"S256");assert.equal(u.searchParams.get("redirect_uri"),origin+"/auth/google/callback");
+  const state=u.searchParams.get("state"),stateCookie=start.headers.get("set-cookie").split(";")[0],path="/auth/google/callback?state="+state+"&code="+code;
+  assert.equal((await get(path)).status,400);
+  const response=await get(path,stateCookie);
+  return {response,path,stateCookie};
+ }
+ const first=await flow("google-new");assert.equal(first.response.status,200,await first.response.text());
+ const session=first.response.headers.getSetCookie().find(v=>v.startsWith("__Host-bgr-user=")).split(";")[0];
+ assert.match(await (await get("/account/settings",session)).text(),/new-google@gmail\.com/);
+ assert.equal((await get(first.path,first.stateCookie)).status,400);
+ assert.equal((await flow("google-new")).response.status,200);
+ const existing=await flow("google-existing");assert.equal(existing.response.status,200);
+ const existingCookie=existing.response.headers.getSetCookie().find(v=>v.startsWith("__Host-bgr-user=")).split(";")[0];
+ const settings=await (await get("/account/settings",existingCookie)).text();assert.match(settings,/Existing Radar name/);assert.match(settings,/Google connected/);
+ assert.match(await (await get("/account/following",existingCookie)).text(),/Tennis Legacy/);
+ assert.equal((await flow("google-external")).response.status,403);
+ assert.equal((await flow("google-unverified")).response.status,400);
+ await pilot.withDatabase(async db=>{
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE email='new-google@gmail.com'").first()).n,1);
+  assert.equal((await db.prepare("SELECT account_id FROM google_identities WHERE subject='existing-sub'").first()).account_id,"google-existing-fixture");
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM google_identities").first()).n,2);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE role='admin'").first()).n,0);
+ });
+ }finally{await worker.stop();}
+});

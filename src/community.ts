@@ -21,6 +21,13 @@ const button=(text:string)=>'<button class="button primary" type="submit">'+text
 const hidden=(name:string,value:string)=>'<input type="hidden" name="'+name+'" value="'+esc(value)+'">';
 const menu='<nav class="community-nav" aria-label="My Game Radar"><a href="/account">Overview</a><a href="/developer/games">My games</a><a href="/developer/submit">Submit game</a><a href="/account/following">Following</a><a href="/account/likes">Liked games</a><a href="/account/notifications">Notifications</a><a href="/news/submit">My news</a><a href="/cross-promotion/manage">Partnerships</a><a href="/advertise/request">Advertising</a><a href="/account/settings">Settings</a></nav>';
 function view(title:string,html:string,status=200){return hostedView(title,'<div class="workspace">'+menu+'<div class="workspace-body">'+html+'</div></div>',status);}
+// Give member-specific forms the same sidebar and card workspace as the dashboard.
+async function memberWorkspace(response:Response){
+ if(!response.headers.get("content-type")?.startsWith("text/html"))return response;
+ const html=await response.text();
+ const wrapped=html.replace(/(<main id="main" tabindex="-1"><div class="wrap interior">\s*<h1>[^<]*<\/h1>)([\s\S]*?)(<\/div>\s*<\/main>)/,(_,heading,content,end)=>heading+'<div class="workspace">'+menu+'<div class="workspace-body">'+content+'</div></div>'+end);
+ return new Response(wrapped,{status:response.status,headers:response.headers});
+}
 function fail(message:string,status=400){return view("Game Radar",'<p role="alert">'+esc(message)+'</p>',status);}
 function safeLink(value:string){
  if(!value)return "";
@@ -123,19 +130,19 @@ export async function communityRoute(request:Request,db:D1Database,account:Hoste
   if(path==="/developer/games")return myGames(db,account);
   if(path==="/developer/submit"){
    if(!["developer","player"].includes(account.role))return fail("Verified member account required.",403);
-   return request.method==="GET"?submissionPage(true,true,true,true,true,account.role==="player"):receiveSubmission(request,db,account,true,config);
+   return request.method==="GET"?memberWorkspace(submissionPage(true,true,true,true,true,account.role==="player")):receiveSubmission(request,db,account,true,config);
   }
   if(path==="/developer/edit")return editGame(db,account,request);
-  if(path==="/developer/news"||path==="/news/submit")return await newsMember(request,db,account,path==="/developer/news");
-  if(path==="/cross-promotion/manage"||path==="/cross-promotion/apply")return await promotionMember(db,account,request,config);
-  if(path==="/advertise/request")return await advertisingMember(db,account,request);
+  if(path==="/developer/news"||path==="/news/submit")return memberWorkspace(await newsMember(request,db,account,path==="/developer/news"));
+  if(path==="/cross-promotion/manage"||path==="/cross-promotion/apply")return memberWorkspace(await promotionMember(db,account,request,config));
+  if(path==="/advertise/request")return memberWorkspace(await advertisingMember(db,account,request));
   if(path==="/account/following"||path==="/account/likes")return savedGames(db,account,path.endsWith("likes")?"likes":"following");
   if(path==="/account/notifications")return notifications(db,account,request);
   if(path==="/account/avatar"){
    if(request.method!=="GET")return new Response(null,{status:405});
    const image=await db.prepare("SELECT avatar_mime,avatar_data FROM account_profiles WHERE account_id=? AND avatar_data IS NOT NULL").bind(account.id).first<{avatar_mime:string;avatar_data:number[]|ArrayBuffer}>();
    if(!image||!["image/png","image/jpeg","image/webp"].includes(image.avatar_mime))return new Response(null,{status:404});
-   return new Response(image.avatar_data instanceof ArrayBuffer?image.avatar_data:new Uint8Array(image.avatar_data),{headers:{"Content-Type":image.avatar_mime,"Cache-Control":"private, no-store"}});
+   return new Response(Array.isArray(image.avatar_data)?Uint8Array.from(image.avatar_data):new Uint8Array(image.avatar_data),{headers:{"Content-Type":image.avatar_mime,"Cache-Control":"private, no-store"}});
   }
   if(path==="/account/settings"){
    const p=await privateProfile(db,account.id);

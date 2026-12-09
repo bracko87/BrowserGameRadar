@@ -77,6 +77,7 @@ test("homepage, navigation and local catalog", async (t) => {
     const privacy = await worker.fetch("/privacy");
     assert.equal(privacy.status, 200);
     const notice = await privacy.text();
+    assert.doesNotMatch(notice,/Horst-Embacher-Allee/);assert.match(notice,/Aleksandar Levnajic/);assert.match(notice,/href="\/impressum"/);
     assert.match(notice, /Optional visitor statistics: with your consent/);
     assert.match(notice, /official-game link selections are also counted once per browser, per game, per UTC day/);
     assert.match(notice, /Refusing does not affect access or voting/);
