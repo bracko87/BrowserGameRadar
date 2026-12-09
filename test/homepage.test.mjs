@@ -66,9 +66,17 @@ test("homepage, navigation and local catalog", async (t) => {
       if (url.hash) assert.ok(html.includes('id="' + url.hash.slice(1) + '"'), href);
       assert.equal((await worker.fetch(url.pathname + url.search)).status, 200, href);
     }
-    for (const path of ["/login", "/register", "/privacy", "/impressum", "/terms", "/submit", "/contact"]) {
+    for (const path of ["/login", "/register", "/impressum", "/terms", "/submit", "/contact"]) {
       assert.match(await (await worker.fetch(path)).text(), /Development placeholder/);
     }
+    const privacy = await worker.fetch("/privacy");
+    assert.equal(privacy.status, 200);
+    const notice = await privacy.text();
+    assert.match(notice, /Optional visitor statistics: with your consent/);
+    assert.match(notice, /official-game link selections are also counted once per browser, per game, per UTC day/);
+    assert.match(notice, /Refusing does not affect access or voting/);
+    assert.match(notice, /withdraw consent/);
+    assert.match(notice, /complete reviewed privacy notice before public launch/);
 
     const searched = await (await worker.fetch("/games?q=TRAIN+YOUR+PLAYER")).text();
     assert.match(searched, /Tennis Legacy/);
