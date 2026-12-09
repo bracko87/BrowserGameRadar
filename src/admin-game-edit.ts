@@ -39,6 +39,28 @@ export async function adminEditGame(request:Request,db:D1Database){
  if(!game)return screen("Game not found","<p>This published listing is unavailable.</p>",404);
  const [categories,details]=await Promise.all([listCategories(db),profileDetails(db,false,game)]);
  const originalDate=game.listing_date.slice(0,10),listingDate=game.corrected_listing_date??originalDate,today=new Date().toISOString().slice(0,10);
+ const validateDate=(value:string)=>{
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||value<"0001-01-01"||value>today||!Number.isFinite(Date.parse(value+"T00:00:00Z"))||new Date(value+"T00:00:00Z").toISOString().slice(0,10)!==value)throw new InvalidSubmission("Enter a valid listing date no later than today (UTC).");
+  return value;
+ };
+ // Dedicated save does not revalidate or rewrite unrelated game data.
+ const datePath=editPath(slug)+"&edit=listing-date";
+ if(request.method==="POST"&&params.get("edit")==="listing-date"){
+  if(request.headers.get("origin")!==new URL(request.url).origin)return screen("Request blocked","<p>Use the administrator edit form.</p>",403);
+  try{
+   const {form,media:uploads}=await submissionInput(request);
+   if(uploads.length)throw new InvalidSubmission("Only the listing date can be changed with this form.");
+   const proposed=validateDate(field(form,"listing_date",10));
+   const previous=field(form,"previous_listing_date",10);
+   const reason=field(form,"listing_date_reason",500);
+   if(previous!==listingDate)throw new InvalidSubmission("The listing date has changed since you opened this page. Reload the editor and try again.");
+   if(proposed!==listingDate){
+    const result=await db.prepare("INSERT INTO listing_date_corrections(game_id,previous_date,corrected_date,reason) SELECT ?,?,?,? WHERE COALESCE((SELECT corrected_date FROM listing_date_corrections WHERE game_id=? ORDER BY id DESC LIMIT 1),?)=?").bind(game.id,listingDate,proposed,reason,game.id,originalDate,listingDate).run();
+    if(result.meta.changes!==1)throw new InvalidSubmission("The listing date changed concurrently. Reload the editor.");
+   }
+   return new Response(null,{status:303,headers:{Location:editPath(slug)+"&date_saved=1"}});
+  }catch(e){return screen("Listing date not saved",'<p role="alert">'+esc(e instanceof InvalidSubmission?e.message:"The listing date could not be saved. Check the listing before retrying.")+'</p><p><a href="'+editPath(slug)+'">Return to editor</a></p>',e instanceof InvalidSubmission?400:503);}
+ }
  const media=existingMedia(game),screenshots=Array.isArray(media.screenshots)?media.screenshots:[];
  const current={logo:game.logo,cover:game.artwork,screenshot_1:screenshots[0]??null,screenshot_2:screenshots[1]??null,screenshot_3:screenshots[2]??null};
  if(request.method==="GET"){
@@ -47,6 +69,9 @@ export async function adminEditGame(request:Request,db:D1Database){
   const category=game.primary_category??details.categories[0]?.slug??"";
   const history=await db.prepare("SELECT previous_date,corrected_date,reason,changed_at FROM listing_date_corrections WHERE game_id=? ORDER BY id DESC LIMIT 10").bind(game.id).all<{previous_date:string;corrected_date:string;reason:string;changed_at:string}>();
   return screen("Edit "+game.title,(params.get("saved")==="1"?'<p role="status" class="card info-panel">Game changes saved successfully. <a href="'+publicPath(slug)+'">View updated game</a>.</p>':'')+
+   (params.get("date_saved")==="1"?'<p role="status" class="card info-panel">Listing date saved successfully: <strong>'+esc(listingDate)+'</strong>. <a href="'+publicPath(slug)+'">View updated game</a>.</p>':"")+
+   '<form method="post" action="'+datePath.replaceAll("&","&amp;")+'" class="card info-panel submission-preview" id="listing-date-form"><h2>Directory publication date</h2><p>Current public listing date: <strong>'+esc(listingDate)+'</strong> · Original recorded publication: '+esc(originalDate)+'. Correct inaccurate listing history here. The original timestamp, vote eligibility and chronological ordering are preserved.</p><input type="hidden" name="previous_listing_date" value="'+esc(listingDate)+'"><label>Listing date<input type="date" name="listing_date" min="0001-01-01" max="'+today+'" value="'+esc(listingDate)+'" required></label>'+input("Reason for correction","listing_date_reason","",500,true)+'<p><button class="button primary" type="submit">Save listing date</button></p></form>'+
+   (history.results.length?'<details><summary>Listing date correction history (latest 10)</summary><ul>'+history.results.map(h=>'<li>'+esc(h.previous_date)+' → '+esc(h.corrected_date)+' · '+esc(h.changed_at)+' · '+esc(h.reason)+'</li>').join("")+'</ul></details>':"")+
    '<p>Changes are published immediately when saved. The original submission, game address, ownership and votes are preserved.</p><form method="post" enctype="multipart/form-data" action="'+editPath(slug)+'" class="card info-panel submission-preview" id="owner-edit-form">'+
    '<h2>Game information</h2>'+input("Game title","title",game.title,120,true)+input("Developer / studio","developer",game.developer??"",120)+
    area("Short description","short_description",game.short_description??"",300)+area("Full description","description",game.description,5000,true)+
@@ -56,8 +81,6 @@ export async function adminEditGame(request:Request,db:D1Database){
    '<label>Business model<select name="model">'+models.map(m=>option(m,m||"Not specified",m===(game.business_model??""))).join("")+'</select></label>'+
    '<label>Release status<select name="status" required>'+submissionStatuses.map(s=>option(s,s,s===game.development_status)).join("")+'</select></label>'+
    input("Release date or expected period","release_period",game.release_period??game.planned_release_date??"",100)+
-   '<h2>Directory publication date</h2><p>Original recorded publication: <strong>'+esc(originalDate)+'</strong>. Correct this date only if the listing history is inaccurate. The original timestamp, vote eligibility and newest-game ordering remain unchanged. Corrections are labelled publicly.</p><label>Listing date<input type="date" name="listing_date" min="0001-01-01" max="'+today+'" value="'+esc(listingDate)+'" required></label>'+input("Reason for correction (required if date changes)","listing_date_reason","",500)+
-   (history.results.length?'<details><summary>Listing date correction history (latest 10)</summary><ul>'+history.results.map(h=>'<li>'+esc(h.previous_date)+' → '+esc(h.corrected_date)+' · '+esc(h.changed_at)+' · '+esc(h.reason)+'</li>').join("")+'</ul></details>':"")+
    '<h2>Links</h2>'+input("Official website","official_url",game.official_url??"",1000,false,"url")+check("verify_link","yes","I verified the official destination (required when changing it).")+
    input("Store page","store_url",media.storeUrl??"",1000,false,"url")+input("Video / trailer URL","video_url",media.videoUrl??"",1000,false,"url")+
    '<h2>Images</h2><p>Existing images stay unchanged unless you select a replacement or explicitly remove them. A replacement automatically replaces the current image; no removal checkbox is needed. PNG, JPEG or WebP, max. 5 MB each. Cover: recommended 1600 × 700 px (16:7).</p><div class="admin-edit-images">'+slots.map(slot=>'<fieldset><legend>'+labels[slot]+'</legend>'+preview(current[slot])+input("Replacement image URL (optional)",slot+"_url","",1000,false,"url")+'<label>Upload replacement<input type="file" name="upload_'+slot+'" accept="image/png,image/jpeg,image/webp"></label>'+check("remove_"+slot,"yes","Remove current image")+'</fieldset>').join("")+'</div>'+
@@ -67,8 +90,7 @@ export async function adminEditGame(request:Request,db:D1Database){
  if(request.headers.get("origin")!==new URL(request.url).origin)return screen("Request blocked","<p>Use the administrator edit form.</p>",403);
  try{
   const {form,media:uploads}=await submissionInput(request);
-  const proposedDate=form.has("listing_date")?field(form,"listing_date",10):listingDate;
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(proposedDate)||proposedDate<"0001-01-01"||proposedDate>today||!Number.isFinite(Date.parse(proposedDate+"T00:00:00Z"))||new Date(proposedDate+"T00:00:00Z").toISOString().slice(0,10)!==proposedDate)throw new InvalidSubmission("Enter a valid listing date no later than today (UTC).");
+  const proposedDate=validateDate(form.has("listing_date")?field(form,"listing_date",10):listingDate);
   const correctionReason=field(form,"listing_date_reason",500,proposedDate!==listingDate);
   const title=field(form,"title",120),developer=field(form,"developer",120,false),short=field(form,"short_description",300,false),description=field(form,"description",5000);
   const status=field(form,"status",40),period=field(form,"release_period",100,false),model=field(form,"model",80,false);

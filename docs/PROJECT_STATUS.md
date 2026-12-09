@@ -260,3 +260,6 @@ ProPeloton Manager occupies the first homepage promotional slot, preserving Grep
 
 ### Local release-test stabilization (2026-12-09)
 Windows full-suite output showed multiple isolated Wrangler migration invocations killed by the shared 45-second timeout. Run the application test files sequentially to limit competing local Workerd processes; increase the per-command timeout to 120 seconds without skipping failures or migrations. Update the stale catalogue assertion to verify the two actual disclosed promotional slots, their links and Grepolis removal on suspension. Full local retest required. No deployment or production changes.
+
+### Independent listing-date save (2026-12-09)
+The listing-date editor now has its own form and Save listing date action with required reason, no unrelated validation or catalogue writes, a persisted-date confirmation, and stale/concurrent edit protection. Original publication timestamp and chronological ordering stay intact; public dates are explicitly labelled corrected. Existing combined-save compatibility retained. Google sign-in displays an unavailable notice until both Worker secrets are configured. Integration assertions added; not executed here, no production deployment.

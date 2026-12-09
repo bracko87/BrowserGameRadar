@@ -328,6 +328,16 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(await text(get(adminEdit,admin)),/Correct verified fixture listing date/);
  await pilot.withDatabase(async db=>{const row=await db.prepare("SELECT published_at FROM public_game_details WHERE game_id=?").bind("owner-airlinerra").first();assert.equal(row.published_at,"2026-12-06T00:00:00Z");assert.equal((await db.prepare("SELECT count(*) AS n FROM listing_date_corrections WHERE game_id=?").bind("owner-airlinerra").first()).n,1);});
  changes.delete("listing_date");changes.delete("listing_date_reason");
+ const dateEdit=adminEdit+"&edit=listing-date",dateFields={listing_date:"2026-11-21",previous_listing_date:"2026-11-20",listing_date_reason:"Verified second fixture correction"};
+ assert.match(await text(get(adminEdit,admin)),/id="listing-date-form"[\s\S]*Save listing date/);
+ assert.equal((await post(dateEdit,dateFields,reader)).status,401);
+ assert.equal((await post(dateEdit,dateFields,admin,"https://other.invalid")).status,403);
+ assert.equal((await post(dateEdit,{...dateFields,listing_date_reason:""},admin)).status,400);
+ const dateSaved=await post(dateEdit,dateFields,admin);assert.equal(dateSaved.status,303,await dateSaved.text());
+ assert.match(await text(get(dateSaved.headers.get("location"),admin)),/Listing date saved successfully: <strong>2026-11-21/);
+ assert.match(await text(get("/games/airlinerra")) ,/Listing date \(corrected\)<\/dt><dd>2026-11-21/);
+ assert.match(await text(get("/games?q=Airlinerra")),/Listed \(corrected\) <time datetime="2026-11-21">/);
+ assert.equal((await post(dateEdit,dateFields,admin)).status,400);
  const adminMedia=edited.match(/src="(\/review-media\/[a-f0-9-]{36})"/)[1];
  assert.equal((await get(adminMedia)).headers.get("content-type"),"image/png");
  changes.delete("upload_cover");
