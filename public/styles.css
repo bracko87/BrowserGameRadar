@@ -519,3 +519,24 @@ p { overflow-wrap: anywhere; }
 .sponsor-main h3,.sponsor-main h2{color:#142532}
 .sponsor-main p{color:#304758}
 @media(max-width:600px){.sponsor-art-box{min-height:145px}.sponsor-main .actions{gap:8px}}
+
+/* Owner-requested homepage promotion banners and news previews. */
+.ad-slots>.sponsor-art-box:has(.full-promotion-banner){padding:0;display:block;min-height:0;aspect-ratio:16/7;overflow:hidden}
+.full-promotion-banner{position:relative;width:100%;height:100%;isolation:isolate;overflow:hidden}
+.full-promotion-banner>.sponsor-background{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:1;z-index:0;pointer-events:none}
+.full-promotion-banner .sponsor-main{position:absolute;bottom:0;left:0;padding:12px;width:100%;box-sizing:border-box;z-index:1}
+.full-promotion-banner .actions{margin:0;justify-content:flex-end;gap:8px}
+.home-news-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+.home-news-grid>.empty{grid-column:1/-1}
+.news-preview{display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:0}
+.news-entry .news-image{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:16/7;object-fit:cover;border-radius:6px;max-height:420px}
+.news-preview .news-image{border-radius:0;flex:none}
+.news-card-content{min-width:0}
+.news-preview .news-card-content{display:flex;flex:1;flex-direction:column;padding:14px;min-width:0}
+.news-preview .community-copy{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;white-space:normal}
+.news-preview .news-read-more{margin-top:auto;align-self:flex-end;padding-top:12px;font-weight:700}
+.ranking-vote-stack{display:flex;flex-direction:column;align-items:center;gap:3px;flex:none}
+.ranking-vote-stack form{margin:0}
+.ranking-vote-stack .banner-votes{line-height:1.15}
+@media(max-width:900px){.home-news-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.home-news-grid{grid-template-columns:1fr}.full-promotion-banner .sponsor-main{padding:7px}.full-promotion-banner .actions{gap:5px}}

@@ -170,7 +170,7 @@ export function homeGameBanners(games: Game[], categories: Category[], ranked = 
     const votes = ranked ? (game as RankedGame).total_votes : null;
     return `<li><div class="home-game-banner">
       ${image(game, "banner-art")}
-      <div class="banner-copy"><a class="banner-title" href="${gameHref(game)}" title="${escapeHtml(game.title)}">${escapeHtml(game.title)}</a><div class="banner-meta"><small class="banner-category">${escapeHtml(category)}${ranked && (game as RankedGame).ranking_month ? " · "+escapeHtml((game as RankedGame).ranking_month!) : ""}</small>${votes === null ? "" : `<small class="banner-votes">${new Intl.NumberFormat(english.tag).format(votes)} ${votes===1?"vote":"votes"}</small>`}${voteEnabled ? voteControl(game,true,back) : ""}</div></div>
+      <div class="banner-copy"><a class="banner-title" href="${gameHref(game)}" title="${escapeHtml(game.title)}">${escapeHtml(game.title)}</a><div class="banner-meta"><small class="banner-category">${escapeHtml(category)}${ranked && (game as RankedGame).ranking_month ? " · "+escapeHtml((game as RankedGame).ranking_month!) : ""}</small>${ranked&&voteEnabled?`<div class="ranking-vote-stack">${voteControl(game,true,back)}<small class="banner-votes">${new Intl.NumberFormat(english.tag).format(votes??0)} ${votes===1?"vote":"votes"}</small></div>`:`${votes === null ? "" : `<small class="banner-votes">${new Intl.NumberFormat(english.tag).format(votes)} ${votes===1?"vote":"votes"}</small>`}${voteEnabled ? voteControl(game,true,back) : ""}`}</div></div>
     </div></li>`;
   }).join("")}</${tag}>`;
 }
@@ -212,10 +212,11 @@ function news(heading: "h2" | "h3") {
 }
 
 // House placements are disclosed, free, and independent of rankings and paid inventory.
-export function housePromotionCard(game:Game,position:"premium"|"sponsored"){
+export function housePromotionCard(game:Game,position:"premium"|"sponsored",bannerOnly=false){
   const status=game.development_status==="Released"?"":` · ${escapeHtml(game.development_status)}`;
   const disclosure=position==="premium"?"Platform promotion · Complimentary": "Sponsored placement · Complimentary promotion";
   const art=game.artwork||game.logo;
+  if(bannerOnly)return `<div class="house-promotion sponsor-art-box" data-promotion="${escapeHtml(game.slug)}" aria-label="${escapeHtml(disclosure+": "+game.title)}"><div class="full-promotion-banner">${image(game,"sponsor-background",art)}<div class="sponsor-main"><div class="actions"><a class="button secondary" href="${gameHref(game)}">View Game ${arrow}</a>${playLink(game)}</div></div></div></div>`;
   return `<div class="house-promotion sponsor-art-box" data-promotion="${escapeHtml(game.slug)}">${art?image(game,"sponsor-background",art):""}<div class="sponsor-main"><p class="eyebrow">${disclosure}${status}</p><h3>${escapeHtml(game.title)}</h3><p>${escapeHtml(game.short_description||game.description.slice(0,180))}</p><div class="actions"><a class="button secondary" href="${gameHref(game)}">View Game ${arrow}</a>${playLink(game)}</div></div></div>`;
 }
 
@@ -270,8 +271,8 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
       </div>
       <div class="wrap home-lower">
       <aside class="ad-slots" aria-label="Advertising placement previews">
-        ${games.premiumPromotion?housePromotionCard(games.premiumPromotion,"premium"):`<div><p class="eyebrow">Advertisement</p><h3>Premium homepage banner</h3><p>Available advertising position. No active campaign.</p><a href="/advertise">Advertising information ${arrow}</a></div>`}
-        ${games.housePromotion ? housePromotionCard(games.housePromotion,"sponsored") : `<div><p class="eyebrow">Sponsored placement</p><h3>Sponsored game placement</h3><p><a href="/advertise">Advertising information ${arrow}</a></p></div>`}
+        ${games.premiumPromotion?housePromotionCard(games.premiumPromotion,"premium",true):`<div><p class="eyebrow">Advertisement</p><h3>Premium homepage banner</h3><p>Available advertising position. No active campaign.</p><a href="/advertise">Advertising information ${arrow}</a></div>`}
+        ${games.housePromotion ? housePromotionCard(games.housePromotion,"sponsored",true) : `<div><p class="eyebrow">Sponsored placement</p><h3>Sponsored game placement</h3><p><a href="/advertise">Advertising information ${arrow}</a></p></div>`}
       </aside>
       <section id="news">
         <div class="section-head"><h2>Latest Game News</h2><a href="/news">All news ${arrow}</a></div>
