@@ -17,7 +17,6 @@
     "dev:preview": "wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to .wrangler/preview --var PUBLIC_PREVIEW:enabled",
     "test:browser": "node --test --test-concurrency=1 test/responsive.test.mjs test/catalogue-responsive.test.mjs test/guest-browser.test.mjs",
     "build:netlify": "npm run typecheck && npm run test:netlify",
-    "build:netlify:hosted": "npm run build:netlify && node scripts/netlify-release-build.mjs",
     "test:netlify": "node --test test/netlify-gateway.test.mjs",
     "deploy:backend": "wrangler deploy --env netlify_backend --keep-vars",
     "dev:legacy": "wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to .wrangler/local --var PUBLIC_PREVIEW:enabled --var SUBMISSIONS_PILOT:enabled --var ACCOUNTS_PILOT:enabled",

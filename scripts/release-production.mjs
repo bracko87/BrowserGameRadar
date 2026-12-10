@@ -95,7 +95,9 @@ async function release(){
   if(!process.stdin.isTTY)throw Error("Use an interactive terminal for owner-initiated production release.");
   if(Number(process.versions.node.split(".")[0])!==24)throw Error("Use the project's Node.js 24 runtime.");
   mkdirSync(dirname(lockPath),{recursive:true});
-  lock=openSync(lockPath,"wx");
+  try{lock=openSync(lockPath,"wx");}
+  catch(error){if(error.code==="EEXIST")throw Error("Another release may be running, or an earlier interrupted release left a lock. Check all release windows first. Only if no release is running, delete .wrangler/release-production.lock and retry. No deployment started by this attempt.");throw error;}
+  writeFileSync(lock,JSON.stringify({pid:process.pid,startedAt:new Date().toISOString()})+"\n");
   const sha=assertCheckout();assertTarget();
   console.log("Release "+sha+" to "+website);
   console.log("Checking the existing Netlify project (no deployment)...");

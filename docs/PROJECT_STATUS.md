@@ -279,3 +279,7 @@ The listing-date editor now has its own form and Save listing date action with r
 
 ### Netlify-controlled production release (2026-12-10)
 - Replaced independent upload workflow with owner-triggered linked Netlify build hook; Git pushes skip deployment. Hosted build validates and stamps exact commit, then after function bundling deploys matching Cloudflare Worker with existing D1 migrations and verified recovery bookmark if pending, checks backend pages, then permits Netlify publish; post-publish verifies both hashes. No credentials in Git, no private SQL export to cloud build artifacts, no provider upgrades. Local tests and existing fallback remain isolated. One-time owner configuration and hosted end-to-end execution still required.
+
+
+### Single CMD release path restored (2026-12-10)
+- Owner selected CMD publishing after a hosted build failed at the private hook guard. Removed the hosted coordination plugin and build-hook requirement. Hosted production builds fail closed with direct CMD instructions. Existing coordinated local release, commit-stamped gateway, safeguards and existing features retained. Added readable stale-lock guidance and PID/time metadata. No deployment or production data mutation by this commit; owner must confirm no active release before removing any old lock.
