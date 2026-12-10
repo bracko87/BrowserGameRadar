@@ -9,8 +9,12 @@ Local CMD:
 
 One-time setup on the existing Free Netlify project browsergameradar: stop automatic builds (Project configuration > Developer settings > Continuous deployment > Build settings > Stopped builds); if the current deploy is locked, unlock it after builds are stopped. Keep existing project, domain and runtime environment variables. Do not create another project or enable paid services. In CMD run npm run release:setup and authorize Netlify in the browser. Existing Wrangler login must have access to the existing backend and EU D1 database. Disable any independent Cloudflare Workers Builds auto-deploy for this Worker. No tokens in Git.
 
-After approval (stop local server first):
-    git pull origin main
+## Normal release (Windows)
+
+After the one-time setup above, double-click `Publish Browser Game Radar.cmd` in the development folder or create a desktop shortcut to it. The launcher fetches the latest `main` into a separate private local checkout under `%LOCALAPPDATA%\BrowserGameRadar\production-release`, installs locked dependencies on first use or dependency changes, and runs the existing coordinated release. No manual pull or local server shutdown is needed for routine releases; only committed changes on GitHub are published. Never put credentials or production SQL backups in Git. The launcher serializes its own invocations and refuses a dirty or unexpected release checkout. If credentials expire, use the existing Netlify and Wrangler login procedures again.
+
+Manual fallback (stop local server first):
+    git pull --ff-only origin main
     npm run release:production
 
 The command checks a clean checkout of current main and the existing canonical Netlify site, performs typecheck, gateway and backend tests, creates a timestamped production D1 export in Desktop/Nexus-Backups, applies pending migrations, deploys the dedicated Cloudflare Worker preserving dashboard variables, publishes the same checkout to the existing Netlify project with its server function, and verifies matching release commit headers on health and public pages. It never deploys demo records. Store SQL backups privately. The CLI is pinned via npm exec rather than installed globally. The first run may download it.

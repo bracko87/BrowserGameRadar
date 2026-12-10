@@ -271,3 +271,7 @@ The listing-date editor now has its own form and Save listing date action with r
 
 ### Combined ranking score (2026-12-10)
 - Owner approved combining genuine votes and automatic platform points in public rankings. All periods, homepage and previous monthly winners use the sum with a transparent breakdown; profile shows score plus both components. Ties prefer genuine votes, then title and slug. Genuine vote events, traffic analytics and finalized/annual vote-based awards are unchanged. Existing daily point ledger is reused; no migration or backfill. Tests extended; execution and production release pending.
+
+
+### One-click Windows release (2026-12-10)
+- Added `Publish Browser Game Radar.cmd`: isolated local release checkout, fast-forward main sync, dependency fingerprint and conditional npm ci, serialized launcher, and the existing full validated production release. The development checkout and running local server remain independent. No new hosting, secrets, or production mutation. Windows execution and production deployment require owner-side verification.
