@@ -58,6 +58,7 @@ export function replayDump(raw) {
    if(entry.trigger){skippedTriggers++;continue;}
    const [a,b]=entry.words;
    if(["PRAGMA","BEGIN","COMMIT","END","ROLLBACK"].includes(a))continue;
+   if(a==="DELETE"&&/^\s*(?:(?:--[^\n]*\n|\/\*[\s\S]*?\*\/)\s*)*DELETE\s+FROM\s+["`\[]?sqlite_sequence["`\]]?\s*;?\s*$/i.test(entry.sql))continue;
    if(!(a==="CREATE"&&["TABLE","INDEX","UNIQUE"].includes(b)||a==="INSERT"||a==="REPLACE"))
     throw Error("Unexpected dump statement type: "+a+" "+b);
    try{db.exec(entry.sql);}catch(e){throw Error("SQLite restore failed ("+a+" "+b+", "+safeMessage(e)+")");}
@@ -126,15 +127,15 @@ async function main(){
  let client,connected=false,inTransaction=false,stage="source audit";
  try{
   const tables=db.prepare("SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name").all().map(r=>r.name).filter(n=>!ignored.has(n));
-  if(tables.length!==expectedTables)throw Error("Unexpected source table count: "+tables.length+"; expected "+expectedTables+". Stop for schema review.");
   const sourceCounts=new Map(tables.map(t=>[t,Number(db.prepare("SELECT count(*) AS n FROM "+quoteIdent(t)).get().n)]));
   console.log("SQLite snapshot: "+tables.length+" application tables; "+skippedTriggers+" source triggers excluded from replay.");
   for(const t of tables)console.log(t+": "+sourceCounts.get(t));
   if(auditOnly){console.log("AUDIT SUCCESS (no database connection)");return;}
+  if(tables.length!==expectedTables)throw Error("Unexpected source table count: "+tables.length+"; expected "+expectedTables+". Stop for schema review.");
   stage="connection";
-  const config=validateConnection(await promptSecret());
   const require=createRequire(resolve(".wrangler/neon-import/package.json"));
   const {Client}=require("pg");
+  const config=validateConnection(await promptSecret());
   client=new Client(config);await client.connect();connected=true;
   stage="target validation";
   await client.query("BEGIN");inTransaction=true;
@@ -188,7 +189,7 @@ async function main(){
   console.log("IMPORT SUCCESS: "+tables.length+" tables, "+[...sourceCounts.values()].reduce((a,b)=>a+b,0)+" rows, content hashes matched. Development only.");
  }catch(e){
   if(inTransaction)await client.query("ROLLBACK").catch(()=>{});
-  if(stage==="connection"||stage==="transactional import"||stage==="commit")throw Error("Import stopped at "+stage+" ("+safeMessage(e)+"). No credentials or row data printed. If connection failed during commit, verify target counts before retry.");
+  if(stage==="connection"||stage==="transactional import"||stage==="commit"){const code=safeMessage(e);const detail=String(e.message).startsWith("Connection refused:")?e.message:code==="MODULE_NOT_FOUND"?"PostgreSQL driver missing; run the documented npm install command.":code;throw Error("Import stopped at "+stage+" ("+detail+"). No credentials or row data printed. If connection failed during commit, verify target counts before retry.");}
   throw e;
  }finally{if(connected)await client.end().catch(()=>{});db.close();}
 }
