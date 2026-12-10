@@ -109,7 +109,7 @@ async function promptSecret(){
   input.on("keypress",listener);
  });
 }
-async function connectionFromClipboard(){
+export async function connectionFromClipboard(){
  if(process.platform!=="win32")throw Error("Clipboard mode requires Windows.");
  const input=process.stdin;
  if(!input.isTTY)throw Error("Run in interactive CMD");
