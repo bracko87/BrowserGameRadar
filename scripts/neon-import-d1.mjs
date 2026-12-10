@@ -7,11 +7,10 @@ import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { emitKeypressEvents } from "node:readline";
-import { createInterface } from "node:readline/promises";
 import { spawnSync } from "node:child_process";
 
 const devHost="ep-flat-cake-bh4l03wk.c-10.eu-central-1.aws.neon.tech";
-const pooledHost=devHost.replace(".c-10","-pooler.c-10");
+const allowedDevHosts=new Set([devHost,devHost.replace(".c-10","-pooler.c-10"),devHost.replace(".c-10","-kws.c-10"),devHost.replace(".c-10","-kws-pooler.c-10")]);
 const expectedTables=44;
 const ignored=new Set(["_cf_KV","_cf_metadata","d1_migrations","sqlite_sequence","sqlite_stat1","sqlite_stat4"]);
 const quoteIdent=x=>'"'+x.replaceAll('"','""')+'"';
@@ -84,7 +83,12 @@ export function validateConnection(raw){
  let u;
  try{u=new URL(normalizeConnection(raw));}catch{throw Error("Connection input invalid: copy the full development connection URI, not a masked example.");}
  if(u.password.includes("*"))throw Error("Connection input invalid: copy the unmasked connection URI.");
- if(!["postgres:","postgresql:"].includes(u.protocol)||![devHost,pooledHost].includes(u.hostname)||u.port&&u.port!=="5432"||u.pathname!=="/neondb"||!u.username||!u.password)throw Error("Connection refused: use the development branch's neondb connection string, never production.");
+ if(!allowedDevHosts.has(u.hostname)){
+  const host=/^ep-[a-z0-9-]+\.c-10\.eu-central-1\.aws\.neon\.tech$/.test(u.hostname)?u.hostname:"unrecognized host";
+  const type=u.hostname.startsWith("ep-square-hall-bhib0clw")?"production endpoint":host;
+  throw Error("Connection refused: clipboard contains "+type+". Expected development endpoint ep-flat-cake-bh4l03wk.");
+ }
+ if(!["postgres:","postgresql:"].includes(u.protocol)||u.port&&u.port!=="5432"||u.pathname!=="/neondb"||!u.username||!u.password)throw Error("Connection refused: select database neondb and copy the full development URI with credentials.");
  return {host:devHost,port:5432,database:"neondb",user:decodeURIComponent(u.username),password:decodeURIComponent(u.password),ssl:{rejectUnauthorized:true},enableChannelBinding:true,connectionTimeoutMillis:20000};
 }
 async function promptSecret(){
@@ -107,11 +111,25 @@ async function promptSecret(){
 }
 async function connectionFromClipboard(){
  if(process.platform!=="win32")throw Error("Clipboard mode requires Windows.");
- const rl=createInterface({input:process.stdin,output:process.stdout});
- try{await rl.question("In Neon, select development, click Copy connection string, then return here and press Enter (do not paste): ");}finally{rl.close();}
- const result=spawnSync("powershell.exe",["-NoProfile","-NonInteractive","-Command","[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Clipboard -Raw"],{encoding:"utf8",windowsHide:true,timeout:10000,maxBuffer:16384});
- if(result.error||result.status!==0||!result.stdout.trim())throw Error("Connection input invalid: Windows clipboard could not be read.");
- return result.stdout;
+ const input=process.stdin;
+ if(!input.isTTY)throw Error("Run in interactive CMD");
+ emitKeypressEvents(input);
+ for(;;){
+  process.stdout.write("Copy the DEVELOPMENT URI in Neon (ep-flat-cake-bh4l03wk), return here, and press Enter only (Ctrl+C cancels): ");
+  await new Promise((ok,fail)=>{
+   input.setRawMode(true);input.resume();
+   const listener=(str,key)=>{
+    if(key?.ctrl&&key.name==="c"){cleanup();fail(Error("Cancelled"));return;}
+    if(key?.name==="return"||key?.name==="enter"||str==="\r"||str==="\n"){cleanup();ok();}
+   };
+   function cleanup(){input.off("keypress",listener);input.setRawMode(false);input.pause();process.stdout.write("\n");}
+   input.on("keypress",listener);
+  });
+  const result=spawnSync("powershell.exe",["-NoProfile","-NonInteractive","-Command","[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Clipboard -Raw"],{encoding:"utf8",windowsHide:true,timeout:10000,maxBuffer:16384});
+  if(result.error||result.status!==0||!result.stdout.trim()){console.log("Clipboard could not be read. Copy the development URI again.");continue;}
+  try{const config=validateConnection(result.stdout);console.log("Development endpoint verified: "+config.host);return config;}
+  catch(e){console.log(e.message+" No database connection made. Try again.");}
+ }
 }
 export function topoOrder(tables,dependencies){
  const result=[],remaining=new Set(tables);
@@ -155,7 +173,7 @@ async function main(){
   stage="connection";
   const require=createRequire(resolve(".wrangler/neon-import/package.json"));
   const {Client}=require("pg");
-  const config=validateConnection(await (process.argv.includes("--clipboard")?connectionFromClipboard():promptSecret()));
+  const config=process.argv.includes("--clipboard")?await connectionFromClipboard():validateConnection(await promptSecret());
   client=new Client(config);await client.connect();connected=true;
   stage="target validation";
   await client.query("BEGIN");inTransaction=true;
