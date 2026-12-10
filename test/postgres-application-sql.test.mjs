@@ -34,3 +34,21 @@ test("all catalogue scopes and ranking periods compile with correct bind counts"
  await profileDetails(fake,false,{id:"fixture"});
  assert.equal(count,23);
 });
+
+test("monitoring, advertising and Monday UTC quotas",()=>{
+ assert.match(convert("SELECT date(day,'-1 day'),date(?,'+30 days')"),/CAST\(day AS date\) - interval '1 day'/);
+ assert.match(convert("SELECT date('now','-'||((CAST(strftime('%w','now') AS INTEGER)+6)%7)||' days')"),/date_trunc\('week'/);
+ assert.equal(compileSql(convert("SELECT date(?,'+30 days')")).parameterCount,1);
+});
+test("guarded period cast does not corrupt SQL suffix",()=>{
+ const sql=convert("DELETE FROM community_limits WHERE scope='google-start' AND CAST(period AS INTEGER)<?");
+ assert.match(sql,/\^\[0-9\]\{1,18\}\$/);
+ assert.equal(compileSql(sql).parameterCount,1);
+ assert.match(sql,/END\)<\?$/);
+});
+test("JSON array filtering and platform names",()=>{
+ assert.match(convert("SELECT value FROM json_each(o.types)"),/jsonb_array_elements_text/);
+ assert.match(convert("SELECT value FROM json_each(CASE WHEN json_valid(d.media_links_json) THEN d.media_links_json ELSE '{}' END,'$.screenshots')"),/jsonb_array_elements_text/);
+ assert.match(convert("SELECT group_concat(p.name,', ')"),/string_agg/);
+ assert.throws(()=>convert("SELECT group_concat(unknown)"),/Unconverted/);
+});
