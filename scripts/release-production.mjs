@@ -64,10 +64,18 @@ async function verifyLive(sha) {
   try{
    const response=await fetch(website+"/health?release="+sha,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
    if(matchesRelease(response,await response.json(),sha)){
-    for(const path of ["/","/games","/rankings","/submit","/login","/register"]){
+    for(const path of ["/","/games","/rankings","/news","/submit","/login","/register"]){
      const page=await fetch(website+path,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
      if(page.status!==200||page.headers.get("x-bgr-gateway-release")!==sha||page.headers.get("x-bgr-backend-release")!==sha)throw Error("Live page verification failed: "+path);
-     await page.body?.cancel();
+     if(path==="/"){
+      const html=await page.text();
+      if(!html.includes('class="home-news-grid"'))throw Error("Live homepage news layout missing.");
+      const article=html.match(/href="(\/news\?article=[a-f0-9-]{36})">Read more/);
+      if(article){
+       const detail=await fetch(website+article[1],{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
+       if(detail.status!==200||detail.headers.get("x-bgr-gateway-release")!==sha||detail.headers.get("x-bgr-backend-release")!==sha||!(await detail.text()).includes("View game:"))throw Error("Live news article navigation verification failed.");
+      }
+     }else await page.body?.cancel();
     }
     const css=await fetch(website+"/styles.css",{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
     if(css.status!==200||!css.headers.get("content-type")?.includes("text/css"))throw Error("Live CSS unavailable.");

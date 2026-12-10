@@ -3,6 +3,7 @@ import { gamePlatformPoints } from "./platform-points";
 import { reviewSection, submitReview } from "./player-reviews";
 import { catalogFilters, getGame, homepageGames, listCategories, profileDetails, rankingPageGames, type Game } from "./catalog";
 import { newsMember } from "./news-review";
+import { cover, uuid } from "./expansion-common";
 import { promotionPublic,promotionMember,advertisePublic,advertisingMember } from "./marketplace";
 import { awardsPublic,profileAwards,voteLanding,voteKit } from "./annual-awards";
 import { rankingsPage, submissionPage } from "./public-pages";
@@ -33,13 +34,18 @@ function safeLink(value:string){
  if(!value)return "";
  try{const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.port||!u.hostname.includes(".")||u.hostname.endsWith(".")||/^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(u.hostname))throw Error();return u.href;}catch{throw new InvalidSubmission("Use a public HTTPS media link.");}
 }
-type News={id:string;slug:string;game_title:string;title:string;body:string;published_at:string;updated_at:string;image_url:string;source_url:string;article_type:string};
-async function latestNews(db:D1Database,gameId?:string,limit=20,offset=0){
- const q="SELECT n.id,g.slug,g.title AS game_title,n.title,n.body,n.published_at,n.updated_at,n.image_url,n.source_url,n.article_type FROM game_news n JOIN games g ON g.id=n.game_id JOIN public_game_details d ON d.game_id=g.id WHERE "+visible+(gameId?" AND g.id=?":"")+" ORDER BY n.published_at DESC,n.id LIMIT ? OFFSET ?";
- return (await db.prepare(q).bind(...(gameId?[gameId,limit,offset]:[limit,offset])).all<News>()).results;
+type News={id:string;slug:string;game_title:string;title:string;body:string;published_at:string;updated_at:string;image_url:string;source_url:string;article_type:string;artwork:string|null};
+async function latestNews(db:D1Database,gameId?:string,limit=20,offset=0,articleId?:string){
+ const q="SELECT n.id,g.slug,g.title AS game_title,n.title,n.body,n.published_at,n.updated_at,n.image_url,n.source_url,n.article_type,d.artwork FROM game_news n JOIN games g ON g.id=n.game_id JOIN public_game_details d ON d.game_id=g.id WHERE "+visible+(gameId?" AND g.id=?":"")+(articleId?" AND n.id=?":"")+" ORDER BY n.published_at DESC,n.id LIMIT ? OFFSET ?";
+ return (await db.prepare(q).bind(...(gameId?[gameId]:[]),...(articleId?[articleId]:[]),limit,offset).all<News>()).results;
 }
+const articleLink=(id:string)=>"/news?article="+encodeURIComponent(id);
 function newsCards(items:News[],compact=false){
- return items.length?items.map(n=>'<article class="card news-entry"><p class="eyebrow"><a href="'+link(n.slug)+'">'+esc(n.game_title)+'</a> · <time datetime="'+esc(n.published_at)+'">'+esc(n.published_at.slice(0,10))+'</time></p><h3>'+esc(n.title)+'</h3><p class="eyebrow">'+(n.article_type==="official"?"Official developer update":"Community news")+'</p>'+(!compact&&/^https:\/\//.test(n.image_url)?'<img class="news-image" src="'+esc(n.image_url)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'')+'<p class="community-copy">'+esc(compact&&n.body.length>400?n.body.slice(0,400)+"…":n.body)+'</p>'+(!compact&&/^https:\/\//.test(n.source_url)?'<p><a href="'+esc(n.source_url)+'" rel="noopener noreferrer">Source</a></p>':'')+'</article>').join(""):'<p class="card empty">No developer announcements yet.</p>';
+ return items.length?items.map(n=>{
+  const art=/^https:\/\//.test(n.image_url??"")?n.image_url:n.artwork;
+  const image=cover(art).replace('class="market-cover"','class="news-image"');
+  return '<article class="card news-entry'+(compact?' news-preview':'')+'">'+image+'<div class="news-card-content"><p class="eyebrow">'+esc(n.game_title)+' · <time datetime="'+esc(n.published_at)+'">'+esc(n.published_at.slice(0,10))+'</time></p><h3>'+esc(n.title)+'</h3><p class="eyebrow">'+(n.article_type==="official"?"Official developer update":"Community news")+'</p><p class="community-copy">'+esc(compact&&n.body.length>220?n.body.slice(0,220)+"…":n.body)+'</p>'+(compact?'<a class="news-read-more" href="'+articleLink(n.id)+'">Read more →</a>':'<p><a href="'+link(n.slug)+'">View game: '+esc(n.game_title)+'</a></p>'+(/^https:\/\//.test(n.source_url??"")?'<p><a href="'+esc(n.source_url)+'" rel="noopener noreferrer">Source</a></p>':''))+'</div></article>';
+ }).join(""):'<p class="card empty">No developer announcements yet.</p>';
 }
 async function ownedGame(db:D1Database,a:HostedAccount,slug:string){
  if(!slugPattern.test(slug))return null;
@@ -185,10 +191,16 @@ export async function communityPublic(request:Request,db:D1Database,account:Host
  if(/^\/vote\/[a-z0-9-]{1,80}$/.test(path))return voteLanding(db,request,account,demoVotes);
  if(path==="/"){
   const [categories,games,latest,members]=await Promise.all([listCategories(db),homepageGames(db,false,catalogFilters(url.searchParams).query,demoVotes),latestNews(db,undefined,3),db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").first<{n:number}>()]);
-  return homepage(categories.results,{...games,members:members?.n??0},newsCards(latest,true),true,url.searchParams.get("vote")??undefined);
+  return homepage(categories.results,{...games,members:members?.n??0},'<div class="home-news-grid">'+newsCards(latest,true)+'</div>',true,url.searchParams.get("vote")??undefined);
  }
  if(path==="/rankings")return rankingsPage((await listCategories(db)).results,url.searchParams,await rankingPageGames(db,false,url.searchParams,demoVotes),demoVotes,true);
  if(path==="/news"){
+  const articleId=url.searchParams.get("article");
+  if(articleId!==null){
+   const items=uuid.test(articleId)?await latestNews(db,undefined,1,0,articleId):[];
+   if(!items.length)return page("News not found",'<div class="wrap interior"><h1>News not found</h1><p><a href="/news">All news</a></p></div>',404);
+   return newsPage('<p><a href="/news">← All news</a></p>'+newsCards(items));
+  }
   const requested=Number(url.searchParams.get("page")??"1"),n=Number.isSafeInteger(requested)?Math.max(1,Math.min(400,requested)):1;
   const items=await latestNews(db,undefined,21,(n-1)*20);
   return newsPage('<p><a class="button primary" href="/news/submit">Submit News / My submissions</a></p>'+newsCards(items.slice(0,20))+'<p>'+(n>1?'<a href="/news?page='+(n-1)+'">Previous</a> · ':"")+"Page "+n+(items.length>20?' · <a href="/news?page='+(n+1)+'">Next</a>':"")+'</p>');

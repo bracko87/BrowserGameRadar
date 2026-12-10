@@ -263,3 +263,7 @@ Windows full-suite output showed multiple isolated Wrangler migration invocation
 
 ### Independent listing-date save (2026-12-09)
 The listing-date editor now has its own form and Save listing date action with required reason, no unrelated validation or catalogue writes, a persisted-date confirmation, and stale/concurrent edit protection. Original publication timestamp and chronological ordering stay intact; public dates are explicitly labelled corrected. Existing combined-save compatibility retained. Google sign-in displays an unavailable notice until both Worker secrets are configured. Integration assertions added; not executed here, no production deployment.
+
+
+### Homepage, submissions and news follow-up (2026-12-10)
+- Review branch: ownership enforced on both news submission routes and article revisions; homepage previews include cover, equal-width cards and article deep links; full-opacity home banners and stacked ranking vote controls. Submission quota disclosed, existing limits unchanged. Conflict responses now identify existing listings and link to correction actions without weakening duplicate/ownership protection. Main already contains dedicated listing-date save and regression coverage. Tests updated; execution and production release remain pending.
