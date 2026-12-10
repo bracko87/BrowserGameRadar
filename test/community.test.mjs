@@ -151,9 +151,20 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.equal((await post("/forgot-password",{email:"unknown@example.com"})).status,200);
  assert.equal((await mail()).length,mailCount);
 
- assert.match(await text(get("/account",direct.headers.get("set-cookie").split(";")[0])),/Test Developer/);
-
- assert.match(await text(get("/account",developer)),/Test Developer/);
+ // The overview intentionally uses the account username in the navigation;
+ // the private settings screen is where the display name is rendered.
+ for(const cookie of [direct.headers.get("set-cookie").split(";")[0],byEmail.headers.get("set-cookie").split(";")[0],developer]){
+  const accountPage=await get("/account",cookie);
+  assert.equal(accountPage.status,200);
+  const html=await accountPage.text();
+  assert.match(html,/account-identity[^>]*>developer<\/a>/);
+  assert.match(html,/<h1>My Game Radar<\/h1>/);
+  const settings=await get("/account/settings",cookie);
+  assert.equal(settings.status,200);
+  const privateHtml=await settings.text();
+  assert.match(privateHtml,/<h2>Test Developer<\/h2>/);
+  assert.match(privateHtml,/<dt>Email<\/dt><dd>developer@example\.com \(verified\)<\/dd>/);
+ }
  assert.equal((await get("/review-admin",developer)).status,303);
  assert.equal((await post("/owner-login",{email:"reader@example.com",password})).status,401);
  const adminResponse=await post("/owner-login",{email:"administrator@example.com",password});
