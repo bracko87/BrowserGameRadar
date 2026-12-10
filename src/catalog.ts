@@ -202,32 +202,46 @@ export async function homepageHousePromotions(db:D1Database,preview:boolean){
     propeloton:results.find(g=>g.slug==="propeloton-manager")??null};
 }
 
-export type RankedGame = Game & { total_votes: number; ranking_month?: string };
+export type RankedGame = Game & { total_votes: number; platform_points: number; ranking_score: number; ranking_month?: string };
 
 // Demo totals are never selected by production callers. Only the local test entry opts in.
 export async function rankedGames(db: D1Database, preview: boolean, demoVotes = false, limit = 5, offset = 0, period = "all-time", category = "") {
-  const rows = gameRows(preview).replace("SELECT g.id", "SELECT v.total_votes, g.id");
+  const rows = gameRows(preview).replace("SELECT g.id", "SELECT v.total_votes, v.platform_points, v.ranking_score, g.id");
   const dates:Record<string,string> = {
     daily:"vote_day=date('now')",
     weekly:"vote_day>=date('now','-6 days') AND vote_day<=date('now')",
     monthly:"vote_day>=date('now','start of month') AND vote_day<=date('now')",
     annual:"vote_day>=date('now','start of year') AND vote_day<=date('now')",
   };
+  const timeFilter=Object.hasOwn(dates,period)?dates[period]:"vote_day<=date('now')";
   const counted = Object.hasOwn(dates,period)
-    ? "SELECT game_id,count(*) AS total_votes FROM game_vote_events WHERE demo_only=?1 AND "+dates[period]+" GROUP BY game_id"
+    ? "SELECT game_id,count(*) AS total_votes FROM game_vote_events WHERE demo_only=?1 AND "+timeFilter+" GROUP BY game_id"
     : "SELECT game_id,total_votes FROM game_vote_totals WHERE demo_only=?1";
+  // Keep the two ledgers independent. Only the displayed score combines them.
+  const points="SELECT game_id,sum(points) AS platform_points FROM platform_point_daily WHERE "+timeFilter.replaceAll("vote_day","award_day")+" GROUP BY game_id";
   const eligibleRanking=preview||demoVotes?"":" AND d.development_status='Released' AND d.website_verification_status='verified'";
+  const categoryFilter=" AND (?2='' OR EXISTS(SELECT 1 FROM game_categories gc JOIN categories c ON c.id=gc.category_id WHERE gc.game_id=g.id AND c.slug=?2))";
   const source = period==="winners"
-    ? `WITH monthly AS (SELECT game_id,substr(vote_day,1,7) AS vote_month,count(*) AS total_votes
-       FROM game_vote_events WHERE demo_only=?1 AND vote_day<date('now','start of month') GROUP BY game_id,vote_month),
-       winners AS (SELECT m.*,row_number() OVER(PARTITION BY vote_month ORDER BY total_votes DESC,g.title COLLATE NOCASE,g.slug) AS place
-       FROM monthly m JOIN games g ON g.id=m.game_id JOIN public_game_details d ON d.game_id=g.id WHERE ${published}${eligibleRanking})
+    ? `WITH monthly_parts AS (
+       SELECT game_id,substr(vote_day,1,7) AS vote_month,count(*) AS total_votes,0 AS platform_points
+       FROM game_vote_events WHERE demo_only=?1 AND vote_day<date('now','start of month') GROUP BY game_id,vote_month
+       UNION ALL
+       SELECT game_id,substr(award_day,1,7),0,sum(points) FROM platform_point_daily
+       WHERE award_day<date('now','start of month') GROUP BY game_id,substr(award_day,1,7)),
+       monthly AS (SELECT game_id,vote_month,sum(total_votes) AS total_votes,sum(platform_points) AS platform_points,
+       sum(total_votes+platform_points) AS ranking_score FROM monthly_parts GROUP BY game_id,vote_month),
+       winners AS (SELECT m.*,row_number() OVER(PARTITION BY vote_month ORDER BY ranking_score DESC,total_votes DESC,g.title COLLATE NOCASE,g.slug) AS place
+       FROM monthly m JOIN games g ON g.id=m.game_id JOIN public_game_details d ON d.game_id=g.id WHERE ${published}${eligibleRanking} AND ranking_score>0)
        ${rows.replace("SELECT v.total_votes","SELECT v.vote_month AS ranking_month,v.total_votes")} JOIN winners v ON v.game_id=g.id
-       WHERE ${visible(preview)}${eligibleRanking} AND v.place=1 AND (?2='' OR EXISTS(SELECT 1 FROM game_categories gc JOIN categories c ON c.id=gc.category_id WHERE gc.game_id=g.id AND c.slug=?2))
+       WHERE ${visible(preview)}${eligibleRanking} AND v.place=1${categoryFilter}
        ORDER BY v.vote_month DESC LIMIT ?3 OFFSET ?4`
-    : `WITH votes AS (${counted}) ${rows} JOIN votes v ON v.game_id=g.id
-       WHERE ${visible(preview)}${eligibleRanking} AND v.total_votes>0 AND (?2='' OR EXISTS(SELECT 1 FROM game_categories gc JOIN categories c ON c.id=gc.category_id WHERE gc.game_id=g.id AND c.slug=?2))
-       ORDER BY v.total_votes DESC,g.title COLLATE NOCASE,g.slug LIMIT ?3 OFFSET ?4`;
+    : `WITH votes AS (${counted}), points AS (${points}),
+       parts AS (SELECT game_id,total_votes,0 AS platform_points FROM votes UNION ALL SELECT game_id,0,platform_points FROM points),
+       scores AS (SELECT game_id,sum(total_votes) AS total_votes,sum(platform_points) AS platform_points,
+       sum(total_votes+platform_points) AS ranking_score FROM parts GROUP BY game_id)
+       ${rows} JOIN scores v ON v.game_id=g.id
+       WHERE ${visible(preview)}${eligibleRanking} AND v.ranking_score>0${categoryFilter}
+       ORDER BY v.ranking_score DESC,v.total_votes DESC,g.title COLLATE NOCASE,g.slug LIMIT ?3 OFFSET ?4`;
   return (await db.prepare(source).bind(demoVotes?1:0,period==="category"?category:"",Math.min(100,Math.max(1,limit)),Math.max(0,offset)).all<RankedGame>()).results;
 }
 

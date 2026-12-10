@@ -70,6 +70,7 @@ async function verifyLive(sha) {
      if(path==="/"){
       const html=await page.text();
       if(!html.includes('class="home-news-grid"'))throw Error("Live homepage news layout missing.");
+      if(!html.includes("Ranking score = player votes + random platform points"))throw Error("Live combined ranking score disclosure missing.");
       const article=html.match(/href="(\/news\?article=[a-f0-9-]{36})">Read more/);
       if(article){
        const detail=await fetch(website+article[1],{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});

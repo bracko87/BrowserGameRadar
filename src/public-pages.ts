@@ -24,7 +24,7 @@ export function rankingsPage(categories: Category[], params: URLSearchParams, al
   return page("Rankings", `<div class="wrap interior">
     <h1>Game Rankings</h1>
     ${voteFeedback(params.get("vote")??undefined)}
-    <p>${demoVotes ? "Local test rankings." : "Community vote rankings."} <a href="/awards">Annual Game Awards and Hall of Fame</a>.</p>
+    <p>${demoVotes ? "Local test rankings." : "Combined ranking scores."} One player vote equals one point; each eligible game also receives 0–4 random platform points daily. Scores include both sources within the selected period. Annual Game Awards remain based on genuine player votes. <a href="/awards">Annual Game Awards and Hall of Fame</a>.</p>
     <nav class="tabs" aria-label="Ranking periods">${Object.entries(periods).map(([key, title]) =>
       `<a href="/rankings?period=${key}"${key === period ? ' aria-current="page"' : ""}>${title}</a>`).join("")}</nav>
     ${period === "category" ? `<form class="inline-filter" action="/rankings">
@@ -37,7 +37,7 @@ export function rankingsPage(categories: Category[], params: URLSearchParams, al
     </form>` : ""}
     <section class="card info-panel">
       <h2>${escapeHtml(heading)}</h2>
-      ${allTime.length ? homeGameBanners(allTime.slice(0,15),categories,true,voteEnabled,pageLink(pageNumber).replaceAll("&amp;","&")) : `<p class="empty">${period==="winners"?"Previous monthly winners will appear after the first voting cycle.":"No rankings yet."}</p>`}
+      ${allTime.length ? homeGameBanners(allTime.slice(0,15),categories,true,voteEnabled,pageLink(pageNumber).replaceAll("&amp;","&")) : `<p class="empty">${period==="winners"?"Previous monthly winners will appear after the first completed month with ranking points.":"No rankings yet."}</p>`}
       <nav class="pagination" aria-label="Ranking pages">${pageNumber>1?`<a class="button secondary" href="${pageLink(pageNumber-1)}">Previous page</a>`:""}<span>Page ${pageNumber} &middot; 15 games per page</span>${hasNext?`<a class="button secondary" href="${pageLink(pageNumber+1)}">Next page</a>`:""}</nav>
       <a href="/games">Browse games</a>
     </section>
