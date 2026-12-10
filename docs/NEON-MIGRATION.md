@@ -24,3 +24,14 @@ For source-only audit append --audit-only (no Neon connection needed). A success
 - Route localhost and Netlify through the same backend source and separate dev/live PostgreSQL endpoints. Test email and OAuth in safe development mode; preserve production authentication configuration.
 - Test schema and application behaviour with representative cases, including all unresolved website changes and all 26 migrated D1 schema revisions.
 - Before approved production cutover, take a fresh consistent D1 backup with writes quiesced, verify migration into a clean production target, verify counts and hashes, switch only once; keep old live system recoverable. This rehearsal snapshot is not the final cutover snapshot.
+
+## Adapter milestone (development only)
+
+`server/postgres-d1.mjs` now implements the used prepared-statement methods and transaction batches with a PostgreSQL pool, including numbered placeholders, parameter binding, bigint/numeric results, binary media and affected row counts. It is not wired into the live application. The SQL dialect still requires a separate port, and concurrency semantics must be tested before cutover.
+
+From the separate migration checkout:
+
+    node --test test/postgres-d1.test.mjs
+    node scripts/neon-adapter-smoke.mjs
+
+The second command reads the development-only connection string from the clipboard when Enter is pressed. It uses the already-installed private pg dependency and only reads application rows and writes session-local temporary tables. Never paste passwords into chat or console. Expect ADAPTER SMOKE PASS. No deployment occurs.
