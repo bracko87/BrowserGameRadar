@@ -1,24 +1,23 @@
-# Owner-approved production release
+# Browser Game Radar — single production release from Netlify
 
-Normal development: commit changes to main, including numbered database migrations for both environments when required. Local testing does not touch production.
+The source of truth is GitHub main. A local checkout or build must never deploy production. The existing Netlify site and Cloudflare Worker/D1 remain on their existing plans. No new paid service or project.
 
-Local CMD:
-    git pull origin main
-    npm run build
+## One-time setup for the existing Netlify site
+1. Link the EXISTING browsergameradar project to bracko87/BrowserGameRadar, production branch main, repository root. Enable builds; do not lock publishing. Do not create another Netlify site. The committed ignore command skips ordinary Git pushes; a build hook bypasses it. Keep independent Cloudflare auto-deploy disabled.
+2. In Cloudflare, create a scoped API token for the existing account/Worker, with Workers edit, D1 edit, and zone route permissions as required by Wrangler for the existing custom domain. Use the existing Cloudflare account ID. Never commit or share the token. In Netlify environment variables for PRODUCTION builds, set CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, BGR_NETLIFY_RELEASE=enabled. Make the already configured BGR_GATEWAY_KEY available to Builds as well as Functions, with the same value; do not replace the runtime gateway key. Preserve existing function variables and Cloudflare secrets. Keep the token build-only if available.
+3. Create a Netlify build hook for main named Publish Browser Game Radar. Save its URL privately; this URL authorizes a build. Use a manual trigger through the hook (POST with curl or a private desktop shortcut), not Netlify Drop or a published-deploy retry with an old commit. Ordinary Git pushes are ignored. If using the dashboard Trigger deploy action, confirm that it actually starts a build rather than being ignored.
+
+## Every release
+Commit changes and paired migrations to main. To test locally, use git pull and npm run dev; no cloud actions. To publish, trigger the production Netlify build hook once. Netlify checks the current commit, runs typecheck, gateway tests and the full local integration suite, stamps the function bundle, and then the onPostBuild plugin checks the existing backend, records a D1 Time Travel bookmark if migrations are pending, applies those migrations, deploys and verifies the matching Cloudflare backend. Only then can Netlify publish. The onSuccess plugin checks the live canonical site's gateway and backend commit headers and pages; look for RELEASE SUCCESS in the log. If this final verification fails, Netlify may already have published; check both providers before retrying. Do not run multiple builds concurrently. Never restore an old database automatically.
+
+Netlify Drop and CLI upload can bypass the hosted build, so are not the release method. A published upload alone is not proof of a coordinated release. The prior local coordinated release script is retained as a fallback only; do not mix it with an active hosted build.
+
+## Local development
+    git pull --ff-only origin main
     npm run dev
 
-One-time setup on the existing Free Netlify project browsergameradar: stop automatic builds (Project configuration > Developer settings > Continuous deployment > Build settings > Stopped builds); if the current deploy is locked, unlock it after builds are stopped. Keep existing project, domain and runtime environment variables. Do not create another project or enable paid services. In CMD run npm run release:setup and authorize Netlify in the browser. Existing Wrangler login must have access to the existing backend and EU D1 database. Disable any independent Cloudflare Workers Builds auto-deploy for this Worker. No tokens in Git.
-
-## Normal release (Windows)
-
-After the one-time setup above, double-click `Publish Browser Game Radar.cmd` in the development folder or create a desktop shortcut to it. The launcher fetches the latest `main` into a separate private local checkout under `%LOCALAPPDATA%\BrowserGameRadar\production-release`, installs locked dependencies on first use or dependency changes, and runs the existing coordinated release. No manual pull or local server shutdown is needed for routine releases; only committed changes on GitHub are published. Never put credentials or production SQL backups in Git. The launcher serializes its own invocations and refuses a dirty or unexpected release checkout. If credentials expire, use the existing Netlify and Wrangler login procedures again.
-
-Manual fallback (stop local server first):
+## Fallback (owner authenticated, disable hosted builds first)
     git pull --ff-only origin main
     npm run release:production
 
-The command checks a clean checkout of current main and the existing canonical Netlify site, performs typecheck, gateway and backend tests, creates a timestamped production D1 export in Desktop/Nexus-Backups, applies pending migrations, deploys the dedicated Cloudflare Worker preserving dashboard variables, publishes the same checkout to the existing Netlify project with its server function, and verifies matching release commit headers on health and public pages. It never deploys demo records. Store SQL backups privately. The CLI is pinned via npm exec rather than installed globally. The first run may download it.
-
-This is a coordinated sequential release, not an atomic two-provider transaction. Future migrations must remain compatible with the previous backend during the release window. If either provider fails, the command stops and reports the phase; inspect provider versions and repair/retry. Do not automatically restore the database (new live records could be lost). Do not use the Netlify-only publish button to release application changes. No provider actions were performed by adding this script; first live run requires owner authentication and verification. Production visitor analytics remains disabled.
-
-If a stale .wrangler/release-production.lock remains after an interrupted process, remove it only after confirming no release is running. Clean up unrelated untracked files before release; never delete private data blindly.
+The fallback exports a private local SQL backup. Hosted builds use native D1 Time Travel rather than uploading database contents to build artifacts. Existing production data, secrets, domains, and daily point cron are retained. The hosted release is sequential, not an atomic two-provider transaction. Migrations must remain compatible with the previous backend. No production action was performed merely by committing this configuration.

@@ -59,7 +59,7 @@ function assertTarget(){
  throw Error("Unexpected Cloudflare production configuration.");
  if(!existsSync(wrangler))throw Error("Run npm ci first.");
 }
-async function verifyLive(sha) {
+export async function verifyLive(sha) {
  for(let n=0;n<12;n++){
   try{
    const response=await fetch(website+"/health?release="+sha,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});

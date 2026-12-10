@@ -275,3 +275,7 @@ The listing-date editor now has its own form and Save listing date action with r
 
 ### One-click Windows release (2026-12-10)
 - Added `Publish Browser Game Radar.cmd`: isolated local release checkout, fast-forward main sync, dependency fingerprint and conditional npm ci, serialized launcher, and the existing full validated production release. The development checkout and running local server remain independent. No new hosting, secrets, or production mutation. Windows execution and production deployment require owner-side verification.
+
+
+### Netlify-controlled production release (2026-12-10)
+- Replaced independent upload workflow with owner-triggered linked Netlify build hook; Git pushes skip deployment. Hosted build validates and stamps exact commit, then after function bundling deploys matching Cloudflare Worker with existing D1 migrations and verified recovery bookmark if pending, checks backend pages, then permits Netlify publish; post-publish verifies both hashes. No credentials in Git, no private SQL export to cloud build artifacts, no provider upgrades. Local tests and existing fallback remain isolated. One-time owner configuration and hosted end-to-end execution still required.

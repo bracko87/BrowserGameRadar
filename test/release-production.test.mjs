@@ -18,3 +18,11 @@ test("release verification requires health and both exact commit identifiers",()
  assert.equal(matchesRelease(res(sha,sha,503),{status:"ok"},sha),false);
  assert.equal(matchesRelease(res(sha,sha),{status:"unavailable"},sha),false);
 });
+
+import {releaseContext} from "../scripts/netlify-release-build.mjs";
+test("hosted production release refuses preview, local, wrong target and incomplete setup",()=>{
+ const valid={NETLIFY:"true",BUILD_ID:"test",CONTEXT:"production",SITE_NAME:"browsergameradar",BRANCH:"main",REPOSITORY_URL:"https://github.com/bracko87/BrowserGameRadar.git",PULL_REQUEST:"false",COMMIT_REF:"a".repeat(40),BGR_NETLIFY_RELEASE:"enabled",CLOUDFLARE_ACCOUNT_ID:"a".repeat(32),CLOUDFLARE_API_TOKEN:"synthetic-test",BGR_GATEWAY_KEY:"b".repeat(64)};
+ assert.equal(releaseContext(valid),valid.COMMIT_REF);
+ for(const env of [{},{...valid,NETLIFY:"false"},{...valid,CONTEXT:"deploy-preview"},{...valid,CONTEXT:"branch-deploy"},{...valid,NETLIFY_PREVIEW_SERVER:"true"}])assert.equal(releaseContext(env),null);
+ for(const overrides of [{SITE_NAME:"other"},{BRANCH:"other"},{PULL_REQUEST:"true"},{REPOSITORY_URL:"https://github.com/other/repo"},{BGR_NETLIFY_RELEASE:""},{CLOUDFLARE_ACCOUNT_ID:""},{CLOUDFLARE_API_TOKEN:""},{BGR_GATEWAY_KEY:""},{COMMIT_REF:"invalid"}])assert.throws(()=>releaseContext({...valid,...overrides}));
+});

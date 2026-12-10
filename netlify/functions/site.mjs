@@ -1,3 +1,4 @@
+import { buildRelease } from "../release-stamp.mjs";
 import { createHmac, randomBytes, timingSafeEqual, pbkdf2 } from "node:crypto";
 
 import { promisify } from "node:util";
@@ -219,5 +220,5 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
  };
 }
 // Production serves only the canonical hostname, even if an old staging variable remains.
-export default createGateway({...process.env,BGR_PREVIEW_ORIGIN:undefined});
+export default createGateway({...process.env,BGR_PREVIEW_ORIGIN:undefined,BGR_RELEASE_COMMIT:buildRelease||process.env.BGR_RELEASE_COMMIT});
 export const config={path:"/*",preferStatic:true};
