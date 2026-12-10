@@ -30,7 +30,17 @@ function convertMigration(filename, input) {
     .replace(/accounts\(username COLLATE NOCASE\)/g,"accounts(lower(username))")
     .replace(/typeof\(points\)='integer' AND /g,"")
     .replace(/date\(corrected_date,'\+0 days'\) IS corrected_date/g,"bgr_date(corrected_date) IS NOT DISTINCT FROM corrected_date")
-    .replace(/corrected_date GLOB '\[0-9\]\[0-9\]\[0-9\]\[0-9\]-\[0-9\]\[0-9\]-\[0-9\]\[0-9\]'/g,"corrected_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'")
+    .replace(/corrected_date GLOB '\[0-9\]\[0-9\]\[0-9\]\[0-9\]-\[0-9\]\[0-9\]-\[0-9\]\[0-9\]'/g,()=> "corrected_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}
+    .replace(/\bdate\(award_day\)/g,"bgr_date(award_day)");
+  if(!/^(CREATE (TABLE|(?:UNIQUE )?INDEX)|ALTER TABLE)\s/i.test(q))throw Error(filename+": unreviewed statement: "+q);
+  if(/\b(?:strftime|julianday|AUTOINCREMENT|COLLATE NOCASE|GLOB|typeof|randomblob|RAISE)\b/i.test(q))throw Error(filename+": untranslated SQL: "+q);
+  result.push(q+";");
+ }
+ return [...result,...triggers].join("\n\n");
+}
+
+module.exports={convertMigration};
+")
     .replace(/\bdate\(award_day\)/g,"bgr_date(award_day)");
   if(!/^(CREATE (TABLE|(?:UNIQUE )?INDEX)|ALTER TABLE)\s/i.test(q))throw Error(filename+": unreviewed statement: "+q);
   if(/\b(?:strftime|julianday|AUTOINCREMENT|COLLATE NOCASE|GLOB|typeof|randomblob|RAISE)\b/i.test(q))throw Error(filename+": untranslated SQL: "+q);
