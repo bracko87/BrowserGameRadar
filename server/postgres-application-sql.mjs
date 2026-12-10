@@ -17,7 +17,8 @@ export function postgresApplicationSql(sql){
  .replace(/CAST\(period AS INTEGER\)/gi,()=>"(CASE WHEN period ~ '^[0-9]{1,18}$' THEN CAST(period AS bigint) ELSE NULL END)")
  .replace(/json_each\(o\.types\)/gi,"jsonb_array_elements_text(CASE WHEN bgr_json_valid(o.types) THEN CASE WHEN jsonb_typeof(o.types::jsonb)='array' THEN o.types::jsonb ELSE '[]'::jsonb END ELSE '[]'::jsonb END)")
  .replace(/json_each\(CASE WHEN json_valid\(d\.media_links_json\) THEN d\.media_links_json ELSE '\{\}' END,'\$\.screenshots'\)/gi,"jsonb_array_elements_text(CASE WHEN bgr_json_valid(d.media_links_json) THEN CASE WHEN jsonb_typeof(d.media_links_json::jsonb->'screenshots')='array' THEN d.media_links_json::jsonb->'screenshots' ELSE '[]'::jsonb END ELSE '[]'::jsonb END)")
- .replace(/\binstr\(/gi,"strpos(");
+ .replace(/\binstr\(/gi,"strpos(")
+ .replace(/group_concat\(p\.name,\s*', '\)/gi,"string_agg(p.name,', ' ORDER BY p.name)");
  // D1 permits INSERT OR IGNORE. For the two reviewed visitor/click statements,
  // the corresponding PostgreSQL uniqueness conflict is a harmless no-op.
  if(/^\s*INSERT OR IGNORE INTO (daily_visitors|outbound_click_keys)\b/i.test(q)){
@@ -25,6 +26,6 @@ export function postgresApplicationSql(sql){
   q=q.replace(/^(\s*)INSERT OR IGNORE INTO/i,"$1INSERT INTO").replace(/;\s*$/,"")+" ON CONFLICT DO NOTHING";
  }
  // Refuse unreviewed compatibility syntax instead of silently running different logic.
- if(/\b(?:strftime|julianday|datetime|unixepoch|json_each|json_valid|randomblob|last_insert_rowid|changes|instr)\s*\(|\bCOLLATE\s+NOCASE\b|\bINSERT\s+OR\s+\w+\b|\bdate\s*\(/i.test(q))throw Error("Unconverted SQLite query");
+ if(/\b(?:strftime|julianday|datetime|unixepoch|json_each|json_valid|group_concat|randomblob|last_insert_rowid|changes|instr)\s*\(|\bCOLLATE\s+NOCASE\b|\bINSERT\s+OR\s+\w+\b|\bdate\s*\(/i.test(q))throw Error("Unconverted SQLite query");
  return q;
 }
