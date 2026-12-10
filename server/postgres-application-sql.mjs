@@ -14,7 +14,7 @@ export function postgresApplicationSql(sql){
  .replace(/date\('now'\)/gi,today)
  .replace(/date\(day,\s*'-1 day'\)/gi,"to_char(CAST(day AS date) - interval '1 day','YYYY-MM-DD')")
  .replace(/date\(\?,\s*'\+30 days'\)/gi,"to_char(CAST(? AS date) + interval '30 days','YYYY-MM-DD')")
- .replace(/CAST\(period AS INTEGER\)/gi,"(CASE WHEN period ~ '^[0-9]{1,18}$' THEN CAST(period AS bigint) ELSE NULL END)")
+ .replace(/CAST\(period AS INTEGER\)/gi,()=>"(CASE WHEN period ~ '^[0-9]{1,18}$' THEN CAST(period AS bigint) ELSE NULL END)")
  .replace(/json_each\(o\.types\)/gi,"jsonb_array_elements_text(CASE WHEN bgr_json_valid(o.types) THEN CASE WHEN jsonb_typeof(o.types::jsonb)='array' THEN o.types::jsonb ELSE '[]'::jsonb END ELSE '[]'::jsonb END)")
  .replace(/json_each\(CASE WHEN json_valid\(d\.media_links_json\) THEN d\.media_links_json ELSE '\{\}' END,'\$\.screenshots'\)/gi,"jsonb_array_elements_text(CASE WHEN bgr_json_valid(d.media_links_json) THEN CASE WHEN jsonb_typeof(d.media_links_json::jsonb->'screenshots')='array' THEN d.media_links_json::jsonb->'screenshots' ELSE '[]'::jsonb END ELSE '[]'::jsonb END)")
  .replace(/\binstr\(/gi,"strpos(");
