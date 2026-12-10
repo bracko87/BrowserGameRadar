@@ -36,7 +36,7 @@ export function field(form:URLSearchParams,name:string,max:number,required=true)
 }
 // Global cap first; digest per-email keys, expire old counters. No unbounded address-specific writes.
 export async function communityLimit(db:D1Database,scope:string,period:string,limit:number) {
- const row=await db.prepare("INSERT INTO community_limits(scope,period,attempts) VALUES (?,?,1) ON CONFLICT(scope,period) DO UPDATE SET attempts=attempts+1 WHERE attempts<? RETURNING attempts").bind(scope,period,limit).first();
+ const row=await db.prepare("INSERT INTO community_limits(scope,period,attempts) VALUES (?,?,1) ON CONFLICT(scope,period) DO UPDATE SET attempts=community_limits.attempts+1 WHERE community_limits.attempts<? RETURNING attempts").bind(scope,period,limit).first();
  return !!row;
 }
 
@@ -75,7 +75,7 @@ export async function credentialPreflight(request:Request,db:D1Database){
   if(operation==="login"){
    const identifier=field(form,"identifier",254).toLowerCase();
    if(!await credentialLimit(db,identifier))return new Response("Try again later.",{status:429});
-   const account=await db.prepare("SELECT password_salt FROM accounts WHERE "+(identifier.includes("@")?"email=?":"username=? COLLATE NOCASE")+" AND username IS NOT NULL AND email_verified_at IS NOT NULL AND disabled_at IS NULL AND role IN ('player','developer')").bind(identifier).first<{password_salt:string}>();
+   const account=await db.prepare("SELECT password_salt FROM accounts WHERE "+(identifier.includes("@")?"email=?":"lower(username)=lower(?)")+" AND username IS NOT NULL AND email_verified_at IS NOT NULL AND disabled_at IS NULL AND role IN ('player','developer')").bind(identifier).first<{password_salt:string}>();
    // Use a random dummy salt for unknown accounts. Public failure is identical.
    return Response.json({salt:account?.password_salt??randomHex(16)});
   }
@@ -114,7 +114,7 @@ export async function hostedAuth(request:Request,db:D1Database,config:GuestConfi
   if(path==="/login"){
    const identifier=field(form,"identifier",254).toLowerCase(),actual=digestField(form,"password_digest",64),salt=digestField(form,"password_salt",32);
    if(field(form,"website_confirm",100,false))throw new InvalidSubmission("Check your details.");
-   const account=await db.prepare("SELECT * FROM accounts WHERE "+(identifier.includes("@")?"email=?":"username=? COLLATE NOCASE")).bind(identifier).first<Credential>();
+   const account=await db.prepare("SELECT * FROM accounts WHERE "+(identifier.includes("@")?"email=?":"lower(username)=lower(?)")).bind(identifier).first<Credential>();
    const allowed=!!account&&!!account.username&&!!account.email_verified_at&&!account.disabled_at&&["player","developer"].includes(account.role);
    if(!allowed||!account||salt!==account.password_salt||!equalHash(actual,account.password_hash))return hostedMessage("Sign-in unsuccessful","Incorrect username, email or password. Use password recovery if you have not set a password yet.",401);
    const keep=form.get("remember")==="yes",session=randomHex(32),t=now(),previous=userSession(request);
@@ -152,7 +152,7 @@ export async function hostedAuth(request:Request,db:D1Database,config:GuestConfi
    const username=existing?.username??field(form,"username",24).toLowerCase();
    const name=field(form,"display_name",80,false)||username,salt=digestField(form,"password_salt",32),hash=digestField(form,"password_digest",64);
    if(!validUser(username)||/[\r\n\t]/.test(name))throw new InvalidSubmission("Choose a username of 3–24 letters, numbers, dots, underscores or hyphens.");
-   if(await db.prepare("SELECT 1 FROM accounts WHERE username=? COLLATE NOCASE AND email<>?").bind(username,link.email).first())return hostedMessage("Username unavailable","Go back and choose a different username.",409);
+   if(await db.prepare("SELECT 1 FROM accounts WHERE lower(username)=lower(?) AND email<>?").bind(username,link.email).first())return hostedMessage("Username unavailable","Go back and choose a different username.",409);
    const stamp=new Date().toISOString(),at=now(),keep=form.get("remember")==="yes",session=randomHex(32);
    // All credential changes, session revocation and token consumption are atomic.
    const proof="EXISTS(SELECT 1 FROM account_email_links WHERE token_hash=? AND email=? AND expires_at>?)";

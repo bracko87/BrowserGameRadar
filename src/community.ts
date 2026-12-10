@@ -58,7 +58,7 @@ async function unreadCount(db:D1Database,a:HostedAccount){
 }
 type ProfileDetails={country:string;bio:string;website:string;has_avatar:number};
 async function privateProfile(db:D1Database,id:string){
- return await db.prepare("SELECT country,bio,website,avatar_data IS NOT NULL AS has_avatar FROM account_profiles WHERE account_id=?").bind(id).first<ProfileDetails>()??{country:"",bio:"",website:"",has_avatar:0};
+ return await db.prepare("SELECT country,bio,website,CASE WHEN avatar_data IS NOT NULL THEN 1 ELSE 0 END AS has_avatar FROM account_profiles WHERE account_id=?").bind(id).first<ProfileDetails>()??{country:"",bio:"",website:"",has_avatar:0};
 }
 const avatar=(a:HostedAccount,p:ProfileDetails)=>p.has_avatar?'<img class="account-avatar" src="/account/avatar" alt="Profile image">':'<span class="account-avatar account-initials" aria-hidden="true">'+esc(a.display_name.slice(0,2).toUpperCase())+'</span>';
 async function dashboard(db:D1Database,a:HostedAccount){
@@ -82,7 +82,7 @@ async function notifications(db:D1Database,a:HostedAccount,request:Request){
   // Only a server-generated timestamp from the displayed page is accepted; newer events remain unread.
   const read=field(form,"read_through",24);
   if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(read)||!Number.isFinite(Date.parse(read))||read>stamp())return fail("Invalid notification date.");
-  await db.prepare("INSERT INTO account_preferences(account_id,notifications_read_at) VALUES (?,?) ON CONFLICT(account_id) DO UPDATE SET notifications_read_at=MAX(notifications_read_at,excluded.notifications_read_at)").bind(a.id,read).run();
+  await db.prepare("INSERT INTO account_preferences(account_id,notifications_read_at) VALUES (?,?) ON CONFLICT(account_id) DO UPDATE SET notifications_read_at=CASE WHEN account_preferences.notifications_read_at>excluded.notifications_read_at THEN account_preferences.notifications_read_at ELSE excluded.notifications_read_at END").bind(a.id,read).run();
   return go("/account/notifications");
  }
  const {results}=await db.prepare("SELECT e.message,e.kind,e.created_at,g.slug,g.title,CASE WHEN e.created_at>COALESCE(p.notifications_read_at,'1970-01-01T00:00:00.000Z') THEN 1 ELSE 0 END AS unread FROM game_activity e JOIN games g ON g.id=e.game_id JOIN public_game_details d ON d.game_id=g.id LEFT JOIN account_preferences p ON p.account_id=?1 WHERE "+visible+" AND (EXISTS(SELECT 1 FROM game_follows f WHERE f.account_id=?1 AND f.game_id=e.game_id AND e.created_at>=f.created_at) OR EXISTS(SELECT 1 FROM game_owners o WHERE o.account_id=?1 AND o.game_id=e.game_id AND (e.created_at>=o.verified_at OR e.message='Game listing published.')) OR (e.message='Game listing published.' AND EXISTS(SELECT 1 FROM submission_publications sp JOIN game_submissions s ON s.id=sp.submission_id WHERE sp.game_id=e.game_id AND s.submitted_by_account_id=?1 AND e.created_at>=s.created_at))) ORDER BY e.created_at DESC,e.id LIMIT 100").bind(a.id).all<{message:string;kind:string;created_at:string;slug:string;title:string;unread:number}>();
