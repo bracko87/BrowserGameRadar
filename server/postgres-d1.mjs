@@ -113,11 +113,12 @@ async function execute(statement,client){
  const {data,duration}=await queryPrepared(statement,client);
  return response(data,duration);
 }
-export function createPostgresDatabase(pool){
+export function createPostgresDatabase(pool,{translateSql=sql=>sql}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw TypeError("A PostgreSQL pool is required");
+ if(typeof translateSql!=="function")throw TypeError("SQL translator must be a function");
  const owner={pool};
  return Object.freeze({
-  prepare(sql){return new Prepared(owner,compileSql(sql),[]);},
+  prepare(sql){return new Prepared(owner,compileSql(translateSql(sql)),[]);},
   async batch(items){
    if(!Array.isArray(items))throw TypeError("Batch must be an array");
    for(const item of items){
