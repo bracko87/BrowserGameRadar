@@ -1,6 +1,6 @@
 // Owner-initiated coordinated release. No deploy on import or local build.
 import {spawnSync} from "node:child_process";
-import {existsSync, mkdirSync, readFileSync, statSync, openSync, closeSync, unlinkSync} from "node:fs";
+import {existsSync, mkdirSync, readFileSync, writeFileSync, statSync, openSync, closeSync, unlinkSync} from "node:fs";
 import {homedir} from "node:os";
 import {dirname, join, resolve} from "node:path";
 import {fileURLToPath, pathToFileURL} from "node:url";
@@ -124,7 +124,14 @@ async function release(){
   stage="Cloudflare backend";
   cf(["deploy","--env","netlify_backend","--keep-vars","--var","BGR_RELEASE_COMMIT:"+sha]);
   stage="Netlify production";
-  nf(["deploy","--prod","--site",site,"--context","production","--no-build","--skip-functions-cache","--env","BGR_RELEASE_COMMIT="+sha,"--message","BGR-"+sha]);
+  // Embed the exact release in the bundled function rather than relying on
+  // a deploy-time CLI environment override being available at runtime.
+  const stamp=join(root,"netlify","release-stamp.mjs");
+  const original=readFileSync(stamp);
+  try{
+   writeFileSync(stamp,'export const buildRelease = '+JSON.stringify(sha)+';\n');
+   nf(["deploy","--prod","--site",site,"--context","production","--no-build","--skip-functions-cache","--message","BGR-"+sha]);
+  }finally{writeFileSync(stamp,original);}
   stage="live verification";
   await verifyLive(sha);
   console.log("RELEASE SUCCESS: both services and public pages verified for "+sha);
