@@ -267,3 +267,7 @@ The listing-date editor now has its own form and Save listing date action with r
 
 ### Homepage, submissions and news follow-up (2026-12-10)
 - Review branch: ownership enforced on both news submission routes and article revisions; homepage previews include cover, equal-width cards and article deep links; full-opacity home banners and stacked ranking vote controls. Submission quota disclosed, existing limits unchanged. Conflict responses now identify existing listings and link to correction actions without weakening duplicate/ownership protection. Main already contains dedicated listing-date save and regression coverage. Tests updated; execution and production release remain pending.
+
+
+### Combined ranking score (2026-12-10)
+- Owner approved combining genuine votes and automatic platform points in public rankings. All periods, homepage and previous monthly winners use the sum with a transparent breakdown; profile shows score plus both components. Ties prefer genuine votes, then title and slug. Genuine vote events, traffic analytics and finalized/annual vote-based awards are unchanged. Existing daily point ledger is reused; no migration or backfill. Tests extended; execution and production release pending.

@@ -167,17 +167,19 @@ export function homeGameBanners(games: Game[], categories: Category[], ranked = 
   const tag = ranked ? "ol" : "ul";
   return `<${tag} class="home-game-banners${ranked ? " ranked-banners" : ""}">${games.map(game => {
     const category = categories.find(item => item.slug === game.primary_category)?.name ?? "Uncategorized";
-    const votes = ranked ? (game as RankedGame).total_votes : null;
+    const rank = game as RankedGame;
+    const score = ranked ? rank.ranking_score : null;
+    const scoreLabel = score===null?"":`<small class="banner-votes" title="${rank.total_votes} player votes + ${rank.platform_points} random platform points">${new Intl.NumberFormat(english.tag).format(score)} ${score===1?"point":"points"}</small>`;
     return `<li><div class="home-game-banner">
       ${image(game, "banner-art")}
-      <div class="banner-copy"><a class="banner-title" href="${gameHref(game)}" title="${escapeHtml(game.title)}">${escapeHtml(game.title)}</a><div class="banner-meta"><small class="banner-category">${escapeHtml(category)}${ranked && (game as RankedGame).ranking_month ? " · "+escapeHtml((game as RankedGame).ranking_month!) : ""}</small>${ranked&&voteEnabled?`<div class="ranking-vote-stack">${voteControl(game,true,back)}<small class="banner-votes">${new Intl.NumberFormat(english.tag).format(votes??0)} ${votes===1?"vote":"votes"}</small></div>`:`${votes === null ? "" : `<small class="banner-votes">${new Intl.NumberFormat(english.tag).format(votes)} ${votes===1?"vote":"votes"}</small>`}${voteEnabled ? voteControl(game,true,back) : ""}`}</div></div>
+      <div class="banner-copy"><a class="banner-title" href="${gameHref(game)}" title="${escapeHtml(game.title)}">${escapeHtml(game.title)}</a><div class="banner-meta"><small class="banner-category">${escapeHtml(category)}${ranked && (game as RankedGame).ranking_month ? " · "+escapeHtml((game as RankedGame).ranking_month!) : ""}</small>${ranked&&voteEnabled?`<div class="ranking-vote-stack">${voteControl(game,true,back)}${scoreLabel}</div>`:`${scoreLabel}${voteEnabled ? voteControl(game,true,back) : ""}`}</div></div>
     </div></li>`;
   }).join("")}</${tag}>`;
 }
 
 function ranking(games: RankedGame[], categories: Category[], voteEnabled=false) {
   return `<div class="home-ranking">
-    ${games.length ? homeGameBanners(games, categories, true, voteEnabled) : '<div class="card rank-status"><strong>No rankings yet</strong><p>All-time rankings will appear when genuine voting data is available.</p></div>'}
+    ${games.length ? homeGameBanners(games, categories, true, voteEnabled) : '<div class="card rank-status"><strong>No rankings yet</strong><p>All-time rankings will appear when player votes or platform points are available.</p></div>'}
   </div>`;
 }
 
@@ -247,7 +249,7 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
         </section>
         <section id="rankings">
           <div class="section-head"><h2>Top Games</h2><a href="/rankings?period=all-time">All rankings ${arrow}</a></div>
-          ${ranking(games.ranked, categories,false)}
+          <p class="muted">Ranking score = player votes + random platform points (0–4 daily).</p>${ranking(games.ranked, categories,false)}
         </section>
       </div>
       </div>
@@ -380,7 +382,7 @@ function dateText(game: Game, scope: Scope) {
   return `Listed${shown!==original?" (corrected)":""} <time datetime="${date}">${date}</time>`;
 }
 
-export function profile(game: Game, details: { categories: Category[]; languages: GameLanguage[]; related: Game[]; platforms: GamePlatform[] }, community?:{social:string;news:string;reviews?:string;awards?:string;platformPoints?:number;voteStatus?:string}) {
+export function profile(game: Game, details: { categories: Category[]; languages: GameLanguage[]; related: Game[]; platforms: GamePlatform[] }, community?:{social:string;news:string;reviews?:string;awards?:string;platformPoints?:number;playerVotes?:number;voteStatus?:string}) {
   const website = officialWebsite(game);
   const label = gameLabel(game);
   return page(game.title, `<div class="wrap interior profile">
@@ -406,7 +408,7 @@ export function profile(game: Game, details: { categories: Category[]; languages
           <dt>Release date</dt><dd>${game.verified_release_date ? `<time datetime="${escapeHtml(game.verified_release_date)}">${escapeHtml(game.verified_release_date)}</time> (verified)` : "Not verified"}</dd>
           <dt>Website verification</dt><dd>${game.website_verification_status === "verified" ? `Verified${game.last_verified_at ? ` on ${escapeHtml(game.last_verified_at.slice(0, 10))}` : ""}` : "Pending"}</dd>
           <dt>Listing date${game.corrected_listing_date&&game.corrected_listing_date!==game.listing_date.slice(0,10)?" (corrected)":""}</dt><dd>${escapeHtml(game.corrected_listing_date??game.listing_date.slice(0,10))}</dd>
-          ${community?.platformPoints!==undefined?`<dt>Platform points</dt><dd><strong>${community.platformPoints.toLocaleString("en")}</strong> <small>(Random daily awards, not player votes or a popularity measure.)</small></dd>`:""}
+          ${community?.platformPoints!==undefined?`<dt>Ranking score</dt><dd><strong>${((community.playerVotes??0)+community.platformPoints).toLocaleString("en")}</strong></dd><dt>Player votes</dt><dd>${(community.playerVotes??0).toLocaleString("en")}</dd><dt>Platform points</dt><dd><strong>${community.platformPoints.toLocaleString("en")}</strong> <small>(Random daily awards, not player votes or a popularity measure.)</small></dd>`:""}
           <dt>Official website</dt><dd>${website ? `<a data-outbound-game="${escapeHtml(game.slug)}" href="${escapeHtml(website)}" rel="external">${escapeHtml(new URL(website).hostname)}</a>` : "Unavailable"}</dd>
         </dl>
         <ul class="pills" aria-label="Game categories">${details.categories.map(category => `<li><a href="${categoryHref(category)}">${category.is_primary ? "Primary: " : ""}${escapeHtml(category.name)}</a></li>`).join("")}</ul>

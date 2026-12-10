@@ -64,12 +64,12 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.doesNotMatch(profileVote.match(/<div class="actions profile-actions">[\s\S]*?<\/div>/)?.[0]??"",/data-inline-vote|>Vote<\/button>/);
  assert.match(profileVote,/<h2>Voting and rankings<\/h2>[\s\S]*?data-inline-vote[\s\S]*?name="game" value="tennis-legacy-rise-to-glory"/);
  assert.match(await text(get("/vote/airlinerra")),/Voting opens when the game is released and verified/);
- assert.match(ranking,/1,005 votes/);
- assert.match(ranking,/<div class="banner-meta"><small class="banner-category">Simulation<\/small><small class="banner-votes">1,005 votes<\/small>/);
+ assert.match(ranking,/1,005 points/);
+ assert.match(ranking,/<div class="banner-meta"><small class="banner-category">Simulation<\/small><small class="banner-votes" title="1005 player votes \+ 0 random platform points">1,005 points<\/small>/);
  assert.doesNotMatch(ranking,/#1|#2|Sample votes/);
  const rankingPageHtml=await text(get("/rankings?period=all-time"));
  assert.match(rankingPageHtml,/Local test rankings/);
- assert.match(rankingPageHtml,/<div class="ranking-vote-stack">[\s\S]*?>Vote<\/button>[\s\S]*?<small class="banner-votes">/);
+ assert.match(rankingPageHtml,/<div class="ranking-vote-stack">[\s\S]*?>Vote<\/button>[\s\S]*?<small class="banner-votes" title=/);
  assert.equal((await post("/register",{email:"bad@example.invalid"})).status,400);
  assert.equal((await post("/register",{email:"no@example.com"},"","https://other.invalid")).status,403);
  assert.equal((await get("/internal/admin-email-check")).status,404);
@@ -96,9 +96,24 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.deepEqual((await Promise.all([first.json(),duplicate.json()])).map(r=>r.status).sort(),["accepted","already"]);
  assert.equal((await post("/game/vote",ballot,reader)).status,303);
  const daily=await text(get("/rankings?period=daily"));
- assert.match(daily,/2 votes/);
+ assert.match(daily,/2 points/);
  assert.match(daily,/15 games per page/);
- assert.match(await text(get("/rankings?period=all-time")),/844 votes/);
+ assert.match(await text(get("/rankings?period=all-time")),/844 points/);
+ await pilot.withDatabase(async db=>{
+  await db.prepare("INSERT INTO platform_point_runs(award_day) VALUES(date('now')) ON CONFLICT DO NOTHING").run();
+  await db.prepare("DELETE FROM platform_point_daily WHERE award_day=date('now')").run();
+  await db.prepare("INSERT INTO platform_point_daily(game_id,award_day,points) VALUES ('owner-tennis-legacy',date('now'),3),('owner-airlinerra',date('now'),4)").run();
+ });
+ for(const period of ["daily","weekly","monthly","annual"]){
+  const combined=await text(get("/rankings?period="+period));
+  assert.match(combined,/title="2 player votes \+ 3 random platform points">5 points/);
+  assert.match(combined,/title="0 player votes \+ 4 random platform points">4 points/);
+ }
+ assert.match(await text(get("/rankings?period=all-time")),/847 points/);
+ assert.match(await text(get("/")),/847 points/);
+ assert.match(await text(get("/games/tennis-legacy-rise-to-glory")),/Ranking score<\/dt><dd><strong>847<\/strong>/);
+ await pilot.withDatabase(async db=>{await db.prepare("DELETE FROM platform_point_daily WHERE award_day=date('now')").run();await db.prepare("DELETE FROM platform_point_runs WHERE award_day=date('now')").run();});
+
  await pilot.withDatabase(async db=>{
   const count=await db.prepare("SELECT COUNT(*) AS n FROM game_vote_events WHERE demo_only=1 AND vote_day=date('now')").first();
   assert.equal(count.n,2);
@@ -362,7 +377,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  changes.set("remove_cover","yes");
  assert.equal((await post(adminEdit,changes,admin)).status,303);
  assert.equal((await get(adminMedia)).status,404);
- assert.match(await text(get("/rankings?period=all-time")),/1,005 votes/);
+ assert.match(await text(get("/rankings?period=all-time")),/1,005 points/);
 
  const inbox=await text(get("/account/notifications",reader));
  assert.match(inbox,/First developer announcement/);assert.match(inbox,/Release information updated: Released/);assert.match(inbox,/New ·/);
