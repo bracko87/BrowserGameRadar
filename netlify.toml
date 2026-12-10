@@ -1,6 +1,8 @@
 # Netlify owns static hosting and routes dynamic requests through its server function.
 [build]
-  command = "npm run build:netlify"
+  command = "npm run build:netlify:hosted"
+  # Git pushes do not publish. The private production build hook bypasses ignore.
+  ignore = "exit 0"
   publish = "public"
   functions = "netlify/functions"
 
@@ -21,3 +23,7 @@
   to = "https://www.browsergameradar.com/:splat"
   status = 301
   force = true
+
+# Run only after Netlify has successfully built and bundled its functions.
+[[plugins]]
+  package = "./netlify/plugins/coordinated-release"
