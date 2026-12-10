@@ -1,6 +1,6 @@
 # Netlify owns static hosting and routes dynamic requests through its server function.
 [build]
-  command = "npm run build:netlify && node scripts/netlify-release-build.mjs"
+  command = "npm run build:netlify:hosted"
   # Git pushes do not publish. The private production build hook bypasses ignore.
   ignore = "exit 0"
   publish = "public"

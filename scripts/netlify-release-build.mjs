@@ -18,6 +18,7 @@ export function releaseContext(env){
  if(env.SITE_NAME!=="browsergameradar"||env.BRANCH!=="main"||env.PULL_REQUEST==="true"||
  !/^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)bracko87\/BrowserGameRadar(?:\.git)?$/i.test(env.REPOSITORY_URL??""))
   throw Error("Unexpected production site, repository or branch; no backend deployment.");
+ if(env.INCOMING_HOOK_TITLE!=="Publish Browser Game Radar")throw Error("Use the designated private production build hook; no backend changes.");
  if(env.BGR_NETLIFY_RELEASE!=="enabled")throw Error("Complete the one-time coordinated Netlify release setup (BGR_NETLIFY_RELEASE). No backend changes.");
  if(!shaPattern.test(env.COMMIT_REF??""))throw Error("Missing Git commit for production build.");
  if(!/^[a-f0-9]{32}$/i.test(env.CLOUDFLARE_ACCOUNT_ID??"")||!env.CLOUDFLARE_API_TOKEN||!(/^[a-f0-9]{64}$/.test(env.BGR_GATEWAY_KEY??"")))
