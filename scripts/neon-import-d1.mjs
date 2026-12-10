@@ -7,6 +7,8 @@ import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { emitKeypressEvents } from "node:readline";
+import { createInterface } from "node:readline/promises";
+import { spawnSync } from "node:child_process";
 
 const devHost="ep-flat-cake-bh4l03wk.c-10.eu-central-1.aws.neon.tech";
 const pooledHost=devHost.replace(".c-10","-pooler.c-10");
@@ -70,8 +72,18 @@ export function replayDump(raw) {
   return {db,skippedTriggers};
  }catch(e){db.close();throw e;}
 }
+export function normalizeConnection(raw){
+ const value=raw.replace(/^\uFEFF/,"").trim();
+ const wrapped=/^psql\s+(['"])(postgres(?:ql)?:\/\/[^\r\n]+)\1$/i.exec(value);
+ const quoted=/^(['"])(postgres(?:ql)?:\/\/[^\r\n]+)\1$/i.exec(value);
+ const result=wrapped?.[2]??quoted?.[2]??value;
+ if(!/^postgres(?:ql)?:\/\/[^\s]+$/i.test(result))throw Error("Connection input invalid: copy the full development connection URI, not a masked example.");
+ return result;
+}
 export function validateConnection(raw){
- const u=new URL(raw.trim());
+ let u;
+ try{u=new URL(normalizeConnection(raw));}catch{throw Error("Connection input invalid: copy the full development connection URI, not a masked example.");}
+ if(u.password.includes("*"))throw Error("Connection input invalid: copy the unmasked connection URI.");
  if(!["postgres:","postgresql:"].includes(u.protocol)||![devHost,pooledHost].includes(u.hostname)||u.port&&u.port!=="5432"||u.pathname!=="/neondb"||!u.username||!u.password)throw Error("Connection refused: use the development branch's neondb connection string, never production.");
  return {host:devHost,port:5432,database:"neondb",user:decodeURIComponent(u.username),password:decodeURIComponent(u.password),ssl:{rejectUnauthorized:true},enableChannelBinding:true,connectionTimeoutMillis:20000};
 }
@@ -92,6 +104,14 @@ async function promptSecret(){
   function cleanup(){input.off("keypress",listener);input.setRawMode(false);input.pause();process.stdout.write("\n");}
   input.on("keypress",listener);
  });
+}
+async function connectionFromClipboard(){
+ if(process.platform!=="win32")throw Error("Clipboard mode requires Windows.");
+ const rl=createInterface({input:process.stdin,output:process.stdout});
+ try{await rl.question("In Neon, select development, click Copy connection string, then return here and press Enter (do not paste): ");}finally{rl.close();}
+ const result=spawnSync("powershell.exe",["-NoProfile","-NonInteractive","-Command","[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Clipboard -Raw"],{encoding:"utf8",windowsHide:true,timeout:10000,maxBuffer:16384});
+ if(result.error||result.status!==0||!result.stdout.trim())throw Error("Connection input invalid: Windows clipboard could not be read.");
+ return result.stdout;
 }
 export function topoOrder(tables,dependencies){
  const result=[],remaining=new Set(tables);
@@ -135,7 +155,7 @@ async function main(){
   stage="connection";
   const require=createRequire(resolve(".wrangler/neon-import/package.json"));
   const {Client}=require("pg");
-  const config=validateConnection(await promptSecret());
+  const config=validateConnection(await (process.argv.includes("--clipboard")?connectionFromClipboard():promptSecret()));
   client=new Client(config);await client.connect();connected=true;
   stage="target validation";
   await client.query("BEGIN");inTransaction=true;
@@ -189,7 +209,7 @@ async function main(){
   console.log("IMPORT SUCCESS: "+tables.length+" tables, "+[...sourceCounts.values()].reduce((a,b)=>a+b,0)+" rows, content hashes matched. Development only.");
  }catch(e){
   if(inTransaction)await client.query("ROLLBACK").catch(()=>{});
-  if(stage==="connection"||stage==="transactional import"||stage==="commit"){const code=safeMessage(e);const detail=String(e.message).startsWith("Connection refused:")?e.message:code==="MODULE_NOT_FOUND"?"PostgreSQL driver missing; run the documented npm install command.":code;throw Error("Import stopped at "+stage+" ("+detail+"). No credentials or row data printed. If connection failed during commit, verify target counts before retry.");}
+  if(stage==="connection"||stage==="transactional import"||stage==="commit"){const code=safeMessage(e);const detail=/^Connection (?:refused|input invalid):/.test(String(e.message))?e.message:code==="MODULE_NOT_FOUND"?"PostgreSQL driver missing; run the documented npm install command.":code;throw Error("Import stopped at "+stage+" ("+detail+"). No credentials or row data printed. If connection failed during commit, verify target counts before retry.");}
   throw e;
  }finally{if(connected)await client.end().catch(()=>{});db.close();}
 }
