@@ -35,3 +35,16 @@ From the separate migration checkout:
     node scripts/neon-adapter-smoke.mjs
 
 The second command reads the development-only connection string from the clipboard when Enter is pressed. It uses the already-installed private pg dependency and only reads application rows and writes session-local temporary tables. Never paste passwords into chat or console. Expect ADAPTER SMOKE PASS. No deployment occurs.
+
+## Application SQL compatibility milestone
+
+The shared catalogue and account modules retain compatibility with the original D1 runtime while the optional Node adapter translation layer handles the reviewed SQLite expressions (UTC dates, keyword matching, conflict handling, period casts, JSON arrays and platform aggregation). The migration branch is still not wired into the production or localhost request pipeline. No deployment should be attempted.
+
+Verification in Neon development: 28 captured catalogue/ranking/profile/homepage SELECT queries executed in a read-only transaction with controlled literal test parameters; 177 additional statements from the backend were accepted by PREPARE in read-only transactions, including 23 concatenated SQL templates. PREPARE is not an execution or behavioural test of writes. Seven compatibility checks passed in an isolated JavaScript harness, with the actual Node tests and real pg smoke test still pending on the owner's machine.
+
+Run these separately in the migration worktree:
+
+    node --test test/postgres-d1.test.mjs test/postgres-application-sql.test.mjs
+    node scripts/neon-application-sql-smoke.mjs
+
+The smoke test uses the development-only connection from the Windows clipboard and opens a read-only PostgreSQL session. It tests the real driver and shared TypeScript catalogue functions. It does not create editorial picks or change existing application records. Remaining: dynamically assembled queries not yet covered, transaction/concurrency parity, full write workflow tests, Node/Netlify runtime wiring, localhost and production parity, scheduled tasks, cutover rehearsal, and explicit owner approval.
