@@ -46,9 +46,10 @@ export async function newsAdmin(request:Request,db:D1Database,config?:GuestConfi
   if(!uuid.test(id)||!["approve","reject"].includes(action))return fail("Invalid review.");
   const row=await db.prepare(rowSelect+" WHERE r.id=? AND r.status='pending'").bind(id).first<Review>();
   if(!row)return fail("Review already decided.",409);
+  if(action==="approve"&&!await db.prepare("SELECT 1 FROM game_owners WHERE game_id=? AND account_id=?").bind(row.game_id,row.account_id).first())return fail("This author no longer manages the game. Reject the submission or ask the verified owner to submit it.",409);
   const reason=field(f,"reason",1000,action==="reject");
   const title=action==="approve"?field(f,"title",120):row.title,body=action==="approve"?field(f,"body",5000):row.body;
-  const result=await db.prepare("UPDATE news_review SET title=?,body=?,status=?,decided_at=?,reason=? WHERE id=? AND status='pending' AND (?='rejected' OR EXISTS(SELECT 1 FROM public_game_details d WHERE d.game_id=news_review.game_id AND "+visible+"))").bind(title,body,action==="approve"?"approved":"rejected",now(),reason,id,action==="approve"?"approved":"rejected").run();
+  const result=await db.prepare("UPDATE news_review SET title=?,body=?,status=?,decided_at=?,reason=? WHERE id=? AND status='pending' AND (?='rejected' OR EXISTS(SELECT 1 FROM public_game_details d WHERE d.game_id=news_review.game_id AND "+visible+") AND EXISTS(SELECT 1 FROM game_owners o WHERE o.game_id=news_review.game_id AND o.account_id=news_review.account_id))").bind(title,body,action==="approve"?"approved":"rejected",now(),reason,id,action==="approve"?"approved":"rejected").run();
   if(!result.meta.changes)return fail("Review unavailable.",409);
   if(config&&await mail(config,row.email,"Browser Game Radar: news "+(action==="approve"?"approved":"rejected"),title+"\n\n"+reason+"\n\n"+config.origin+"/news/submit","news-decision/"+id,undefined,{kind:"community",url:config.origin+"/news/submit",label:"View your submissions"}))await db.prepare("UPDATE news_review SET notice_sent=1 WHERE id=?").bind(id).run();
   return go(path);

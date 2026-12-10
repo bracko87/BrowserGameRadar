@@ -48,6 +48,8 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(home,/Sponsored game placement/);
  assert.match(home,/class="house-promotion sponsor-art-box" data-promotion="propeloton-manager"/);
  assert.match(home,/class="sponsor-background"/);
+ assert.match(home,/<div class="full-promotion-banner">[\s\S]*?View Game/);
+ assert.doesNotMatch(home.match(/<div class="full-promotion-banner">[\s\S]*?<\/div><\/div><\/div>/)?.[0]??"",/<h3>|class="eyebrow"/);
  assert.match(await text(get("/advertise")),/Current complimentary promotions[\s\S]*ProPeloton Manager/);
  assert.match(home,/<dl class="hero-stats"><div><dt>Listed games<\/dt>/);
  assert.match(home.match(/<section id="game-of-the-day">[\s\S]*?<\/section>/)?.[0]??"",/<div class="actions">[\s\S]*?Play Now[\s\S]*?View Game[\s\S]*?data-inline-vote[\s\S]*?name="game" value="tennis-legacy-rise-to-glory"/);
@@ -65,7 +67,9 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(ranking,/1,005 votes/);
  assert.match(ranking,/<div class="banner-meta"><small class="banner-category">Simulation<\/small><small class="banner-votes">1,005 votes<\/small>/);
  assert.doesNotMatch(ranking,/#1|#2|Sample votes/);
- assert.match(await text(get("/rankings?period=all-time")),/Local test rankings/);
+ const rankingPageHtml=await text(get("/rankings?period=all-time"));
+ assert.match(rankingPageHtml,/Local test rankings/);
+ assert.match(rankingPageHtml,/<div class="ranking-vote-stack">[\s\S]*?>Vote<\/button>[\s\S]*?<small class="banner-votes">/);
  assert.equal((await post("/register",{email:"bad@example.invalid"})).status,400);
  assert.equal((await post("/register",{email:"no@example.com"},"","https://other.invalid")).status,403);
  assert.equal((await get("/internal/admin-email-check")).status,404);
@@ -397,7 +401,11 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.equal((await post("/developer/submit",duplicateFields,reader)).status,201);
  let duplicateId;
  await pilot.withDatabase(async db=>{duplicateId=(await db.prepare("SELECT id FROM game_submissions WHERE title=?").bind(duplicateFields.title).first()).id;});
- assert.equal((await post("/review-admin",{id:duplicateId,action:"publish",confirm:"yes",grant_existing:"yes",subject:"Duplicate",reply:"Should not publish."},admin)).status,409);
+ const duplicateDecision=await post("/review-admin",{id:duplicateId,action:"publish",confirm:"yes",grant_existing:"yes",subject:"Duplicate",reply:"Should not publish."},admin);
+ assert.equal(duplicateDecision.status,409);
+ const conflictHtml=await duplicateDecision.text();
+ assert.match(conflictHtml,/href="\/review-admin\?game=community-recommendation-fixture"/);
+ assert.match(conflictHtml,/Edit pending submission/);
  assert.equal((await get("/games/community-duplicate-fixture")).status,404);
  await pilot.withDatabase(async db=>{await db.prepare("UPDATE accounts SET role='developer' WHERE email='reader@example.com'").run();});
  const out=await post("/logout",{},developer);

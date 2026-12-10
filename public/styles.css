@@ -540,3 +540,10 @@ p { overflow-wrap: anywhere; }
 .ranking-vote-stack .banner-votes{line-height:1.15}
 @media(max-width:900px){.home-news-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.home-news-grid{grid-template-columns:1fr}.full-promotion-banner .sponsor-main{padding:7px}.full-promotion-banner .actions{gap:5px}}
+
+/* Ranking vote stack spans the title and category rows without clipping. */
+.home-game-banner:has(.ranking-vote-stack) .banner-copy{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:12px;align-items:center}
+.home-game-banner:has(.ranking-vote-stack) .banner-title{grid-column:1;grid-row:1}
+.home-game-banner:has(.ranking-vote-stack) .banner-meta{display:contents}
+.home-game-banner:has(.ranking-vote-stack) .banner-category{grid-column:1;grid-row:2}
+.home-game-banner .ranking-vote-stack{grid-column:2;grid-row:1/3}
