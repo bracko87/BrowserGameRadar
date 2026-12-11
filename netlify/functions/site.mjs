@@ -150,7 +150,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   const guestPath=/^\/vote\/[a-z0-9-]{1,80}$/.test(path),guestPost=path==="/game/guest-vote",accountPost=path==="/game/vote";
   if(guestVoteEnabled&&(guestPath||guestPost||accountPost)){
    const ip=typeof context?.ip==="string"?context.ip:"";
-   if(isIP(ip)){
+   if(isIP(ip)&&!ip.includes("%")){
     const secret=env.BGR_GUEST_VOTE_KEY||gatewayKey;
     const values=cookieParts.filter(v=>v.startsWith("__Host-bgr-ballot="));
     const parts=values.length===1?values[0].slice("__Host-bgr-ballot=".length).split("."):[];
@@ -165,7 +165,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
     if(id)guestBrowser=hash(secret,"ballot-browser:"+day+":"+id);
     // Canonicalize IP representation without persisting it. Group IPv6 by /64.
     let network=ip;
-    if(isIP(ip)===6){const normalized=new URL("http://["+ip+"]/").hostname.slice(1,-1);const [left,right=""]=normalized.split("::");const a=left?left.split(":"):[],b=right?right.split(":"):[];const full=normalized.includes("::")?[...a,...Array(8-a.length-b.length).fill("0"),...b]:a;network=full.slice(0,4).map(v=>v.padStart(4,"0")).join(":")+"/64";}
+    if(isIP(ip)===6){const normalized=new URL("http://["+ip+"]/").hostname.slice(1,-1);const [left,right=""]=normalized.split("::");const a=left?left.split(":"):[],b=right?right.split(":"):[];const full=normalized.includes("::")?[...a,...Array(8-a.length-b.length).fill("0"),...b]:a;const expanded=full.map(v=>v.padStart(4,"0"));network=expanded.slice(0,5).every(v=>v==="0000")&&expanded[5]==="ffff"?[parseInt(expanded[6].slice(0,2),16),parseInt(expanded[6].slice(2),16),parseInt(expanded[7].slice(0,2),16),parseInt(expanded[7].slice(2),16)].join("."):expanded.slice(0,4).join(":")+"/64";}
     guestNetwork=hash(secret,"ballot-network:"+day+":"+network);
    }else if(guestPost)return secure(message("Guest voting is temporarily unavailable. Please try again later.",503));
   }else if(guestPost)return secure(message("Guest voting is not enabled.",503));
@@ -180,7 +180,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   }
   const target=new URL(BACKEND);target.pathname=url.pathname;target.search=url.search;
   const headers=new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-owner":owner?"1":"0","x-bgr-public-origin":url.origin});
-  if(guestVoteEnabled&&(guestPath||guestPost||accountPost))headers.set("x-bgr-guest-enabled","1");
+  if(guestVoteEnabled&&guestNetwork)headers.set("x-bgr-guest-enabled","1");
   if(guestBrowser&&guestNetwork){headers.set("x-bgr-guest-browser",guestBrowser);headers.set("x-bgr-guest-network",guestNetwork);headers.set("x-bgr-guest-day",day);}
   if(analyticsEnabled)headers.set("x-bgr-analytics-enabled","1");
   if(outboundKey){headers.set("x-bgr-outbound-key",outboundKey);headers.set("x-bgr-analytics-consent","yes");}
