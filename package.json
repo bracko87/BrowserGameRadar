@@ -30,7 +30,8 @@
     "test:local-admin": "node --test test/local-admin.test.mjs",
     "qa:journey": "node --test test/user-journey.test.mjs",
     "qa:journey:watch": "node scripts/qa-journey-watch.mjs",
-    "test:neon-runtime": "node --test test/neon-runtime.test.mjs"
+    "test:neon-runtime": "node --test test/neon-runtime.test.mjs",
+    "dev:neon": "node scripts/dev-local.mjs --neon"
   },
   "devDependencies": {
     "playwright": "1.65.2",
