@@ -1,5 +1,6 @@
 import { homepageHousePromotions } from "./catalog";
 import { housePromotionCard } from "./pages";
+import {beginAdvertisingCheckout,type StripeAdConfig} from "./stripe-ads";
 import { adminScreen } from "./admin-layout";
 import { field, go, type HostedAccount } from "./hosted-accounts";
 import { readForm, InvalidSubmission } from "./submissions";
@@ -74,8 +75,13 @@ export async function promotionAdmin(db:D1Database,request:Request){
  return adminScreen("Cross-promotion moderation","promotion",rows.map(o=>'<section class="card info-panel"><h2>'+esc(o.title)+' · '+esc(o.status)+'</h2><p>'+esc(o.contact_email)+'</p><p>Offered: '+esc(tags(o.types).join(", "))+'</p><p>Requested: '+esc(tags(o.requested).join(", "))+'</p><p class="community-copy">'+esc(o.terms)+'</p><p>'+esc(o.partners)+' · '+esc(o.available)+'</p>'+ (['pending','active','paused'].includes(o.status)?startForm(path)+hidden("id",o.id)+input("Decision note","reason","",1000)+(o.status==="pending"?'<button name="action" value="approve" class="button primary">Approve offer</button><button name="action" value="reject" class="button secondary">Reject</button>':'')+'<button name="action" value="close" class="button secondary">Close offer</button></form>':'')+'</section>').join(""));
 }
 
-type Ad={id:string;game_id:string;account_id:string;creative_url:string;message:string;billing_email:string;requested_start:string;status:string;reason:string;starts_at:string|null;ends_at:string|null;title:string;slug:string;artwork:string|null};
+type Ad={id:string;game_id:string;account_id:string;creative_url:string;message:string;billing_email:string;requested_start:string;status:string;reason:string;starts_at:string|null;ends_at:string|null;title:string;slug:string;artwork:string|null;payment_state?:string|null;payment_intent?:string|null;refunded_cents?:number;live_mode?:boolean};
 const adSelect="SELECT r.*,g.title,g.slug,d.artwork FROM advertising_requests r JOIN games g ON g.id=r.game_id JOIN public_game_details d ON d.game_id=g.id";
+const adPaymentSelect="SELECT r.*,g.title,g.slug,d.artwork,p.state AS payment_state,p.payment_intent,p.refunded_cents,p.live_mode FROM advertising_requests r JOIN games g ON g.id=r.game_id JOIN public_game_details d ON d.game_id=g.id LEFT JOIN advertising_payments p ON p.request_id=r.id";
+const tomorrow=()=>new Date(Date.now()+86400000).toISOString().slice(0,10);
+function adStatus(r:Ad){return r.status==="active"?(r.ends_at&&r.ends_at<=day()?"Expired":r.starts_at&&r.starts_at>day()?"Scheduled":"Active"):r.status==="approved"?"Approved · awaiting payment":r.status==="pending"?"Awaiting review":r.status==="cancelled"?"Cancelled":"Rejected";}
+function paymentStatus(r:Ad){return r.payment_state?({creating:"Checkout being prepared",open:"Awaiting Stripe payment",paid:"Paid",expired:"Checkout expired",refunded:"Refunded",review:"Payment needs administrator review"}[r.payment_state]??r.payment_state):"Not paid";}
+function daysRemaining(r:Ad){return r.ends_at?Math.max(0,Math.ceil((Date.parse(r.ends_at)-Date.parse(day()))/86400000)):0;}
 export async function advertisePublic(db:D1Database){
  const n=await db.prepare("SELECT COUNT(*) AS n FROM advertising_requests WHERE status='active' AND starts_at<=date('now') AND ends_at>date('now')").first<{n:number}>();
  const house=await homepageHousePromotions(db,false);
@@ -84,26 +90,53 @@ export async function advertisePublic(db:D1Database){
  const slots=Array.from({length:3},(_,i)=>'<article class="card ad-availability"><span class="eyebrow">Campaign space '+(i+1)+'</span><h3>'+(i<available?"Available":"Currently booked")+'</h3><p>'+(i<available?"30 days of rotating sponsored visibility.":"Request a future campaign date.")+'</p><a class="button secondary" href="/advertise/request">'+(i<available?"Request this placement":"Request future dates")+'</a></article>').join("");
  return screen("Advertise",'<div class="advertise-layout"><section class="ad-hero card"><div><p class="eyebrow">Premium game promotion</p><h2>Put your game on the radar.</h2><p>Reach visitors browsing Browser Game Radar with clearly labeled sponsored banners on the homepage, game directory, rankings, news and discovery pages.</p><div class="ad-benefits"><span>30 days of promotion</span><span>Rotating placements</span><span>Independent of rankings</span></div></div><div class="ad-price"><span class="eyebrow">Campaign price</span><strong>€9</strong><span>per 30 days · one campaign</span><a class="button primary" href="/advertise/request">Submit advertising request</a><small>Review required before payment</small></div></section><section class="ad-showcase"><div class="ad-section-heading"><h2>Current complimentary promotions</h2><p>Examples of our full-color homepage banner placements.</p></div><div class="ad-slots">'+(examples||'<p>No complimentary promotions currently displayed.</p>')+'</div></section><section><div class="ad-section-heading"><h2>Advertising availability</h2><p>'+available+' of 3 paid campaign spaces currently available. Future dates subject to approval.</p></div><div class="ad-availability-grid">'+slots+'</div></section><section class="card ad-how"><h2>How it works</h2><div class="ad-steps"><div><strong>01 · Submit</strong><p>Choose your published game, banner and preferred date.</p></div><div><strong>02 · Review</strong><p>We check the creative and campaign availability.</p></div><div><strong>03 · Payment</strong><p>Confirm the price and payment after approval.</p></div><div><strong>04 · Promotion</strong><p>Your approved campaign runs for 30 days.</p></div></div><p class="muted">Paid visibility never changes organic rankings, votes or awards. No guaranteed visits or clicks. No automatic renewal. Final tax and price details are confirmed before payment.</p></section></div>');
 }
-export async function advertisingMember(db:D1Database,a:HostedAccount,request:Request){
- const path="/advertise/request";
+export async function advertisingMember(db:D1Database,a:HostedAccount,request:Request,payments?:StripeAdConfig|null,config?:GuestConfig){
+ const path="/advertise/request",managed=payments!==undefined;
  if(request.method==="GET"){
-  const rows=(await db.prepare(adSelect+" WHERE r.account_id=? ORDER BY r.created_at DESC LIMIT 100").bind(a.id).all<Ad>()).results;
-  return screen("Advertising request",'<p>€9 proposed price for 30 days. No payment is taken here.</p>'+startForm(path)+await selectGames(db,a,true)+input("Creative / banner URL (optional; game cover is default)","creative_url","",1000,"url")+area("Promotion message","message","",300)+input("Requested start date","requested_start",day(),10,"date",true)+input("Billing contact (verified email)","email",a.email,254,"email",true)+button("Submit advertising request")+'</form><h2>My requests</h2>'+rows.map(r=>'<section class="card info-panel"><h3>'+esc(r.title)+'</h3><p>'+esc(r.status==="active"&&r.ends_at&&r.ends_at<=day()?"expired":r.status)+' · '+esc(r.reason)+'</p><p>'+esc(r.starts_at??r.requested_start)+' – '+esc(r.ends_at??"To be confirmed")+'</p></section>').join(""));
+  const rows=(await db.prepare((managed?adPaymentSelect:adSelect)+" WHERE r.account_id=? ORDER BY r.created_at DESC LIMIT 100").bind(a.id).all<Ad>()).results;
+  const returned=new URL(request.url).searchParams.get("payment");
+  const notice=returned==="returned"?'<p class="card info-panel" role="status">Returned from Stripe. Only a verified payment confirmation activates your campaign. Refresh this page to see the current status.</p>':returned==="cancelled"?'<p class="card info-panel" role="status">Checkout was closed. An open checkout may be resumed from your request.</p>':"";
+  return screen("Advertising request",notice+'<p>€9 total for a 30-day campaign. Submit your game for review first. No payment is taken until you choose to pay an approved reservation.'+(managed&&!payments?' Online payment is not available yet.':"")+'</p>'+startForm(path)+await selectGames(db,a,true)+input("Creative / banner URL (optional; game cover is default)","creative_url","",1000,"url")+area("Promotion message","message","",300)+input("Requested start date","requested_start",managed?tomorrow():day(),10,"date",true)+input("Billing contact (verified email)","email",a.email,254,"email",true)+button("Submit advertising request")+'</form><h2>My campaigns</h2>'+ (rows.map(r=>'<section class="card info-panel ad-campaign"><h3>'+esc(r.title)+'</h3><p><strong>'+esc(adStatus(r))+'</strong> · '+esc(r.reason)+'</p><p>'+esc(r.starts_at??r.requested_start)+' – '+esc(r.ends_at??"To be confirmed")+'</p>'+(managed?'<p>Payment: '+esc(paymentStatus(r))+(r.refunded_cents?' · Refunded €'+(r.refunded_cents/100).toFixed(2):"")+'</p>':"")+(r.status==="active"?'<p>'+ (r.starts_at&&r.starts_at>day()?"30 days from scheduled start":daysRemaining(r)+" days remaining")+'</p>':"")+(payments&&r.status==="approved"&&(!r.payment_state||["creating","open"].includes(r.payment_state))?startForm(path)+hidden("id",r.id)+hidden("action","checkout")+checkbox("terms","yes","I confirm the 30-day campaign, the reserved dates and €9 total price; I accept the advertising terms.")+'<p><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></p>'+button(r.payment_state==="open"?"Resume Stripe Checkout":"Pay €9 securely with Stripe")+'</form>':"")+'</section>').join("")||'<p class="card empty">No advertising campaigns yet.</p>'));
  }
- const f=await readForm(request),g=await selectedGame(db,a,field(f,"game",80),true),date=field(f,"requested_start",10),creative=safeHttps(field(f,"creative_url",1000,false)),message=field(f,"message",300);
- if(!validDate(date)||date<day()||field(f,"email",254).toLowerCase()!==a.email.toLowerCase())return fail("Choose a valid future start date and your verified email.");
- const r=await db.prepare("INSERT INTO advertising_requests(id,game_id,account_id,creative_url,message,billing_email,requested_start,created_at,status) SELECT ?,?,?,?,?,?,?,?,'pending' WHERE NOT EXISTS(SELECT 1 FROM advertising_requests WHERE game_id=? AND (status IN ('pending','approved') OR (status='active' AND ends_at>date('now')))) AND (SELECT COUNT(*) FROM advertising_requests WHERE account_id=? AND substr(created_at,1,10)=date('now'))<3").bind(crypto.randomUUID(),g.id,a.id,creative,message,a.email,date,now(),g.id,a.id).run();
+ const f=await readForm(request);
+ if(f.get("action")==="checkout"){
+  if(!payments)return fail("Online advertising payments are not enabled.",503);
+  if(f.get("terms")!=="yes")return fail("Confirm the campaign terms and price.");
+  const url=await beginAdvertisingCheckout(db,payments,field(f,"id",36),a.id);
+  return url?go(url):screen("Checkout unavailable",'<p>The reservation is no longer available for a new checkout, or payment has already been confirmed. Check your campaign status or contact support.</p><a href="'+path+'">My campaigns</a>',409);
+ }
+ const g=await selectedGame(db,a,field(f,"game",80),true),date=field(f,"requested_start",10),creative=safeHttps(field(f,"creative_url",1000,false)),message=field(f,"message",300);
+ if(!validDate(date)||date<(managed?tomorrow():day())||field(f,"email",254).toLowerCase()!==a.email.toLowerCase())return fail("Choose a valid future start date and your verified email.");
+ const id=crypto.randomUUID();
+ const r=await db.prepare("INSERT INTO advertising_requests(id,game_id,account_id,creative_url,message,billing_email,requested_start,created_at,status) SELECT ?,?,?,?,?,?,?,?,'pending' WHERE NOT EXISTS(SELECT 1 FROM advertising_requests WHERE game_id=? AND (status IN ('pending','approved') OR (status='active' AND ends_at>date('now')))) AND (SELECT COUNT(*) FROM advertising_requests WHERE account_id=? AND substr(created_at,1,10)=date('now'))<3").bind(id,g.id,a.id,creative,message,a.email,date,now(),g.id,a.id).run();
  if(!r.meta.changes)return fail("A current request exists or the daily request limit was reached.",409);
+ if(managed&&config)await mail(config,config.admin,"New advertising request: "+g.title,"Review this advertising request in the administrator dashboard.", "ad-request/"+id,a.email,{kind:"community",url:config.origin+"/review-admin?section=ads",label:"Review advertising requests"}).catch(()=>false);
  return go(path);
 }
-export async function advertisingAdmin(db:D1Database,request:Request){
- const path="/review-admin?section=ads";
+export async function advertisingAdmin(db:D1Database,request:Request,payments?:StripeAdConfig|null,config?:GuestConfig){
+ const path="/review-admin?section=ads",managed=payments!==undefined;
  if(request.method==="POST"){
   const f=await readForm(request),id=field(f,"id",36),action=field(f,"action",20),reason=field(f,"reason",1000,action==="reject");
-  if(action==="activate"){
+  if(managed){
+   if(action==="approve"){
+    const date=field(f,"start",10);
+    if(!validDate(date)||date<tomorrow())return fail("Reserve a start date at least one UTC day in the future.");
+    const r=await db.prepare("SELECT bgr_ad_approve(?,?,?) AS ok").bind(id,date,reason).first<{ok:boolean}>();
+    if(!r?.ok)return fail("Campaign could not be approved. Check ownership, published status and available capacity for the entire 30-day period.",409);
+    if(config){
+     const ad=await db.prepare(adPaymentSelect+" WHERE r.id=?").bind(id).first<Ad>();
+     if(ad)await mail(config,ad.billing_email,"Advertising campaign approved: "+ad.title,"Your campaign dates are reserved: "+ad.starts_at+" – "+ad.ends_at+". Sign in to Browser Game Radar to review the €9 price and make payment when checkout is available.","ad-approved/"+id,undefined,{kind:"community",url:config.origin+"/advertise/request",label:"View your campaign"}).catch(()=>false);
+    }
+   }else if(action==="cancel"){
+    const r=await db.prepare("SELECT bgr_ad_cancel(?,?) AS ok").bind(id,reason).first<{ok:boolean}>();
+    if(!r?.ok)return fail("A payment attempt is still open or paid. Resolve the Checkout Session or refund in Stripe before cancelling.",409);
+   }else if(action==="reject"){
+    const r=await db.prepare("UPDATE advertising_requests SET status='rejected',reason=? WHERE id=? AND status='pending'").bind(reason,id).run();
+    if(!r.meta.changes)return fail("Request unavailable.",409);
+   }else return fail("Only verified Stripe payment can activate a campaign.",409);
+  }else if(action==="activate"){
    const date=field(f,"start",10);
    if(!validDate(date)||date<day()||f.get("paid")!=="yes")return fail("Confirm payment and valid start date.");
-   // Conservative capacity check over the entire requested period; atomic, includes future reservations.
    const r=await db.prepare("UPDATE advertising_requests SET status='active',starts_at=?,ends_at=date(?,'+30 days'),reason=? WHERE id=? AND status='approved' AND (SELECT COUNT(*) FROM advertising_requests x WHERE x.status='active' AND x.starts_at<date(?,'+30 days') AND x.ends_at>?)<3 AND NOT EXISTS(SELECT 1 FROM advertising_requests x WHERE x.game_id=advertising_requests.game_id AND x.status='active' AND x.starts_at<date(?,'+30 days') AND x.ends_at>?)").bind(date,date,reason,id,date,date,date,date).run();
    if(!r.meta.changes)return fail("No advertising space for that period, or request not approved.",409);
   }else{
@@ -113,8 +146,9 @@ export async function advertisingAdmin(db:D1Database,request:Request){
   }
   return go(path);
  }
- const rows=(await db.prepare(adSelect+" ORDER BY CASE WHEN r.status='pending' THEN 0 ELSE 1 END,r.created_at DESC LIMIT 100").all<Ad>()).results;
- return adminScreen("Advertising requests","ads",rows.map(r=>'<section class="card info-panel"><h2>'+esc(r.title)+' · '+esc(r.status)+'</h2>'+cover(r.creative_url||r.artwork)+'<p>'+esc(r.message)+'</p><p>Billing: '+esc(r.billing_email)+' · €9 · requested '+esc(r.requested_start)+'</p><p>'+esc(r.starts_at??"")+' – '+esc(r.ends_at??"")+'</p>'+(['pending','approved','active'].includes(r.status)?startForm(path)+hidden("id",r.id)+input("Decision note","reason","",1000)+(r.status==="pending"?'<button name="action" value="approve" class="button primary">Approve request</button><button name="action" value="reject" class="button secondary">Reject</button>':r.status==="approved"?input("Start date","start",r.requested_start<day()?day():r.requested_start,10,"date")+checkbox("paid","yes","Payment confirmed; activate 30 days")+'<button name="action" value="activate" class="button primary">Activate paid promotion</button>':'')+'<button name="action" value="cancel" class="button secondary">Cancel</button></form>':'')+'</section>').join(""));
+ const rows=(await db.prepare((managed?adPaymentSelect:adSelect)+" ORDER BY CASE WHEN r.status='pending' THEN 0 ELSE 1 END,r.created_at DESC LIMIT 100").all<Ad>()).results;
+ const stats=managed?'<div class="ad-availability-grid">'+[["Pending review",rows.filter(r=>r.status==="pending").length],["Awaiting payment",rows.filter(r=>r.status==="approved").length],["Active today",rows.filter(r=>r.status==="active"&&r.starts_at&&r.starts_at<=day()&&r.ends_at&&r.ends_at>day()).length]].map(([label,n])=>'<section class="card info-panel"><strong>'+n+'</strong><p>'+label+'</p></section>').join("")+'</div><p>Stripe checkout: '+(payments?(payments.live?"Live":"Test mode"):"Disabled")+'. Payment and refunds are confirmed by Stripe, not by an administrator checkbox.</p>':"";
+ return adminScreen("Advertising requests","ads",stats+(rows.map(r=>'<section class="card info-panel ad-campaign"><h2>'+esc(r.title)+' · '+esc(adStatus(r))+'</h2>'+cover(r.creative_url||r.artwork)+'<p>'+esc(r.message)+'</p><p>Billing: '+esc(r.billing_email)+' · €9 · requested '+esc(r.requested_start)+'</p><p>'+esc(r.starts_at??"")+' – '+esc(r.ends_at??"")+'</p>'+(managed?'<p>Payment: '+esc(paymentStatus(r))+(r.refunded_cents?' · Refunded €'+(r.refunded_cents/100).toFixed(2):"")+(r.status==="active"&&r.starts_at&&r.starts_at<=day()?' · '+daysRemaining(r)+' days remaining':"")+'</p>'+(r.payment_intent&&/^pi_[a-zA-Z0-9_]+$/.test(r.payment_intent)?'<p><a href="https://dashboard.stripe.com/'+(r.live_mode?'':'test/')+'payments/'+esc(r.payment_intent)+'" target="_blank" rel="noopener noreferrer">Open payment in Stripe / manage refunds ↗</a></p>':""):"")+(['pending','approved','active'].includes(r.status)?startForm(path)+hidden("id",r.id)+input("Decision note","reason","",1000)+(r.status==="pending"?(managed?input("Reserve start date","start",r.requested_start<tomorrow()?tomorrow():r.requested_start,10,"date",true):"")+'<button name="action" value="approve" class="button primary">Approve request</button><button name="action" value="reject" class="button secondary">Reject</button>':!managed&&r.status==="approved"?input("Start date","start",r.requested_start<day()?day():r.requested_start,10,"date")+checkbox("paid","yes","Payment confirmed; activate 30 days")+'<button name="action" value="activate" class="button primary">Activate paid promotion</button>':'')+(!managed||r.status!=="active"&&(!r.payment_state||r.payment_state==="expired")?'<button name="action" value="cancel" class="button secondary">Cancel request</button>':"")+'</form>':'')+'</section>').join("")||'<p>No advertising requests yet.</p>'));
 }
 export async function sponsored(response:Response,db:D1Database,path:string){
  if(response.status!==200||!response.headers.get("content-type")?.startsWith("text/html")||!/^\/(?:$|games(?:\/[a-z0-9-]+)?$|rankings$|new-games(?:\/(?:released|upcoming))?$|coming-soon$|news$|cross-promotion$)/.test(path))return response;
