@@ -37,7 +37,7 @@ export async function siteCounts(db:D1Database,demoVotes:boolean,visitorAnalytic
 
 export async function guestVoteForGame(request:Request,db:D1Database,ballot:GuestBallot){
  if(request.method!=="POST"||!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return new Response("Invalid vote",{status:400});
- if(!validBallot(ballot))return new Response("Reopen the voting page and try again.",409);
+ if(!validBallot(ballot))return new Response("Reopen the voting page and try again.",{status:409});
  const raw=await request.text();if(raw.length>2048)return new Response("Invalid vote",{status:400});
  const f=new URLSearchParams(raw),slug=f.get("game")??"";
  if(f.getAll("game").length!==1||!/^[a-z0-9-]{1,80}$/.test(slug))return new Response("Invalid game",{status:400});
