@@ -17,7 +17,7 @@
     "dev:preview": "wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to .wrangler/preview --var PUBLIC_PREVIEW:enabled",
     "test:browser": "node --test --test-concurrency=1 test/responsive.test.mjs test/catalogue-responsive.test.mjs test/guest-browser.test.mjs",
     "build:netlify": "npm run typecheck && npm run test:netlify",
-    "test:netlify": "node --test test/netlify-gateway.test.mjs test/neon-runtime.test.mjs test/postgres-d1.test.mjs test/postgres-application-sql.test.mjs test/neon-daily-points.test.mjs test/guest-voting-gateway.test.mjs test/neon-cutover.test.mjs test/release-production.test.mjs",
+    "test:netlify": "node --test test/netlify-gateway.test.mjs test/neon-runtime.test.mjs test/postgres-d1.test.mjs test/postgres-application-sql.test.mjs test/neon-daily-points.test.mjs test/guest-voting-gateway.test.mjs test/neon-cutover.test.mjs test/release-production.test.mjs test/stripe-ads.test.mjs",
     "deploy:backend": "node -e \"console.error('Cloudflare deployment disabled during Neon migration');process.exit(1)\"",
     "dev:legacy": "wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to .wrangler/local --var PUBLIC_PREVIEW:enabled --var SUBMISSIONS_PILOT:enabled --var ACCOUNTS_PILOT:enabled",
     "release:production": "node scripts/release-production.mjs",
@@ -34,7 +34,8 @@
     "dev:neon": "node scripts/dev-local.mjs --neon",
     "test:daily-points": "node --test test/neon-daily-points.test.mjs",
     "prepare:neon": "node scripts/release-neon.mjs --check",
-    "release:neon": "node scripts/release-neon.mjs"
+    "release:neon": "node scripts/release-neon.mjs",
+    "test:stripe-ads": "node --test test/stripe-ads.test.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.2",
