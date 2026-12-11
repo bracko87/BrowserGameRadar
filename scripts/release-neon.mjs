@@ -11,7 +11,7 @@ import {assertSourceFrozen,connectionFromClipboard} from "./neon-import-d1.mjs";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const dir=resolve(root,".wrangler"),receipt=resolve(dir,"neon-production-import.json"),preflight=resolve(dir,"neon-preflight.json");
 const base="https://www.browsergameradar.com";
-const tests=["test/postgres-d1.test.mjs","test/postgres-application-sql.test.mjs","test/netlify-gateway.test.mjs","test/neon-runtime.test.mjs","test/neon-daily-points.test.mjs","test/guest-voting-gateway.test.mjs"];
+const tests=["test/postgres-d1.test.mjs","test/postgres-application-sql.test.mjs","test/netlify-gateway.test.mjs","test/neon-runtime.test.mjs","test/neon-daily-points.test.mjs","test/guest-voting-gateway.test.mjs","test/neon-cutover.test.mjs"];
 function run(exe,args,capture=false,timeout=0){
  const p=spawnSync(exe,args,{cwd:root,encoding:"utf8",stdio:capture?["ignore","pipe","pipe"]:"inherit",maxBuffer:32*1024*1024,timeout:timeout||undefined,shell:false});
  if(p.error||p.status!==0)throw Error(capture?"Provider or Git preflight command failed. Check project access and settings.":"Local command failed; stop and review the output.");
@@ -47,6 +47,8 @@ async function check(){
  await build({entryPoints:["netlify/functions/site.mjs","netlify/functions/daily-points.mjs"],outdir:"dist/neon-preflight",bundle:true,platform:"node",target:"node24",format:"esm",packages:"external",write:false,logLevel:"silent"});
  console.log("PASS: both Netlify function dependency graphs");
  const site=siteId();
+ nf(["functions:build","--src","netlify/functions","--functions",".wrangler/neon-functions"],false,180000);
+ console.log("PASS: Netlify CLI local function packaging");
  if(process.argv.includes("--check-config"))checkSettings(site);
  // Only a dry run: no Worker deployment or remote database changes.
  run(process.execPath,[resolve(root,"node_modules/wrangler/bin/wrangler.js"),"deploy","--config","wrangler.cutover.json","--dry-run","--outdir",".wrangler/cutover-dry-run"]);
