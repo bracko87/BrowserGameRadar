@@ -73,7 +73,7 @@ runtime={env:{BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:ownerPassword,BGR_ADMIN_EMA
 const gateway=createGateway(runtime.env,runtime.upstream,undefined,false);
 
 const localCookiePrefix=neonMode?"bgr-neon-":"bgr-dev-";
-const localCookiePattern=new RegExp("^"+localCookiePrefix+"(user|owner|visitor|analytics)=");
+const localCookiePattern=new RegExp("^"+localCookiePrefix+"(user|owner|visitor|analytics|ballot)=");
 function localCookies(value){
  return value.split(";").map(s=>s.trim()).filter(s=>localCookiePattern.test(s)).map(s=>"__Host-bgr-"+s.slice(localCookiePrefix.length)).join("; ");
 }
@@ -120,7 +120,7 @@ async function handle(req){
   if(req.method==="POST")headers.set("origin",syntheticOrigin);
   const target=new URL(syntheticOrigin);target.pathname=url.pathname;target.search=url.search;
   const request=new Request(target,{method:req.method,headers,...(req.method==="POST"?{body:Readable.toWeb(req),duplex:"half"}:{})});
-  const response=await gateway(request);
+  const response=await gateway(request,{ip:neonMode?req.socket.remoteAddress:undefined});
   if(req.method==="GET"&&url.pathname==="/review-admin"&&url.searchParams.get("section")==="monitoring"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")){
     const html=await response.text();
     const h=new Headers(response.headers);h.delete("content-length");
@@ -148,7 +148,7 @@ const server=createServer(async(req,res)=>{
     }
     if(closed())return;
     const headers=new Headers(response.headers);
-    const localSetCookies=headers.getSetCookie().filter(value=>/^__Host-bgr-(user|owner|visitor|analytics)=/.test(value)).map(value=>value.replace(/^__Host-bgr-/,localCookiePrefix).replace(/; Secure(?=;|$)/,""));
+    const localSetCookies=headers.getSetCookie().filter(value=>/^__Host-bgr-(user|owner|visitor|analytics|ballot)=/.test(value)).map(value=>value.replace(/^__Host-bgr-/,localCookiePrefix).replace(/; Secure(?=;|$)/,""));
     headers.delete("set-cookie");
     if(payload)headers.set("content-length",String(payload.length));
     const outgoing=Object.fromEntries(headers);
