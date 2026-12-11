@@ -2,7 +2,7 @@
 import worker from "./worker";
 import { awardPlatformPoints, platformPointsCron } from "./platform-points";
 import { googleConfigured, googleRoute, type GoogleEnv } from "./google-auth";
-import { recordVisitor, voteForGame } from "./voting";
+import { recordVisitor, voteForGame, guestVoteForGame } from "./voting";
 import { recordOutboundClick } from "./monitoring";
 import { sponsored } from "./marketplace";
 import { hostedBeta } from "./hosted-beta";
@@ -41,7 +41,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
  const isOwner=request.headers.get("x-bgr-owner")==="1";
  if((route==="/review-admin"||route.startsWith("/admin-media/"))&&!isOwner)return secure(new Response("Owner login required",{status:403}));
  if(!["GET","HEAD","POST"].includes(request.method))return secure(new Response("Method not allowed",{status:405}));
- if(request.method==="POST"&&(request.headers.get("origin")!==canonical||!(["/submit","/review-admin","/verify-submission","/internal/admin-email-check","/internal/credential-preflight","/game/vote","/game/visit","/auth/google/start"].includes(route)||hostedAuthPaths.has(route)||communityPostPaths.has(route))))return secure(new Response("Request blocked",{status:403}));
+ if(request.method==="POST"&&(request.headers.get("origin")!==canonical||!(["/submit","/review-admin","/verify-submission","/internal/admin-email-check","/internal/credential-preflight","/game/vote","/game/guest-vote","/game/visit","/auth/google/start"].includes(route)||hostedAuthPaths.has(route)||communityPostPaths.has(route))))return secure(new Response("Request blocked",{status:403}));
  const target=new URL(canonical);target.pathname=url.pathname;target.search=url.search;
  const headers=new Headers();
  for(const name of ["content-type","accept","content-length"]) {
@@ -75,6 +75,8 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
    if(!visitorAnalytics||request.headers.get("x-bgr-analytics-consent")!=="yes")return secure(new Response(null,{status:204}));
    return secure(await recordOutboundClick(internal,env.DB,request.headers.get("x-bgr-outbound-key")??""));
   }
+  const guestBallot={browser:request.headers.get("x-bgr-guest-browser")??"",network:request.headers.get("x-bgr-guest-network")??"",day:request.headers.get("x-bgr-guest-day")??""};
+  if(route==="/game/guest-vote")return secure(live&&!demoVotes&&!account?await guestVoteForGame(internal,env.DB,guestBallot):new Response("Use your account to vote.",409));
   if(route==="/game/vote")return secure(live?await voteForGame(internal,env.DB,account,demoVotes):new Response("Voting unavailable",{status:503}));
   if((demoVotes||visitorAnalytics&&request.headers.get("x-bgr-analytics-consent")==="yes")&&request.method==="GET"&&request.headers.has("x-bgr-visitor-key")){try{await recordVisitor(env.DB,request.headers.get("x-bgr-visitor-key")??"");}catch{ /* Analytics must not block browsing. */ }}
   if(live&&guest&&hostedAuthPaths.has(route))return secure(await accountNavigation(await hostedAuth(internal,env.DB,guest,googleEnabled),account));
@@ -94,7 +96,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   }
   const result=await hostedBeta(internal,env.DB,key);
   if(result)return secure(result);
-  const community=live?await communityPublic(internal,env.DB,account,demoVotes,visitorAnalytics):null;
+  const community=live?await communityPublic(internal,env.DB,account,demoVotes,visitorAnalytics,!!guestBallot.browser&&!!guestBallot.network&&!demoVotes):null;
   const response=community??await worker.fetch(internal,{DB:env.DB,PUBLIC_PREVIEW:"disabled",SUBMISSIONS_PILOT:"disabled",ACCOUNTS_PILOT:"disabled",LOCAL_REVIEW_ADMIN_KEY:"disabled",VOTES_LIVE:live?"enabled":"disabled"});
   return secure(await accountNavigation(live?await sponsored(response,env.DB,url.pathname):response,account));
  }catch{return secure(new Response("Backend temporarily unavailable",{status:503}));}
