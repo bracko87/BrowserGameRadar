@@ -1,8 +1,7 @@
 # Netlify owns static hosting and routes dynamic requests through its server function.
 [build]
   command = "node scripts/netlify-build-guard.mjs && npm run build:netlify"
-  # Production is published exclusively by the owner-initiated CMD release.
-  ignore = "exit 0"
+  # Netlify builds the integrated backend; lock publishing in the dashboard for manual releases.
   publish = "public"
   functions = "netlify/functions"
 
