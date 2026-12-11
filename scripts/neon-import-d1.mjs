@@ -138,7 +138,7 @@ export async function connectionFromClipboard(mode="development"){
   });
   const result=spawnSync("powershell.exe",["-NoProfile","-NonInteractive","-Command","[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Clipboard -Raw"],{encoding:"utf8",windowsHide:true,timeout:10000,maxBuffer:16384});
   if(result.error||result.status!==0||!result.stdout.trim()){console.log("Clipboard could not be read. Copy the development URI again.");continue;}
-  try{const config=validateConnection(result.stdout,mode);console.log(mode+" endpoint verified: "+config.host);return config;}
+  try{const config=validateConnection(result.stdout,mode);console.log((mode==="production"?"Production":"Development")+" endpoint verified: "+config.host);return config;}
   catch(e){console.log(e.message+" No database connection made. Try again.");}
  }
 }
@@ -187,7 +187,8 @@ async function main(){
   if(tables.length!==expectedTables)throw Error("Unexpected source table count: "+tables.length+"; expected "+expectedTables+". Stop for schema review.");
   stage="connection";
   const require=createRequire(import.meta.url);
-  const {Client}=require("pg");
+  let pg;try{pg=require("pg");}catch(e){if(production)throw e;pg=createRequire(resolve(".wrangler/neon-import/package.json"))("pg");}
+  const {Client}=pg;
   const config=process.argv.includes("--clipboard")?await connectionFromClipboard(production?"production":"development"):validateConnection(await promptSecret());
   client=new Client(config);await client.connect();connected=true;
   stage="target validation";
