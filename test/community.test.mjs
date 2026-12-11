@@ -383,6 +383,19 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(await text(get("/games/airlinerra")) ,/Listing date \(corrected\)<\/dt><dd>2026-11-21/);
  assert.match(await text(get("/games?q=Airlinerra")),/Listed \(corrected\) <time datetime="2026-11-21">/);
  assert.equal((await post(dateEdit,dateFields,admin)).status,400);
+ // Actual launch date is independently editable without a listing-date correction reason.
+ const launchEdit="/review-admin?game=tennis-legacy-rise-to-glory&edit=release-date";
+ const beforeLaunch=await text(get("/review-admin?game=tennis-legacy-rise-to-glory",admin));
+ const previousLaunch=beforeLaunch.match(/name="previous_release_date" value="([^"]*)"/)?.[1];
+ assert.notEqual(previousLaunch,undefined);
+ const launchFields={verified_release_date:"2026-11-15",previous_release_date:previousLaunch};
+ assert.equal((await post(launchEdit,launchFields,reader)).status,401);
+ assert.equal((await post(launchEdit,{...launchFields,verified_release_date:"2026-11-31"},admin)).status,400);
+ const savedLaunch=await post(launchEdit,launchFields,admin);
+ assert.equal(savedLaunch.status,303,await savedLaunch.text());
+ assert.match(await text(get(savedLaunch.headers.get("location"),admin)),/Actual release date saved successfully/);
+ assert.match(await text(get("/games/tennis-legacy-rise-to-glory")),/2026-11-15.*verified/);
+
  const adminMedia=edited.match(/src="(\/review-media\/[a-f0-9-]{36})"/)[1];
  assert.equal((await get(adminMedia)).headers.get("content-type"),"image/png");
  changes.delete("upload_cover");
