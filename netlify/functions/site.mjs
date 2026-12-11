@@ -147,8 +147,8 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   // Trusted platform context only: never accept a caller-supplied forwarding header.
   const guestVoteEnabled=env.BGR_GUEST_VOTING==="enabled";
   let guestBrowser="",guestNetwork="",guestCookie="";
-  const guestPath=/^\/vote\/[a-z0-9-]{1,80}$/.test(path),guestPost=path==="/game/guest-vote";
-  if(guestVoteEnabled&&(guestPath||guestPost)){
+  const guestPath=/^\/vote\/[a-z0-9-]{1,80}$/.test(path),guestPost=path==="/game/guest-vote",accountPost=path==="/game/vote";
+  if(guestVoteEnabled&&(guestPath||guestPost||accountPost)){
    const ip=typeof context?.ip==="string"?context.ip:"";
    if(isIP(ip)){
     const secret=env.BGR_GUEST_VOTE_KEY||gatewayKey;
@@ -157,11 +157,12 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
     let id=parts[1]??"";
     const valid=parts.length===3&&parts[0]===day&&/^[a-f0-9]{32}$/.test(id)&&equal(parts[2],hash(secret,"ballot-cookie:"+day+":"+id));
     if(!valid&&guestPost)return secure(message("Reopen the voting page with cookies enabled and try again.",409));
-    if(!valid){
+    if(!valid&&accountPost){id="";}
+    else if(!valid){
      id=randomBytes(16).toString("hex");
      guestCookie="__Host-bgr-ballot="+day+"."+id+"."+hash(secret,"ballot-cookie:"+day+":"+id)+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=86400";
     }
-    guestBrowser=hash(secret,"ballot-browser:"+day+":"+id);
+    if(id)guestBrowser=hash(secret,"ballot-browser:"+day+":"+id);
     // Canonicalize IP representation without persisting it. Group IPv6 by /64.
     let network=ip;
     if(isIP(ip)===6){const normalized=new URL("http://["+ip+"]/").hostname.slice(1,-1);const [left,right=""]=normalized.split("::");const a=left?left.split(":"):[],b=right?right.split(":"):[];const full=normalized.includes("::")?[...a,...Array(8-a.length-b.length).fill("0"),...b]:a;network=full.slice(0,4).map(v=>v.padStart(4,"0")).join(":")+"/64";}
@@ -179,6 +180,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   }
   const target=new URL(BACKEND);target.pathname=url.pathname;target.search=url.search;
   const headers=new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-owner":owner?"1":"0","x-bgr-public-origin":url.origin});
+  if(guestVoteEnabled&&(guestPath||guestPost||accountPost))headers.set("x-bgr-guest-enabled","1");
   if(guestBrowser&&guestNetwork){headers.set("x-bgr-guest-browser",guestBrowser);headers.set("x-bgr-guest-network",guestNetwork);headers.set("x-bgr-guest-day",day);}
   if(analyticsEnabled)headers.set("x-bgr-analytics-enabled","1");
   if(outboundKey){headers.set("x-bgr-outbound-key",outboundKey);headers.set("x-bgr-analytics-consent","yes");}
