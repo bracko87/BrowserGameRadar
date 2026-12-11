@@ -83,3 +83,22 @@ Five isolated JS logic checks passed; the actual Node tests and bundling remain 
     node scripts/neon-netlify-smoke.mjs
 
 The second command is optional if the prior read-only route verification passed, but must be run before release to verify bundling of both functions. Do not set the activation flags yet.
+
+## Guest voting and voting page — December 11
+
+The original 44-table D1 import remains the baseline. Apply migrations-neon/05-guest-voting.sql **after** the original snapshot import on any target database, before running the new backend. The migration is applied to Neon development only. It adds two tables, combined public voting views, and atomic PostgreSQL guest/account ballot functions. Never deploy the new application against a database missing these objects.
+
+Local `npm run dev:neon` enables guest voting with a development-only signing key and uses the loopback connection address supplied by the local HTTP server. The future production Netlify gateway reads the platform-provided context.ip, not caller-supplied forwarding headers. Keep BGR_GUEST_VOTING disabled in production until explicit acceptance and cutover. Enable it only once the migration has been applied; use a stable server-only signing key (BGR_GUEST_VOTE_KEY or the existing gateway key). No production flag or credentials have been changed.
+
+One guest ballot per UTC day across the entire portal, enforced by unique daily browser and network keys. IPv4-mapped IPv6 is canonicalized; native IPv6 uses /64. A shared network can use one guest vote; verified accounts on distinct browsers retain individual account limits. The same browser cannot vote once as guest and again as a verified member. This is a practical anti-abuse control, not proof of unique humans. The cookie is signed, short-lived, and separate from optional analytics. No raw IP is stored by the application; HMAC keys are day-scoped and removed on subsequent voting and scheduled daily cleanup. Guest events retain game/date, and public totals and ranking periods combine guest and member ballots without modifying the original member ledger. Annual awards continue to use verified member ballots only. The privacy notice has been updated; confirm the legal basis, cookie handling and hosting log retention before production activation.
+
+Database verification: real Neon development function tests within a deliberately rolled-back subtransaction passed first vote, same browser on another network, same network with another browser, expired day, ineligible game, independent guest, guest-to-member and member-to-guest browser guards, member account daily guard, and combined public totals and period view. All fixture ballots, keys and the temporary account were rolled back: 0 guest ballots, 0 guest daily keys, 4 original member events and 4 original accounts remained. Identity sequence values may advance during rollback. Concurrent HTTP requests, real Netlify context, browser rendering and local HTTP acceptance still need testing.
+
+Local acceptance commands:
+
+    git fetch origin migration/neon-postgres
+    git checkout --detach origin/migration/neon-postgres
+    node --test test/guest-voting-gateway.test.mjs test/netlify-gateway.test.mjs test/neon-runtime.test.mjs
+    npm run dev:neon
+
+Open /vote/propeloton-manager or /vote/tennis-legacy-rise-to-glory while logged out, explicitly cast a vote, check success, refresh and check duplicate rejection, check another game and an incognito browser on the same local network. Local votes change only the development database. The old site, original Cloudflare backend and production database have not been changed.
