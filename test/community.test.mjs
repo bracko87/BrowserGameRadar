@@ -301,7 +301,11 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(await text(get("/vote/community-test-game")),/Sign in to vote/);
  assert.match(await text(get("/login?next=%2Fvote%2Fcommunity-test-game")),/name="next" value="\/vote\/community-test-game"/);
  assert.equal((await post("/game/vote",{game:"airlinerra"},reader)).status,409);
- assert.match(await text(get("/developer/games",developer)),/<details class="card info-panel" open><summary>Vote for us — website integration[\s\S]*Copy HTML banner code/);
+ const managedPage=await text(get("/developer/games",developer));
+ assert.match(managedPage,/<article class="card managed-game managed-published">/);
+ assert.match(managedPage,/<details class="vote-kit"><summary>Vote for us — website integration/);
+ assert.match(managedPage,/data-vote-copy="link">Copy link/);
+ assert.match(managedPage,/data-vote-copy="html">Copy HTML/);
  assert.match(await text(get("/awards")),/Rookie of the Year/);
  assert.match(await text(get("/awards")),/Best Free-to-Play Game/);
  assert.equal((await post("/review-admin?section=awards",{year:String(new Date().getUTCFullYear()),category:"community",confirm:"yes"},admin)).status,400);
