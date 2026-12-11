@@ -1,8 +1,8 @@
-// Migration rehearsal only. Never connect to the live D1 database or Neon production.
+// Snapshot import. Development by default; production requires the explicit frozen-source cutover mode.
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, statSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
@@ -11,7 +11,15 @@ import { spawnSync } from "node:child_process";
 
 const devHost="ep-flat-cake-bh4l03wk.c-10.eu-central-1.aws.neon.tech";
 const allowedDevHosts=new Set([devHost,devHost.replace(".c-10","-pooler.c-10"),devHost.replace(".c-10","-kws.c-10"),devHost.replace(".c-10","-kws-pooler.c-10")]);
+const prodHost="ep-square-hall-bhib0clw.c-10.eu-central-1.aws.neon.tech";
+const allowedProdHosts=new Set([prodHost,prodHost.replace(".c-10","-pooler.c-10"),prodHost.replace(".c-10","-kws.c-10"),prodHost.replace(".c-10","-kws-pooler.c-10")]);
 const expectedTables=44;
+export async function assertSourceFrozen(){
+ const response=await fetch("https://api.browsergameradar.com/health",{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
+ if(response.status!==503||response.headers.get("x-bgr-cutover")!=="d1-frozen-v1")throw Error("Old D1 backend is not confirmed frozen. No production import.");
+ await response.body?.cancel();
+}
+
 const ignored=new Set(["_cf_KV","_cf_metadata","d1_migrations","sqlite_sequence","sqlite_stat1","sqlite_stat4"]);
 const quoteIdent=x=>'"'+x.replaceAll('"','""')+'"';
 const safeMessage=e=>String(e?.code??"error").replace(/[^A-Za-z0-9_-]/g,"").slice(0,40);
@@ -79,17 +87,19 @@ export function normalizeConnection(raw){
  if(!/^postgres(?:ql)?:\/\/[^\s]+$/i.test(result))throw Error("Connection input invalid: copy the full development connection URI, not a masked example.");
  return result;
 }
-export function validateConnection(raw){
+export function validateConnection(raw,mode="development"){
+ if(!["development","production"].includes(mode))throw Error("Invalid target mode");
+ const production=mode==="production",hostExpected=production?prodHost:devHost,hosts=production?allowedProdHosts:allowedDevHosts;
  let u;
  try{u=new URL(normalizeConnection(raw));}catch{throw Error("Connection input invalid: copy the full development connection URI, not a masked example.");}
  if(u.password.includes("*"))throw Error("Connection input invalid: copy the unmasked connection URI.");
- if(!allowedDevHosts.has(u.hostname)){
+ if(!hosts.has(u.hostname)){
   const host=/^ep-[a-z0-9-]+\.c-10\.eu-central-1\.aws\.neon\.tech$/.test(u.hostname)?u.hostname:"unrecognized host";
   const type=u.hostname.startsWith("ep-square-hall-bhib0clw")?"production endpoint":host;
-  throw Error("Connection refused: clipboard contains "+type+". Expected development endpoint ep-flat-cake-bh4l03wk.");
+  throw Error("Connection refused: clipboard contains "+type+". Expected "+mode+" endpoint "+hostExpected+".");
  }
  if(!["postgres:","postgresql:"].includes(u.protocol)||u.port&&u.port!=="5432"||u.pathname!=="/neondb"||!u.username||!u.password)throw Error("Connection refused: select database neondb and copy the full development URI with credentials.");
- return {host:devHost,port:5432,database:"neondb",user:decodeURIComponent(u.username),password:decodeURIComponent(u.password),ssl:{rejectUnauthorized:true},enableChannelBinding:true,connectionTimeoutMillis:20000};
+ return {host:hostExpected,port:5432,database:"neondb",user:decodeURIComponent(u.username),password:decodeURIComponent(u.password),ssl:{rejectUnauthorized:true},enableChannelBinding:true,connectionTimeoutMillis:20000};
 }
 async function promptSecret(){
  const input=process.stdin;
@@ -109,13 +119,14 @@ async function promptSecret(){
   input.on("keypress",listener);
  });
 }
-export async function connectionFromClipboard(){
+export async function connectionFromClipboard(mode="development"){
+ if(!["development","production"].includes(mode))throw Error("Invalid target mode");
  if(process.platform!=="win32")throw Error("Clipboard mode requires Windows.");
  const input=process.stdin;
  if(!input.isTTY)throw Error("Run in interactive CMD");
  emitKeypressEvents(input);
  for(;;){
-  process.stdout.write("Copy the DEVELOPMENT URI in Neon (ep-flat-cake-bh4l03wk), return here, and press Enter only (Ctrl+C cancels): ");
+  process.stdout.write("Copy the "+mode.toUpperCase()+" URI in Neon ("+(mode==="production"?"ep-square-hall-bhib0clw":"ep-flat-cake-bh4l03wk")+"), return here, and press Enter only (Ctrl+C cancels): ");
   await new Promise((ok,fail)=>{
    input.setRawMode(true);input.resume();
    const listener=(str,key)=>{
@@ -127,7 +138,7 @@ export async function connectionFromClipboard(){
   });
   const result=spawnSync("powershell.exe",["-NoProfile","-NonInteractive","-Command","[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Clipboard -Raw"],{encoding:"utf8",windowsHide:true,timeout:10000,maxBuffer:16384});
   if(result.error||result.status!==0||!result.stdout.trim()){console.log("Clipboard could not be read. Copy the development URI again.");continue;}
-  try{const config=validateConnection(result.stdout);console.log("Development endpoint verified: "+config.host);return config;}
+  try{const config=validateConnection(result.stdout,mode);console.log(mode+" endpoint verified: "+config.host);return config;}
   catch(e){console.log(e.message+" No database connection made. Try again.");}
  }
 }
@@ -158,7 +169,11 @@ function tableHash(hashes){return createHash("sha256").update(hashes.sort().join
 async function main(){
  const filename=resolve(process.argv[2]??join(homedir(),"Desktop","BGR-migration-backup.sql"));
  const auditOnly=process.argv.includes("--audit-only");
+ const production=process.argv.includes("--production");
+ if(production&&(!process.argv.includes("--clipboard")||!process.argv.includes("--confirm-frozen-production")||auditOnly||!process.argv[2]||process.argv[2].startsWith("--")))throw Error("Production requires a fresh explicit snapshot path, --production --clipboard --confirm-frozen-production.");
  if(!existsSync(filename))throw Error("Backup not found: "+filename);
+ if(production&&existsSync(resolve(".wrangler/neon-production-import.json")))throw Error("Production import receipt already exists; do not overwrite or reimport.");
+ if(production){const age=Date.now()-statSync(filename).mtimeMs;if(age<0||age>30*60*1000)throw Error("Production snapshot must be freshly exported within 30 minutes.");await assertSourceFrozen();}
  const raw=readFileSync(filename,"utf8").replace(/^\uFEFF/,"");
  console.log("Backup SHA-256: "+createHash("sha256").update(raw).digest("hex"));
  const {db,skippedTriggers}=replayDump(raw);
@@ -171,9 +186,9 @@ async function main(){
   if(auditOnly){console.log("AUDIT SUCCESS (no database connection)");return;}
   if(tables.length!==expectedTables)throw Error("Unexpected source table count: "+tables.length+"; expected "+expectedTables+". Stop for schema review.");
   stage="connection";
-  const require=createRequire(resolve(".wrangler/neon-import/package.json"));
+  const require=createRequire(import.meta.url);
   const {Client}=require("pg");
-  const config=process.argv.includes("--clipboard")?await connectionFromClipboard():validateConnection(await promptSecret());
+  const config=process.argv.includes("--clipboard")?await connectionFromClipboard(production?"production":"development"):validateConnection(await promptSecret());
   client=new Client(config);await client.connect();connected=true;
   stage="target validation";
   await client.query("BEGIN");inTransaction=true;
@@ -186,7 +201,7 @@ async function main(){
    const names=db.prepare("PRAGMA table_info("+quoteIdent(t)+")").all().map(r=>r.name);
    const cols=target.get(t).map(c=>c.column_name);
    if(names.length!==cols.length||names.some(n=>!cols.includes(n)))throw Error("Column mismatch in "+t);
-   if((await client.query("SELECT count(*) AS n FROM public."+quoteIdent(t))).rows[0].n!=="0")throw Error("Development target not empty: "+t+". No rows overwritten.");
+   if((await client.query("SELECT count(*) AS n FROM public."+quoteIdent(t))).rows[0].n!=="0")throw Error("Target not empty: "+t+". No rows overwritten.");
   }
   const deps=(await client.query("SELECT child.relname AS child,parent.relname AS parent FROM pg_constraint k JOIN pg_class child ON child.oid=k.conrelid JOIN pg_namespace n ON n.oid=child.relnamespace JOIN pg_class parent ON parent.oid=k.confrelid WHERE k.contype='f' AND n.nspname='public'")).rows;
   const graph=new Map();for(const {child,parent} of deps){if(child===parent)throw Error("Self-referencing table requires explicit review: "+child);if(!graph.has(child))graph.set(child,[]);graph.get(child).push(parent);}
@@ -222,12 +237,23 @@ async function main(){
    console.log("Verified "+t+": "+dest.length+" rows");
   }
   for(const t of tables)await client.query("ALTER TABLE public."+quoteIdent(t)+" ENABLE TRIGGER USER");
+  if(production){
+   stage="guest schema";
+   await client.query(readFileSync(new URL("../migrations-neon/05-guest-voting.sql",import.meta.url),"utf8"));
+   const check=(await client.query("SELECT (SELECT count(*) FROM guest_vote_events) AS guests,(SELECT count(*) FROM guest_vote_daily_keys) AS keys")).rows[0];
+   if(check.guests!=="0"||check.keys!=="0")throw Error("Unexpected guest ballots in fresh target");
+   await assertSourceFrozen();
+  }
   stage="commit";
   await client.query("COMMIT");inTransaction=false;
-  console.log("IMPORT SUCCESS: "+tables.length+" tables, "+[...sourceCounts.values()].reduce((a,b)=>a+b,0)+" rows, content hashes matched. Development only.");
+  if(production){
+   const receipt=resolve(".wrangler/neon-production-import.json");mkdirSync(dirname(receipt),{recursive:true});
+   writeFileSync(receipt,JSON.stringify({target:prodHost,sourceSha256:createHash("sha256").update(raw).digest("hex"),importedAt:new Date().toISOString(),tables:Object.fromEntries(sourceCounts),guestSchema:true},null,2)+"\n",{flag:"wx"});
+  }
+  console.log("IMPORT SUCCESS: "+tables.length+" tables, "+[...sourceCounts.values()].reduce((a,b)=>a+b,0)+" rows, content hashes matched. "+(production?"Production baseline and guest schema verified.":"Development only."));
  }catch(e){
   if(inTransaction)await client.query("ROLLBACK").catch(()=>{});
-  if(stage==="connection"||stage==="transactional import"||stage==="commit"){const code=safeMessage(e);const detail=/^Connection (?:refused|input invalid):/.test(String(e.message))?e.message:code==="MODULE_NOT_FOUND"?"PostgreSQL driver missing; run the documented npm install command.":code;throw Error("Import stopped at "+stage+" ("+detail+"). No credentials or row data printed. If connection failed during commit, verify target counts before retry.");}
+  if(stage==="connection"||stage==="transactional import"||stage==="guest schema"||stage==="commit"){const code=safeMessage(e);const detail=/^Connection (?:refused|input invalid):/.test(String(e.message))?e.message:code==="MODULE_NOT_FOUND"?"PostgreSQL driver missing; run the documented npm install command.":code;throw Error("Import stopped at "+stage+" ("+detail+"). No credentials or row data printed. If connection failed during commit, verify target counts before retry.");}
   throw e;
  }finally{if(connected)await client.end().catch(()=>{});db.close();}
 }
