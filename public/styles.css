@@ -547,3 +547,50 @@ p { overflow-wrap: anywhere; }
 .home-game-banner:has(.ranking-vote-stack) .banner-meta{display:contents}
 .home-game-banner:has(.ranking-vote-stack) .banner-category{grid-column:1;grid-row:2}
 .home-game-banner .ranking-vote-stack{grid-column:2;grid-row:1/3}
+
+/* Homepage polish and owner workspace: December 11 local acceptance. */
+.home-promotions-band{background:var(--home-dark-band);padding-block:26px 30px;border-top:1px solid #264a43;border-bottom:2px solid #21945a;color:#fff}
+.home-promotions-band .ad-slots{margin:0;gap:18px}
+.home-promotions-band .ad-slots>.sponsor-art-box:has(.full-promotion-banner){background:#112b29;border-color:#42735e;border-radius:12px}
+.full-promotion-banner>.sponsor-background{object-fit:cover;object-position:center;display:block;width:100%;height:100%;max-width:none;max-height:none}
+.full-promotion-banner .sponsor-main{background:linear-gradient(transparent,rgba(8,22,22,.58));padding:24px 12px 12px}
+#game-of-the-day .editorial-pick{overflow:hidden}
+#game-of-the-day .pick-card{display:flex;flex-direction:column;flex:1;min-width:0}
+#game-of-the-day .pick-art{display:block;height:auto;aspect-ratio:3/1;min-height:180px;max-height:300px;flex-shrink:0;object-fit:cover}
+#game-of-the-day .pick-card .card-body{display:flex;flex-direction:column;flex:1;gap:6px}
+#game-of-the-day .pick-card .actions{margin-top:auto;padding-top:18px;flex-wrap:wrap}
+.managed-section-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.managed-section-heading h2,.managed-section-heading p{margin:0}
+.managed-section-heading p{font-size:.87rem;margin-top:4px}
+.managed-published-grid{align-items:stretch}
+.managed-published{display:flex;flex-direction:column;padding:0;gap:0;overflow:hidden}
+.managed-published>.managed-cover{display:block;width:100%;height:auto;aspect-ratio:16/7;border-radius:0;object-fit:cover}
+.managed-published>.managed-placeholder{display:grid}
+.managed-game-body{padding:18px;display:flex;flex-direction:column;gap:12px;flex:1;min-width:0}
+.managed-game-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.73rem;font-weight:700}
+.managed-status,.managed-stage{border-radius:5px;padding:4px 8px;line-height:1.3}
+.managed-status{background:var(--soft-green);color:var(--action)}
+.managed-stage{background:var(--surface-muted);color:var(--muted)}
+.managed-game-body h3{margin:0;font-size:1.15rem;line-height:1.35}
+.managed-game-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.managed-game-actions .button{flex:1;justify-content:center;text-align:center;min-height:36px}
+.vote-kit{border:1px solid var(--border);border-radius:8px;background:var(--surface);min-width:0;margin-top:4px;overflow:hidden}
+.vote-kit summary{cursor:pointer;padding:12px;font-weight:650;font-size:.88rem;color:var(--action)}
+.vote-kit[open] summary{border-bottom:1px solid var(--border)}
+.vote-kit-body{display:grid;gap:13px;padding:14px;min-width:0}
+.vote-kit-preview{display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px}
+.vote-kit-preview img{display:block;width:min(240px,100%);height:auto;object-fit:contain}
+.vote-kit-preview a{font-size:.78rem}
+.vote-kit-field{display:flex;align-items:flex-end;gap:8px;min-width:0}
+.vote-kit-field label{display:grid;gap:5px;flex:1;min-width:0;font-size:.8rem;font-weight:650;color:var(--text)}
+.vote-kit-value{display:block;width:100%;min-width:0;box-sizing:border-box;font:inherit;font-weight:400;padding:9px 10px;border:1px solid var(--border);border-radius:6px;background:var(--page);color:var(--text)}
+.vote-kit-code{align-items:stretch;flex-direction:column}
+.vote-kit-code textarea{font-family:ui-monospace,Consolas,monospace;font-size:.75rem;line-height:1.5;resize:vertical;min-height:88px;overflow-wrap:anywhere}
+.vote-kit-code .vote-copy-button{align-self:flex-end}
+.vote-copy-button{white-space:nowrap;flex-shrink:0;min-height:36px}
+.vote-kit-note,.vote-copy-status{font-size:.8rem;line-height:1.5;color:var(--muted);margin:0}
+.vote-copy-status{color:var(--action);font-weight:650}
+.vote-copy-status:empty{display:none}
+@media(min-width:851px) and (max-width:1120px){.managed-published-grid{grid-template-columns:1fr}}
+@media(max-width:760px){.home-promotions-band{padding-block:22px 24px}#game-of-the-day .pick-art{min-height:0;aspect-ratio:16/7}.managed-game-body{padding:15px}}
+@media(max-width:480px){.vote-kit-field{flex-direction:column;align-items:stretch}.vote-kit-field label{width:100%}.vote-kit-code .vote-copy-button{align-self:stretch}.managed-game-actions .button{flex-basis:100%}}
