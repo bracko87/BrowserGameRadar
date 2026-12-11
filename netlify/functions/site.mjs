@@ -192,7 +192,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   let body;
   if(request.method==="POST"){
    headers.set("origin",CANONICAL);
-   try{body=await boundedBody(request,path==="/game/visit"?256:maxBody);}catch{return secure(message("Combined upload exceeds 3 MiB. Check the image compression results.",413));}
+   try{body=await boundedBody(request,path==="/game/visit"?256:["/game/vote","/game/guest-vote"].includes(path)?2048:maxBody);}catch{return secure(message("Combined upload exceeds 3 MiB. Check the image compression results.",413));}
   }
   try{
    if(request.method==="POST"&&["/login","/account/confirm"].includes(path)){
