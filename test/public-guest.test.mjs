@@ -24,7 +24,7 @@ for(const provider of ["resend","mailersend","brevo"])test("anonymous game submi
  // Duplicate retries never create another row or publish a listing.
  assert.equal((await post("/submit",fields)).status,202);
  assert.equal((await post("/submit",fields)).status,202);
- assert.equal((await post("/submit",fields)).status,429);
+ assert.equal((await post("/submit",fields)).status,202);
  const login=await post("/owner-login",{email:"administrator@example.com",password,next:"/review-admin"});
  const cookie=login.headers.get("set-cookie").split(";")[0];
  const queue=await get("/review-admin",cookie),html=await queue.text();
@@ -53,6 +53,8 @@ for(const provider of ["resend","mailersend","brevo"])test("anonymous game submi
  assert.match(rejectedQueue,/Official link needs correction/);
  assert.match(rejectedQueue,/Decision email — sent to provider/);
  assert.doesNotMatch(await (await get("/games")).text(),/Another guest game/);
+ // Same contact can submit more than the former three-game daily allowance.
+ for(let i=0;i<5;i++)assert.equal((await post("/submit",{...fields,title:"Additional studio game "+i})).status,201);
  }finally{await worker.stop();}
  await pilot.withDatabase(async db=>{
   const row=await db.prepare("SELECT public_guest,status,email_verified_at,verification_sent_at,admin_notice_sent_at,review_ready_at,decision_sent_at FROM game_submissions WHERE public_guest=1 AND title='Guest sample game'").first();
