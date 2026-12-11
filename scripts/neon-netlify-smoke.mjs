@@ -9,6 +9,9 @@ import {createNeonUpstream} from "../server/neon-runtime.mjs";
 let client,connected=false,stage="configuration";
 try{
  const config=await connectionFromClipboard();
+ stage="function bundle";
+ await build({entryPoints:["netlify/functions/site.mjs"],bundle:true,platform:"node",target:"node24",format:"esm",packages:"external",write:false,logLevel:"silent"});
+ console.log("PASS: Netlify function dependency graph bundles");
  const bundle=await build({entryPoints:["src/netlify-backend.ts"],bundle:true,platform:"node",target:"node24",format:"esm",write:false,logLevel:"silent"});
  const {backendFetch}=await import("data:text/javascript;base64,"+Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
  client=new pg.Client({...config,statement_timeout:18000});
