@@ -53,8 +53,10 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
  if(isOwner)headers.set("authorization","Basic "+btoa("owner:"+key));
  const token=userSession(request);if(token)headers.set("cookie","__Host-bgr-user="+token);
  if(route==="/auth/google/callback"){const parts=(request.headers.get("cookie")??"").split(";").map(v=>v.trim()).filter(v=>v.startsWith("__Host-bgr-google="));if(parts.length===1&&/^__Host-bgr-google=[a-f0-9]{64}$/.test(parts[0]))headers.set("cookie",[headers.get("cookie"),parts[0]].filter(Boolean).join("; "));}
- const internal=new Request(target.href,{method:request.method,headers,body:request.method==="POST"?request.body:null});
  try{
+  // The gateway bounds POST bodies before this hop. Buffering preserves Web Request
+  // compatibility in both workerd and Node (which requires duplex for streams).
+  const internal=new Request(target.href,{method:request.method,headers,body:request.method==="POST"?await request.arrayBuffer():null});
   const guest=guestConfig(env,request.headers.get("x-bgr-public-origin")??"",key,providerFetch);
   if(route==="/internal/admin-email-check"){
    if(request.method!=="POST")return secure(new Response("Not found",{status:404}));
