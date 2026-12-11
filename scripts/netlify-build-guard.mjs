@@ -27,8 +27,11 @@ export async function verifyHostedTarget(client){
    to_regclass('public.guest_vote_daily_keys') IS NOT NULL AS keys,
    to_regclass('public.bgr_public_vote_totals') IS NOT NULL AS totals,
    to_regclass('public.bgr_public_vote_events') IS NOT NULL AS events,
-   to_regprocedure('public.bgr_cast_guest_vote(text,text,text,text)') IS NOT NULL AS ballot`);
-  if(!r||r.tables<46||r.triggers<14||!r.games||!r.details||!r.guests||!r.keys||!r.totals||!r.events||!r.ballot)throw Error("Neon production schema or imported catalogue is incomplete.");
+   to_regprocedure('public.bgr_cast_guest_vote(text,text,text,text)') IS NOT NULL AS ballot,
+   to_regclass('public.advertising_payments') IS NOT NULL AS adpayments,
+   to_regclass('public.advertising_payment_events') IS NOT NULL AS adevents,
+   to_regprocedure('public.bgr_ad_expire_unpaid()') IS NOT NULL AS adexpiry`);
+  if(!r||r.tables<46||r.triggers<14||!r.games||!r.details||!r.guests||!r.keys||!r.totals||!r.events||!r.ballot||!r.adpayments||!r.adevents||!r.adexpiry)throw Error("Neon production schema or imported catalogue is incomplete.");
   await client.query("COMMIT");
  }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
 }
