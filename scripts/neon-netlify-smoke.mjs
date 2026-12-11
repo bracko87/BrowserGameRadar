@@ -22,7 +22,9 @@ try{
  let providerCalls=0;
  const providerFetch=async()=>{providerCalls++;throw Error("External provider blocked in smoke test");};
  // Serialize each query on the one read-only connection; all test routes are sequential.
- const pool={query:(...args)=>client.query(...args),connect:async()=>({query:(...args)=>client.query(...args),release(){}})};
+ let tail=Promise.resolve();
+ const query=(...args)=>{const next=tail.then(()=>client.query(...args));tail=next.catch(()=>{});return next;};
+ const pool={query,connect:async()=>({query,release(){}})};
  const gateway=createGateway(env,createNeonUpstream({pool,env,backendFetch,providerFetch}));
  const origin="https://www.browsergameradar.com";
  const get=(path,headers={})=>gateway(new Request(origin+path,{headers}));
