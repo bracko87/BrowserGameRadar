@@ -5,6 +5,7 @@ import { catalogFilters, getGame, homepageGames, listCategories, profileDetails,
 import { newsMember } from "./news-review";
 import { cover, uuid } from "./expansion-common";
 import { promotionPublic,promotionMember,advertisePublic,advertisingMember } from "./marketplace";
+import type { StripeAdConfig } from "./stripe-ads";
 import type { GuestBallot } from "./voting";
 import { awardsPublic,profileAwards,voteLanding,voteKit } from "./annual-awards";
 import { rankingsPage, submissionPage } from "./public-pages";
@@ -140,7 +141,7 @@ async function editGame(db:D1Database,a:HostedAccount,request:Request){
 }
 export const communityPaths=new Set(["/account","/developer","/developer/games","/developer/submit","/developer/edit","/developer/news","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request","/account/following","/account/likes","/account/notifications","/account/settings","/account/avatar","/game/reaction","/game/review"]);
 export const communityPostPaths=new Set(["/developer/submit","/developer/edit","/developer/news","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request","/account/notifications","/account/settings","/game/reaction","/game/review"]);
-export async function communityRoute(request:Request,db:D1Database,account:HostedAccount|null,config:GuestConfig,googleEnabled=false){
+export async function communityRoute(request:Request,db:D1Database,account:HostedAccount|null,config:GuestConfig,googleEnabled=false,adPayments?:StripeAdConfig|null){
  const path=new URL(request.url).pathname;
  if(!account)return request.method==="GET"?go("/login"):hostedMessage("Login required","Sign in to your account first.",401);
  if(request.method!=="GET"&&request.method!=="POST")return fail("Method not allowed.",405);
@@ -155,7 +156,7 @@ export async function communityRoute(request:Request,db:D1Database,account:Hoste
   if(path==="/developer/edit")return editGame(db,account,request);
   if(path==="/developer/news"||path==="/news/submit")return memberWorkspace(await newsMember(request,db,account,path==="/developer/news"));
   if(path==="/cross-promotion/manage"||path==="/cross-promotion/apply")return memberWorkspace(await promotionMember(db,account,request,config));
-  if(path==="/advertise/request")return memberWorkspace(await advertisingMember(db,account,request));
+  if(path==="/advertise/request")return memberWorkspace(await advertisingMember(db,account,request,adPayments,config));
   if(path==="/account/following"||path==="/account/likes")return savedGames(db,account,path.endsWith("likes")?"likes":"following");
   if(path==="/account/notifications")return notifications(db,account,request);
   if(path==="/account/avatar"){
