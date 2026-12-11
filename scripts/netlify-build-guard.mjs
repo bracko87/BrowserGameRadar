@@ -1,7 +1,49 @@
-// Prevent an independent hosted production build from publishing only the gateway.
+// Hosted builds are now supported by the integrated Netlify + Neon architecture.
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
-export function assertNoHostedProduction(env){
- if(env.NETLIFY==="true"&&env.CONTEXT==="production")throw Error("Browser Game Radar production must be published through npm run release:production in CMD. No backend changes were attempted.");
+import {writeFileSync} from "node:fs";
+import pg from "pg";
+import {neonConnectionConfig} from "../server/neon-runtime.mjs";
+
+export function assertHostedProduction(env){
+ if(env.NETLIFY!=="true"||env.CONTEXT!=="production")return null;
+ if(env.BGR_NEON_CUTOVER!=="approved")throw Error("Neon production cutover is not approved.");
+ if(!/^[a-f0-9]{40}$/.test(env.COMMIT_REF??""))throw Error("Netlify commit identity is missing.");
+ for(const key of ["BGR_PUBLIC_INTAKE","BGR_ACCOUNTS_LIVE","BGR_GUEST_VOTING","BGR_NEON_DAILY_POINTS"]){
+  if(env[key]!=="enabled")throw Error("Production flag not enabled: "+key);
+ }
+ return neonConnectionConfig(env.BGR_NEON_DATABASE_URL,"production");
 }
-if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url)assertNoHostedProduction(process.env);
+
+export async function verifyHostedTarget(client){
+ await client.query("BEGIN READ ONLY");
+ try{
+  const {rows:[r]}=await client.query(`SELECT
+   (SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE')::int AS tables,
+   (SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgenabled='O')::int AS triggers,
+   EXISTS(SELECT 1 FROM games) AS games,
+   EXISTS(SELECT 1 FROM public_game_details) AS details,
+   to_regclass('public.guest_vote_events') IS NOT NULL AS guests,
+   to_regclass('public.guest_vote_daily_keys') IS NOT NULL AS keys,
+   to_regclass('public.bgr_public_vote_totals') IS NOT NULL AS totals,
+   to_regclass('public.bgr_public_vote_events') IS NOT NULL AS events,
+   to_regprocedure('public.bgr_cast_guest_vote(text,text,text,text)') IS NOT NULL AS ballot`);
+  if(!r||r.tables<46||r.triggers<14||!r.games||!r.details||!r.guests||!r.keys||!r.totals||!r.events||!r.ballot)throw Error("Neon production schema or imported catalogue is incomplete.");
+  await client.query("COMMIT");
+ }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+}
+export async function prepareHostedBuild(env){
+ const config=assertHostedProduction(env);
+ if(!config)return;
+ const client=new pg.Client({...config,statement_timeout:15000});
+ let connected=false;
+ try{
+  await client.connect();connected=true;
+  await verifyHostedTarget(client);
+ }catch(e){throw Error("Neon production readiness check failed ("+String(e.code??"schema-or-connection").replace(/[^a-zA-Z0-9_-]/g,"")+")");}
+ finally{if(connected)await client.end();}
+ // Only the public commit SHA is embedded; no environment secrets are copied.
+ writeFileSync(new URL("../netlify/release-stamp.mjs",import.meta.url),"export const buildRelease = "+JSON.stringify(env.COMMIT_REF)+";\n");
+ console.log("NEON HOSTED BUILD READY – production schema verified read-only, commit "+env.COMMIT_REF);
+}
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url)await prepareHostedBuild(process.env);
