@@ -166,10 +166,15 @@ test("optional production visitor analytics counts only consenting browsers and 
  const accept={accept:"text/html","user-agent":"Mozilla/5.0"};
  const first=await gateway(req("/",{headers:accept}));
  assert.equal(first.headers.get("set-cookie"),null);
- assert.match(await first.text(),/Allow statistics/);
+ const homeHtml=await first.text();
+ assert.doesNotMatch(homeHtml,/Allow statistics/);
+ assert.match(homeHtml,/data-bgr-analytics-consent="no"/);
+ const privacy=await gateway(req("/privacy",{headers:accept}));
+ assert.match(await privacy.text(),/id="visitor-statistics"[\s\S]*Allow statistics/);
  assert.equal(calls.at(-1).has("x-bgr-visitor-key"),false);
  const opt=await gateway(post("/privacy/analytics",{choice:"yes"}));
  assert.equal(opt.status,303);
+ assert.equal(opt.headers.get("location"),"/privacy#visitor-statistics");
  const consent=opt.headers.get("set-cookie").split(";")[0];
  assert.equal(consent,"__Host-bgr-analytics=yes");
  const counted=await gateway(req("/",{headers:{...accept,cookie:consent}}));
