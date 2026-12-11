@@ -1,5 +1,6 @@
 import { homepageHousePromotions } from "./catalog";
 import { housePromotionCard } from "./pages";
+import {promotionCapacity,promotionPool,choosePromotions,type Promotion} from "./ad-rotation";
 import {beginAdvertisingCheckout,type StripeAdConfig} from "./stripe-ads";
 import { adminScreen } from "./admin-layout";
 import { field, go, type HostedAccount } from "./hosted-accounts";
@@ -85,12 +86,14 @@ function daysRemaining(r:Ad){return r.ends_at?Math.max(0,Math.ceil((Date.parse(r
 export async function advertisePublic(db:D1Database,request?:Request){
  const returned=request?new URL(request.url).searchParams.get("payment"):null;
  const notice=returned==="returned"?'<p class="card info-panel" role="status">Returned from Stripe. Payment is confirmed separately. <a href="/advertise/request">Check my campaign status</a></p>':returned==="cancelled"?'<p class="card info-panel" role="status">Checkout closed. <a href="/advertise/request">Return to my campaigns</a></p>':"";
- const n=await db.prepare("SELECT COUNT(*) AS n FROM advertising_requests WHERE status='active' AND starts_at<=date('now') AND ends_at>date('now')").first<{n:number}>();
+ const pool=await activePromotionPool(db);
+ const n=await db.prepare("SELECT COUNT(*) AS n FROM advertising_requests WHERE status IN ('approved','active') AND starts_at<=date('now') AND ends_at>date('now')").first<{n:number}>();
  const house=await homepageHousePromotions(db,false);
  const examples=[house.propeloton?housePromotionCard(house.propeloton,"premium",true):"",house.grepolis?housePromotionCard(house.grepolis,"sponsored",true):""].filter(Boolean).join("");
- const available=Math.max(0,3-(n?.n??0));
- const slots=Array.from({length:3},(_,i)=>'<article class="card ad-availability"><span class="eyebrow">Campaign space '+(i+1)+'</span><h3>'+(i<available?"Available":"Currently booked")+'</h3><p>'+(i<available?"30 days of rotating sponsored visibility.":"Request a future campaign date.")+'</p><a class="button secondary" href="/advertise/request">'+(i<available?"Request this placement":"Request future dates")+'</a></article>').join("");
- return screen("Advertise",notice+'<div class="advertise-layout"><section class="ad-hero card"><div><p class="eyebrow">Premium game promotion</p><h2>Put your game on the radar.</h2><p>Reach visitors browsing Browser Game Radar with clearly labeled sponsored banners on the homepage, game directory, rankings, news and discovery pages.</p><div class="ad-benefits"><span>30 days of promotion</span><span>Rotating placements</span><span>Independent of rankings</span></div></div><div class="ad-price"><span class="eyebrow">Campaign price</span><strong>€9</strong><span>per 30 days · one campaign</span><a class="button primary" href="/advertise/request">Submit advertising request</a><small>Review required before payment</small></div></section><section class="ad-showcase"><div class="ad-section-heading"><h2>Current complimentary promotions</h2><p>Examples of our full-color homepage banner placements.</p></div><div class="ad-slots">'+(examples||'<p>No complimentary promotions currently displayed.</p>')+'</div></section><section><div class="ad-section-heading"><h2>Advertising availability</h2><p>'+available+' of 3 paid campaign spaces currently available. Future dates subject to approval.</p></div><div class="ad-availability-grid">'+slots+'</div></section><section class="card ad-how"><h2>How it works</h2><div class="ad-steps"><div><strong>01 · Submit</strong><p>Choose your published game, banner and preferred date.</p></div><div><strong>02 · Review</strong><p>We check the creative and campaign availability.</p></div><div><strong>03 · Payment</strong><p>Pay securely with Stripe after approval, once online payments are enabled.</p></div><div><strong>04 · Promotion</strong><p>Your approved campaign runs for 30 days.</p></div></div><p class="muted">Paid visibility never changes organic rankings, votes or awards. No guaranteed visits or clicks. No automatic renewal. The total checkout price is €9.00; tax treatment is confirmed before payments are enabled.</p></section></div>');
+ const available=Math.max(0,promotionCapacity-Math.max(pool.length,n?.n??0));
+ const paidAvailable=Math.max(0,promotionCapacity-(n?.n??0));
+ const slots=Array.from({length:available},(_,i)=>'<article class="card ad-availability"><span class="eyebrow">Campaign space '+(i+1)+'</span><h3>'+(i<available?"Available":"Currently booked")+'</h3><p>'+(i<available?"30 days of rotating sponsored visibility.":"Request a future campaign date.")+'</p><a class="button secondary" href="/advertise/request">'+(i<available?"Request this placement":"Request future dates")+'</a></article>').join("");
+ return screen("Advertise",notice+'<div class="advertise-layout"><section class="ad-hero card"><div><p class="eyebrow">Premium game promotion</p><h2>Put your game on the radar.</h2><p>Reach visitors browsing Browser Game Radar with clearly labeled sponsored banners on the homepage, game directory, rankings, news and discovery pages.</p><div class="ad-benefits"><span>30 days of promotion</span><span>Rotating placements</span><span>Independent of rankings</span></div></div><div class="ad-price"><span class="eyebrow">Campaign price</span><strong>€9</strong><span>per 30 days · one campaign</span><a class="button primary" href="/advertise/request">Submit advertising request</a><small>Review required before payment</small></div></section><section class="ad-showcase"><div class="ad-section-heading"><h2>Current complimentary promotions</h2><p>Examples of our full-color homepage banner placements.</p></div><div class="ad-slots">'+(examples||'<p>No complimentary promotions currently displayed.</p>')+'</div></section><section><div class="ad-section-heading"><h2>Advertising availability</h2><p>'+pool.length+' of 5 rotating game spots currently displayed. '+paidAvailable+' paid campaign spaces available today, including replaceable complimentary placements. Future dates subject to approval.</p></div><div class="ad-availability-grid">'+(slots||'<p class="card info-panel">All display spots are occupied. Complimentary placements may be replaced by approved paid campaigns.</p>')+'</div></section><section class="card ad-how"><h2>How it works</h2><div class="ad-steps"><div><strong>01 · Submit</strong><p>Choose your published game, banner and preferred date.</p></div><div><strong>02 · Review</strong><p>We check the creative and campaign availability.</p></div><div><strong>03 · Payment</strong><p>Pay securely with Stripe after approval, once online payments are enabled.</p></div><div><strong>04 · Promotion</strong><p>Your approved campaign runs for 30 days.</p></div></div><p class="muted">Paid visibility never changes organic rankings, votes or awards. No guaranteed visits or clicks. No automatic renewal. The total checkout price is €9.00; tax treatment is confirmed before payments are enabled.</p></section></div>');
 }
 export async function advertisingMember(db:D1Database,a:HostedAccount,request:Request,payments?:StripeAdConfig|null,config?:GuestConfig){
  const path="/advertise/request",managed=payments!==undefined;
@@ -139,7 +142,7 @@ export async function advertisingAdmin(db:D1Database,request:Request,payments?:S
   }else if(action==="activate"){
    const date=field(f,"start",10);
    if(!validDate(date)||date<day()||f.get("paid")!=="yes")return fail("Confirm payment and valid start date.");
-   const r=await db.prepare("UPDATE advertising_requests SET status='active',starts_at=?,ends_at=date(?,'+30 days'),reason=? WHERE id=? AND status='approved' AND (SELECT COUNT(*) FROM advertising_requests x WHERE x.status='active' AND x.starts_at<date(?,'+30 days') AND x.ends_at>?)<3 AND NOT EXISTS(SELECT 1 FROM advertising_requests x WHERE x.game_id=advertising_requests.game_id AND x.status='active' AND x.starts_at<date(?,'+30 days') AND x.ends_at>?)").bind(date,date,reason,id,date,date,date,date).run();
+   const r=await db.prepare("UPDATE advertising_requests SET status='active',starts_at=?,ends_at=date(?,'+30 days'),reason=? WHERE id=? AND status='approved' AND (SELECT COUNT(*) FROM advertising_requests x WHERE x.status='active' AND x.starts_at<date(?,'+30 days') AND x.ends_at>?)<5 AND NOT EXISTS(SELECT 1 FROM advertising_requests x WHERE x.game_id=advertising_requests.game_id AND x.status='active' AND x.starts_at<date(?,'+30 days') AND x.ends_at>?)").bind(date,date,reason,id,date,date,date,date).run();
    if(!r.meta.changes)return fail("No advertising space for that period, or request not approved.",409);
   }else{
    if(!["approve","reject","cancel"].includes(action))return fail("Invalid advertising decision.");
@@ -152,23 +155,41 @@ export async function advertisingAdmin(db:D1Database,request:Request,payments?:S
  const stats=managed?'<div class="ad-availability-grid">'+[["Pending review",rows.filter(r=>r.status==="pending").length],["Awaiting payment",rows.filter(r=>r.status==="approved").length],["Active today",rows.filter(r=>r.status==="active"&&r.starts_at&&r.starts_at<=day()&&r.ends_at&&r.ends_at>day()).length]].map(([label,n])=>'<section class="card info-panel"><strong>'+n+'</strong><p>'+label+'</p></section>').join("")+'</div><p>Stripe checkout: '+(payments?(payments.live?"Live":"Test mode"):"Disabled")+'. Payment and refunds are confirmed by Stripe, not by an administrator checkbox.</p>':"";
  return adminScreen("Advertising requests","ads",stats+(rows.map(r=>'<section class="card info-panel ad-campaign"><h2>'+esc(r.title)+' · '+esc(adStatus(r))+'</h2>'+cover(r.creative_url||r.artwork)+'<p>'+esc(r.message)+'</p><p>Billing: '+esc(r.billing_email)+' · €9 · requested '+esc(r.requested_start)+'</p><p>'+esc(r.starts_at??"")+' – '+esc(r.ends_at??"")+'</p>'+(managed?'<p>Payment: '+esc(paymentStatus(r))+(r.refunded_cents?' · Refunded €'+(r.refunded_cents/100).toFixed(2):"")+(r.status==="active"&&r.starts_at&&r.starts_at<=day()?' · '+daysRemaining(r)+' days remaining':"")+'</p>'+(r.payment_intent&&/^pi_[a-zA-Z0-9_]+$/.test(r.payment_intent)?'<p><a href="https://dashboard.stripe.com/'+(r.live_mode?'':'test/')+'payments/'+esc(r.payment_intent)+'" target="_blank" rel="noopener noreferrer">Open payment in Stripe / manage refunds ↗</a></p>':""):"")+(['pending','approved','active'].includes(r.status)?startForm(path)+hidden("id",r.id)+input("Decision note","reason","",1000)+(r.status==="pending"?(managed?input("Reserve start date","start",r.requested_start<tomorrow()?tomorrow():r.requested_start,10,"date",true):"")+'<button name="action" value="approve" class="button primary">Approve request</button><button name="action" value="reject" class="button secondary">Reject</button>':!managed&&r.status==="approved"?input("Start date","start",r.requested_start<day()?day():r.requested_start,10,"date")+checkbox("paid","yes","Payment confirmed; activate 30 days")+'<button name="action" value="activate" class="button primary">Activate paid promotion</button>':'')+(!managed||r.status!=="active"&&(!r.payment_state||r.payment_state==="expired")?'<button name="action" value="cancel" class="button secondary">Cancel request</button>':"")+'</form>':'')+'</section>').join("")||'<p>No advertising requests yet.</p>'));
 }
+async function activePromotionPool(db:D1Database){
+ const ads=(await db.prepare(adSelect+" WHERE r.status='active' AND r.starts_at<=date('now') AND r.ends_at>date('now') AND "+visible+" ORDER BY r.id LIMIT 5").all<Ad>()).results;
+ const house=await homepageHousePromotions(db,false);
+ const paid:Promotion[]=ads.map(r=>({slug:r.slug,title:r.title,artwork:r.creative_url||r.artwork,message:r.message,paid:true}));
+ const complimentary:Promotion[]=[house.propeloton,house.grepolis].flatMap(g=>g?[{slug:g.slug,title:g.title,artwork:g.artwork||g.logo,message:g.short_description||g.description.slice(0,200),paid:false}]:[]);
+ return promotionPool(paid,complimentary);
+}
+const promotionHref=(p:Promotion)=>"/games/"+encodeURIComponent(p.slug);
+const promotionLabel=(p:Promotion)=>p.paid?"Paid promotion · Sponsored":"Complimentary promotion · Sponsored";
+const promotionImage=(p:Promotion)=>cover(p.artwork).replace('class="market-cover"','class="paid-ad-image"');
+function promotionBanner(p:Promotion,layout:"home"|"slim"|"side"){
+ const href=promotionHref(p);
+ return '<aside class="sponsored-area paid-ad paid-ad-'+layout+(layout==="home"?" wrap":"")+'" aria-label="Sponsored game"><article class="card paid-ad-card" data-sponsored-game="'+esc(p.slug)+'">'+promotionImage(p)+'<div class="paid-ad-copy"><p class="eyebrow">'+promotionLabel(p)+'</p><h2><a href="'+href+'">'+esc(p.title)+'</a></h2><p class="paid-ad-description">'+esc(p.message)+'</p><a class="button primary" href="'+href+'">Discover game →</a></div></article></aside>';
+}
+function promotionPopup(p:Promotion){
+ const href=promotionHref(p);
+ return '<dialog class="paid-ad-dialog" data-sponsored-dialog data-sponsored-game="'+esc(p.slug)+'" aria-labelledby="sponsored-dialog-heading"><div class="paid-ad-dialog-heading"><div><p class="eyebrow">'+promotionLabel(p)+'</p><strong>Discover a featured game</strong></div><button type="button" class="button secondary" data-sponsored-close aria-label="Hide sponsored popup for today">Close ×</button></div>'+promotionImage(p)+'<div class="paid-ad-dialog-copy"><h2 id="sponsored-dialog-heading">'+esc(p.title)+'</h2><p>'+esc(p.message)+'</p><div class="actions"><a class="button primary" href="'+href+'" data-sponsored-discover>Discover game →</a><button type="button" class="button secondary" data-sponsored-close>Hide for 24 hours</button></div><p class="muted">Closing saves only your hide preference on this browser for 24 hours. <a href="/privacy">Privacy</a></p></div></dialog>';
+}
 export async function sponsored(response:Response,db:D1Database,path:string){
  if(response.status!==200||!response.headers.get("content-type")?.startsWith("text/html")||!/^\/(?:$|games(?:\/[a-z0-9-]+)?$|rankings$|new-games(?:\/(?:released|upcoming))?$|coming-soon$|news$|cross-promotion$|categories(?:\/[a-z0-9-]+)?$)/.test(path))return response;
- const ads=(await db.prepare(adSelect+" WHERE r.status='active' AND r.starts_at<=date('now') AND r.ends_at>date('now') AND "+visible+" ORDER BY r.id LIMIT 3").all<Ad>()).results;
- if(!ads.length)return response;
- // Rotate by minute, independent of visitors, votes and organic ranking order.
- const r=ads[Math.floor(Date.now()/60000)%ads.length];
- const html=await response.text(),href="/games/"+encodeURIComponent(r.slug);
- const art=cover(r.creative_url||r.artwork).replace('class="market-cover"','class="paid-ad-image"');
- const banner='<aside class="wrap sponsored-area paid-ad" aria-label="Sponsored game"><article class="card paid-ad-card">'+art+'<div class="paid-ad-copy"><p class="eyebrow">Paid promotion · Sponsored</p><h2><a href="'+href+'">'+esc(r.title)+'</a></h2><p>'+esc(r.message)+'</p><a class="button primary" href="'+href+'">Discover game →</a></div></article></aside>';
- const popup=path==="/"?'<dialog class="paid-ad-dialog" data-sponsored-dialog aria-labelledby="sponsored-dialog-heading"><div class="paid-ad-dialog-heading"><span class="eyebrow">Sponsored game</span><button type="button" class="button secondary" data-sponsored-close aria-label="Hide sponsored popup for today">Close ×</button></div>'+art+'<div class="paid-ad-dialog-copy"><h2 id="sponsored-dialog-heading">'+esc(r.title)+'</h2><p>'+esc(r.message)+'</p><div class="actions"><a class="button primary" href="'+href+'" data-sponsored-discover>Discover game →</a><button type="button" class="button secondary" data-sponsored-close>Hide for 24 hours</button></div><p class="muted">Closing saves only your hide preference on this browser for 24 hours. <a href="/privacy">Privacy</a></p></div></dialog>':"";
+ const {banner,popup}=choosePromotions(await activePromotionPool(db));
+ if(!banner)return response;
+ const html=await response.text();
  let updated=html;
- // Separate labeled paid content, never inserted into a ranking table or list.
- if(path==="/"&&html.includes('</section>'))updated=html.replace('</section>','</section>'+banner);
- else if(path==="/news"&&html.includes('<section class="news-archive">'))updated=html.replace('<section class="news-archive">',banner+'<section class="news-archive">');
- else if(/<h1[^>]*>[^<]*<\/h1>/.test(html))updated=html.replace(/(<h1[^>]*>[^<]*<\/h1>)/,'$1'+banner);
- else updated=html.replace('</main>',banner+'</main>');
- if(popup)updated=updated.replace('</main>',popup+'</main>');
- const headers=new Headers(response.headers);headers.delete("content-length");
+ if(path==="/"){
+  const content=promotionBanner(banner,"home");
+  updated=html.replace(/<!-- BGR_HOME_SPONSOR_START -->[\s\S]*?<!-- BGR_HOME_SPONSOR_END -->/,content);
+  if(popup)updated=updated.replace('</main>',promotionPopup(popup)+'</main>');
+ }else if(path==="/news"||path==="/cross-promotion"){
+  // Wrap only the content after the page title; keep the outer page width unchanged.
+  updated=html.replace(/(<main id="main" tabindex="-1">\s*<div class="wrap interior">\s*<h1>[^<]*<\/h1>)([\s\S]*?)(<\/div>\s*<\/main>)/,(_,heading,content,end)=>heading+'<div class="ad-sidebar-layout"><div class="ad-sidebar-content">'+content+'</div>'+promotionBanner(banner,"side")+'</div>'+end);
+ }else{
+  const content=promotionBanner(banner,"slim");
+  updated=html.replace(/(<h1[^>]*>[^<]*<\/h1>)/,'$1'+content);
+ }
+ const headers=new Headers(response.headers);headers.delete("content-length");headers.set("cache-control","no-store");
  return new Response(updated,{status:response.status,headers});
 }
