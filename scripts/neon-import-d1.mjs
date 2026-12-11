@@ -84,21 +84,21 @@ export function normalizeConnection(raw){
  const wrapped=/^psql\s+(['"])(postgres(?:ql)?:\/\/[^\r\n]+)\1$/i.exec(value);
  const quoted=/^(['"])(postgres(?:ql)?:\/\/[^\r\n]+)\1$/i.exec(value);
  const result=wrapped?.[2]??quoted?.[2]??value;
- if(!/^postgres(?:ql)?:\/\/[^\s]+$/i.test(result))throw Error("Connection input invalid: copy the full development connection URI, not a masked example.");
+ if(!/^postgres(?:ql)?:\/\/[^\s]+$/i.test(result))throw Error("Connection input invalid: copy the full connection URI for the requested branch, not a masked example.");
  return result;
 }
 export function validateConnection(raw,mode="development"){
  if(!["development","production"].includes(mode))throw Error("Invalid target mode");
  const production=mode==="production",hostExpected=production?prodHost:devHost,hosts=production?allowedProdHosts:allowedDevHosts;
  let u;
- try{u=new URL(normalizeConnection(raw));}catch{throw Error("Connection input invalid: copy the full development connection URI, not a masked example.");}
+ try{u=new URL(normalizeConnection(raw));}catch{throw Error("Connection input invalid: copy the full connection URI for the requested branch, not a masked example.");}
  if(u.password.includes("*"))throw Error("Connection input invalid: copy the unmasked connection URI.");
  if(!hosts.has(u.hostname)){
   const host=/^ep-[a-z0-9-]+\.c-10\.eu-central-1\.aws\.neon\.tech$/.test(u.hostname)?u.hostname:"unrecognized host";
   const type=u.hostname.startsWith("ep-square-hall-bhib0clw")?"production endpoint":host;
   throw Error("Connection refused: clipboard contains "+type+". Expected "+mode+" endpoint "+hostExpected+".");
  }
- if(!["postgres:","postgresql:"].includes(u.protocol)||u.port&&u.port!=="5432"||u.pathname!=="/neondb"||!u.username||!u.password)throw Error("Connection refused: select database neondb and copy the full development URI with credentials.");
+ if(!["postgres:","postgresql:"].includes(u.protocol)||u.port&&u.port!=="5432"||u.pathname!=="/neondb"||!u.username||!u.password)throw Error("Connection refused: select database neondb and copy the full URI for the requested branch with credentials.");
  return {host:hostExpected,port:5432,database:"neondb",user:decodeURIComponent(u.username),password:decodeURIComponent(u.password),ssl:{rejectUnauthorized:true},enableChannelBinding:true,connectionTimeoutMillis:20000};
 }
 async function promptSecret(){
@@ -137,7 +137,7 @@ export async function connectionFromClipboard(mode="development"){
    input.on("keypress",listener);
   });
   const result=spawnSync("powershell.exe",["-NoProfile","-NonInteractive","-Command","[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Clipboard -Raw"],{encoding:"utf8",windowsHide:true,timeout:10000,maxBuffer:16384});
-  if(result.error||result.status!==0||!result.stdout.trim()){console.log("Clipboard could not be read. Copy the development URI again.");continue;}
+  if(result.error||result.status!==0||!result.stdout.trim()){console.log("Clipboard could not be read. Copy the requested branch URI again.");continue;}
   try{const config=validateConnection(result.stdout,mode);console.log((mode==="production"?"Production":"Development")+" endpoint verified: "+config.host);return config;}
   catch(e){console.log(e.message+" No database connection made. Try again.");}
  }
