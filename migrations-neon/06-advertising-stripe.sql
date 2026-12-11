@@ -64,9 +64,9 @@ BEGIN
  IF p_event<>'' AND EXISTS(SELECT 1 FROM advertising_payment_events WHERE event_id=p_event AND request_id=p_id) THEN RETURN true; END IF;
  SELECT * INTO r FROM advertising_requests WHERE id=p_id FOR UPDATE;
  UPDATE advertising_payments SET session_id=p_session,payment_intent=coalesce(payment_intent,nullif(p_intent,'')),updated_at=now() WHERE request_id=p_id;
- IF p.state NOT IN ('paid','refunded','review','expired') THEN
+ IF p.state NOT IN ('paid','refunded','review','expired') OR (p.state='review' AND p.paid_at IS NULL AND p_state='paid') THEN
   IF p_state='paid' AND p_intent<>'' THEN
-   IF r.status='approved' AND r.starts_at IS NOT NULL AND r.ends_at IS NOT NULL THEN
+   IF r.status='approved' AND r.starts_at IS NOT NULL AND r.ends_at IS NOT NULL AND EXISTS(SELECT 1 FROM game_owners WHERE game_id=r.game_id AND account_id=r.account_id) AND EXISTS(SELECT 1 FROM public_game_details WHERE game_id=r.game_id AND listing_status='published' AND published_at IS NOT NULL AND published_at<=bgr_utc_now()) THEN
     UPDATE advertising_requests SET status='active' WHERE id=p_id;
     UPDATE advertising_payments SET state='paid',paid_at=now() WHERE request_id=p_id;
    ELSE
@@ -99,4 +99,13 @@ BEGIN
  IF p_amount=900 THEN UPDATE advertising_requests SET status='cancelled',reason='Stripe confirmed a full refund.' WHERE id=p.request_id AND status IN ('approved','active'); END IF;
  IF p_event<>'' THEN INSERT INTO advertising_payment_events(event_id,request_id) VALUES(p_event,p.request_id) ON CONFLICT DO NOTHING; END IF;
  RETURN true;
+END $$;
+
+CREATE FUNCTION bgr_ad_expire_unpaid() RETURNS bigint LANGUAGE plpgsql AS $$
+DECLARE n bigint;
+BEGIN
+ PERFORM pg_advisory_xact_lock(hashtextextended('bgr-ad-capacity-v1',0));
+ UPDATE advertising_requests SET status='cancelled',reason='Reservation expired before checkout. Submit a new request to choose new dates.' WHERE status='approved' AND starts_at<=to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD') AND NOT EXISTS(SELECT 1 FROM advertising_payments p WHERE p.request_id=advertising_requests.id);
+ GET DIAGNOSTICS n=ROW_COUNT;
+ RETURN n;
 END $$;
