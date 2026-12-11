@@ -45,11 +45,10 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const home=await text(get("/"));
  assert.doesNotMatch(home,/hero-activity|Visitors today|Total votes|Votes today/);
  assert.doesNotMatch(home,/id="featured"|Featured Games|data-carousel/);
- assert.match(home,/Sponsored game placement/);
- assert.match(home,/class="house-promotion sponsor-art-box" data-promotion="propeloton-manager"/);
- assert.match(home,/class="sponsor-background"/);
- assert.match(home,/<div class="full-promotion-banner">[\s\S]*?View Game/);
- assert.doesNotMatch(home.match(/<div class="full-promotion-banner">[\s\S]*?<\/div><\/div><\/div>/)?.[0]??"",/<h3>|class="eyebrow"/);
+ assert.match(home,/id="rankings"[\s\S]*paid-ad-home/);
+ assert.match(home,/data-sponsored-game="(?:propeloton-manager|grepolis)"/);
+ assert.match(home,/Complimentary promotion · Sponsored/);
+ assert.match(home,/data-sponsored-dialog/);
  assert.match(await text(get("/advertise")),/Current complimentary promotions[\s\S]*ProPeloton Manager/);
  assert.match(home,/<dl class="hero-stats"><div><dt>Listed games<\/dt>/);
  assert.match(home.match(/<section id="game-of-the-day">[\s\S]*?<\/section>/)?.[0]??"",/<div class="actions">[\s\S]*?Play Now[\s\S]*?View Game[\s\S]*?data-inline-vote[\s\S]*?name="game" value="tennis-legacy-rise-to-glory"/);
@@ -339,7 +338,8 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.equal((await post("/review-admin?section=ads",{id:adId,action:"approve"},admin)).status,303);
  assert.equal((await post("/review-admin?section=ads",{id:adId,action:"activate",start:startDate},admin)).status,400);
  assert.equal((await post("/review-admin?section=ads",{id:adId,action:"activate",start:startDate,paid:"yes"},admin)).status,303);
- for(const path of ["/","/games","/rankings","/news"])assert.match(await text(get(path)),/Sponsored test placement/);
+ for(const path of ["/","/games","/rankings","/news"])assert.match(await text(get(path)),/data-sponsored-game="(?:community-test-game|propeloton-manager|grepolis)"/);
+ assert.match(await text(get("/advertise/request",developer)),/Active/);
  assert.equal((await post("/review-admin?section=ads",{id:adId,action:"cancel"},admin)).status,303);
  assert.doesNotMatch(await text(get("/")),/Sponsored test placement/);
  // Administrator may edit any published catalogue listing, not only a submission.
