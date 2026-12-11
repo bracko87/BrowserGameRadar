@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {build} from "esbuild";
+import {promotionPool,choosePromotions,promotionCapacity} from "../src/ad-rotation.ts";
+const bundle=await build({entryPoints:["src/marketplace.ts"],bundle:true,platform:"node",target:"node24",format:"esm",write:false,logLevel:"silent"});
+const {sponsored,advertisingMember,advertisingAdmin}=await import("data:text/javascript;base64,"+Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
+const p=(slug,paid=true)=>({slug,title:slug,artwork:null,message:"Promotion for "+slug,paid});
+const house=[p("propeloton-manager",false),p("grepolis",false)];
+test("five unique promotion slots, paid campaigns take precedence over complimentary",()=>{
+ assert.equal(promotionCapacity,5);
+ assert.deepEqual(promotionPool([],house),house);
+ const paid=[p("propeloton-manager"),p("a"),p("b"),p("c")];
+ const pool=promotionPool(paid,house);
+ assert.equal(pool.length,5);assert.equal(pool.filter(x=>x.slug==="propeloton-manager").length,1);assert.equal(pool[0].paid,true);
+ assert.deepEqual(promotionPool([...paid,p("d")],house).map(x=>x.slug),["propeloton-manager","a","b","c","d"]);
+});
+test("each render makes a fresh choice; homepage banner and popup differ if possible",()=>{
+ const pool=promotionPool([p("a")],house);
+ const first=choosePromotions(pool,()=>0),second=choosePromotions(pool,()=>0.99999);
+ assert.notEqual(first.banner.slug,second.banner.slug);assert.notEqual(first.banner.slug,first.popup.slug);assert.notEqual(second.banner.slug,second.popup.slug);
+ assert.equal(choosePromotions([p("a")]).banner.slug,choosePromotions([p("a")]).popup.slug);
+ assert.equal(choosePromotions([]).banner,undefined);assert.equal(pool[0].slug,"a");
+});
+const game={id:"owned-game",slug:"owned-game",title:"Owned Game",description:"Description",short_description:"Short description",artwork:null,logo:null};
+const account={id:"owner",email:"owner@example.com",display_name:"Test owner",role:"developer",username:"testowner"};
+const id="11111111-2222-4333-8444-555555555555";
+const date=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
+function fakeDb({owned=true,inserted=true,ads=[],houses=[]}={}){
+ const calls=[];
+ return {calls,prepare(sql){
+  let args=[];const stmt={bind(...values){args=values;return stmt;},
+   async all(){calls.push({sql,args,op:"all"});if(sql.includes("FROM advertising_requests r"))return {results:ads};if(sql.includes("lower(trim(g.title))"))return {results:houses};if(sql.includes("g.slug,g.title"))return {results:[game]};throw Error("Unexpected all: "+sql);},
+   async first(){calls.push({sql,args,op:"first"});if(sql.includes("bgr_ad_approve"))return {ok:true};if(sql.includes("WHERE g.slug = ?"))return game;if(sql.startsWith("SELECT 1 FROM game_owners"))return owned?{yes:1}:null;throw Error("Unexpected first: "+sql);},
+   async run(){calls.push({sql,args,op:"run"});return {meta:{changes:inserted?1:0}};}
+  };return stmt;
+ }};
+}
+function req(path,fields){return new Request("https://www.browsergameradar.com"+path,fields?{method:"POST",headers:{origin:"https://www.browsergameradar.com"},body:new URLSearchParams(fields)}:undefined);}
+const form={game:game.slug,creative_url:"",message:"A real form regression test",email:account.email,requested_start:date};
+test("advertising request form renders and actual member handler submits pending reservation only",async()=>{
+ const db=fakeDb();
+ const get=await advertisingMember(db,account,req("/advertise/request"),null);
+ assert.equal(get.status,200);assert.match(await get.text(),/Submit advertising request/);
+ const post=await advertisingMember(db,account,req("/advertise/request",form),null);
+ assert.equal(post.status,303);assert.equal(post.headers.get("location"),"/advertise/request");
+ const write=db.calls.find(x=>x.op==="run");assert.ok(write.sql.includes("'pending'"));assert.equal(write.args[1],game.id);assert.equal(write.args[2],account.id);assert.equal(write.args[4],form.message);
+ assert.equal(db.calls.filter(x=>x.op==="run").length,1);
+});
+test("request rejects unowned game, invalid email, duplicate submission and disabled checkout",async()=>{
+ const unowned=fakeDb({owned:false});await assert.rejects(advertisingMember(unowned,account,req("/advertise/request",form),null),/authorized to represent/);
+ assert.equal(unowned.calls.filter(x=>x.op==="run").length,0);
+ const db=fakeDb();assert.equal((await advertisingMember(db,account,req("/advertise/request",{...form,email:"other@example.com"}),null)).status,400);
+ assert.equal((await advertisingMember(fakeDb({inserted:false}),account,req("/advertise/request",form),null)).status,409);
+ assert.equal((await advertisingMember(db,account,req("/advertise/request",{action:"checkout",id,terms:"yes"}),null)).status,503);
+});
+test("admin approval reserves dates; manual paid activation is refused in managed mode",async()=>{
+ const db=fakeDb(),path="/review-admin?section=ads";
+ assert.equal((await advertisingAdmin(db,req(path,{id,action:"approve",start:date}),null)).status,303);
+ assert.deepEqual(db.calls[0].args,[id,date,""]);
+ assert.equal((await advertisingAdmin(db,req(path,{id,action:"activate",start:date,paid:"yes"}),null)).status,409);
+ assert.equal(db.calls.length,1);
+});
+const active={...game,creative_url:"",message:"Paid test campaign",slug:"owned-game"};
+const complimentary=house.map(x=>({...x,description:x.message,short_description:x.message,logo:null}));
+const page=body=>new Response('<main id="main" tabindex="-1">'+body+'</main>',{headers:{"content-type":"text/html; charset=utf-8"}});
+test("homepage placements are below spotlight and distinct, sidebar pages wrap main content",async()=>{
+ const db=fakeDb({ads:[active],houses:complimentary});
+ const homepage=await sponsored(page('<section class="hero">Hero</section><section id="game-of-the-day">Day</section><section id="rankings">Top</section><!-- BGR_HOME_SPONSOR_START -->OLD<!-- BGR_HOME_SPONSOR_END --><section id="categories">Categories</section>'),db,"/");
+ const html=await homepage.text();assert.match(html,/id="rankings"[\s\S]*paid-ad-home[\s\S]*id="categories"/);assert.doesNotMatch(html,/OLD/);
+ const banner=html.match(/data-sponsored-game="([^"]+)"/)[1],popup=html.match(/data-sponsored-dialog data-sponsored-game="([^"]+)"/)[1];assert.notEqual(banner,popup);
+ for(const path of ["/news","/cross-promotion"]){
+  const res=await sponsored(page('<div class="wrap interior"><h1>Title</h1><section>Editorial content</section></div>'),db,path);
+  assert.match(await res.text(),/ad-sidebar-layout[\s\S]*ad-sidebar-content[\s\S]*Editorial content[\s\S]*paid-ad-side/);
+ }
+ for(const path of ["/games","/rankings","/new-games","/coming-soon"]){
+  const res=await sponsored(page('<div class="wrap interior"><h1>Title</h1><section>Listings</section></div>'),db,path);
+  assert.match(await res.text(),/<h1>Title<\/h1><aside[^>]*paid-ad-slim[\s\S]*Listings/);
+  assert.equal(res.headers.get("cache-control"),"no-store");
+ }
+});
