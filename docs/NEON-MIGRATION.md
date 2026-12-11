@@ -40,7 +40,7 @@ The second command reads the development-only connection string from the clipboa
 
 The shared catalogue and account modules retain compatibility with the original D1 runtime while the optional Node adapter translation layer handles the reviewed SQLite expressions (UTC dates, keyword matching, conflict handling, period casts, JSON arrays and platform aggregation). The migration branch is still not wired into the production or localhost request pipeline. No deployment should be attempted.
 
-Verification in Neon development: 28 captured catalogue/ranking/profile/homepage SELECT queries executed in a read-only transaction with controlled literal test parameters; 177 additional statements from the backend were accepted by PREPARE in read-only transactions, including 23 concatenated SQL templates. PREPARE is not an execution or behavioural test of writes. Seven compatibility checks passed in an isolated JavaScript harness, with the actual Node tests and real pg smoke test still pending on the owner's machine.
+Verification in Neon development: 28 captured catalogue/ranking/profile/homepage SELECT queries executed in a read-only transaction with controlled literal test parameters; 177 additional statements from the backend were accepted by PREPARE in read-only transactions, including 23 concatenated SQL templates. PREPARE is not an execution or behavioural test of writes. Seven compatibility checks passed in an isolated JavaScript harness; all 17 adapter/SQL Node tests and the read-only pg smoke passed on the owner's machine.
 
 Run these separately in the migration worktree:
 
@@ -53,10 +53,22 @@ The smoke test uses the development-only connection from the Windows clipboard a
 
 The existing Netlify gateway remains responsible for origin checks, owner sessions, credential preflight, cookie filtering, uploads and redirects. Its future default entry invokes the same shared backend handler in process through server/neon-runtime.mjs, with the PostgreSQL adapter and SQL compatibility layer. There is no HTTP fallback to the old Worker. The historical API hostname is solely an internal Request identity in this mode. The production-only pool is lazy, pins the production endpoint, enforces TLS, and refuses use unless BGR_NEON_CUTOVER=approved. Do not set that flag or the production URI now. The existing hosted production build guard is unchanged.
 
-The production dependency pg is pinned to 8.23.1; esbuild 0.28.2 is pinned as a development dependency. The root package-lock.json still needs regeneration by npm on the owner's machine because registry DNS is unavailable in the implementation environment. Do not use npm ci until the updated lockfile is committed. Do not publish from this branch. Run in the migration checkout:
+The production dependency pg is pinned to 8.23.1; esbuild 0.28.2 is pinned as a development dependency. The owner regenerated package-lock.json via npm install; the verified file is committed as e755d7c. Existing package versions remain unchanged. Do not publish from this branch. Run in the migration checkout:
 
     npm install --no-audit --no-fund
     node --test test/netlify-gateway.test.mjs test/neon-runtime.test.mjs test/postgres-d1.test.mjs test/postgres-application-sql.test.mjs
     node scripts/neon-netlify-smoke.mjs
 
 The smoke test bundles the Netlify entry and shared handler, uses only the existing development connection (clipboard), enforces a read-only database session, and blocks all mail/OAuth provider traffic. It verifies public routes, owner login and dashboard, cross-origin rejection and unsigned voting. The homepage is intentionally omitted because it can create a daily editorial pick. Actual Netlify hosting/packaging, writable localhost, provider credentials, scheduled daily points, full SQL write and concurrency tests, and cutover remain pending. No production service or database was changed.
+
+## Localhost with Neon development (9.4)
+
+Owner's Node tests passed 35/35, including all 18 gateway/runtime tests. The Netlify integration smoke passed 28 routes and security checks with no real provider calls. The uploaded lockfile was committed and verified against the Git blob (Windows CRLF normalized to LF).
+
+An explicit `npm run dev:neon` command now uses the same Node gateway, shared backend and PostgreSQL adapter as the planned Netlify runtime. The Windows clipboard connection is pinned to Neon development. It does not import, migrate or seed the database. It starts only on loopback port 8787, isolates cookies from legacy D1, uses a random local signing key each run, and captures test email in memory at /__dev-mail. Google sign-in is deliberately disabled in local mode; no real mail or OAuth provider calls are made. Automated five-minute local monitoring is disabled in this mode to avoid unnecessary Neon compute usage. The old `npm run dev` remains available for legacy D1 tests until acceptance. Do not use actual customer accounts for write tests. The homepage may create today's editorial pick and interactive edits affect development only. No production deployment is authorized.
+
+    git fetch origin migration/neon-postgres
+    git checkout --detach origin/migration/neon-postgres
+    npm run dev:neon
+
+Copy the development URI when prompted and press Enter. Wait for NEON LOCAL READY and open http://127.0.0.1:8787/. Ctrl+C closes the local server and pool. If port 8787 is already in use, stop the prior local server first. Runtime startup and write workflows still require real local verification; cutover lock and production build guard remain unchanged.
