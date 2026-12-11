@@ -697,3 +697,18 @@ p { overflow-wrap: anywhere; }
 @media(max-width:1000px){.ad-sidebar-layout{grid-template-columns:minmax(0,3fr) minmax(180px,1fr);gap:16px}.ad-sidebar-content .news-featured .news-preview{grid-template-columns:1fr}.ad-sidebar-content .news-featured .news-image{height:auto;min-height:0;aspect-ratio:16/9}}
 @media(max-width:760px){.ad-sidebar-layout{grid-template-columns:1fr}.paid-ad-side{position:static}.paid-ad-side .paid-ad-card{display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr)}.paid-ad-side .paid-ad-image{height:100%;max-height:220px;min-height:0;aspect-ratio:auto}.paid-ad-home .paid-ad-card,.paid-ad-slim .paid-ad-card{grid-template-columns:minmax(0,38%) minmax(0,1fr)}.paid-ad-slim .paid-ad-image,.paid-ad-home .paid-ad-image{height:100%;min-height:0;max-height:none;aspect-ratio:auto}.paid-ad-copy,.paid-ad-slim .paid-ad-copy{padding:12px}.paid-ad-dialog-heading{padding:12px 16px}.paid-ad-dialog-copy{padding:16px}.paid-ad-dialog>.paid-ad-image{max-height:260px}}
 @media(max-width:480px){.paid-ad-home .paid-ad-card,.paid-ad-slim .paid-ad-card,.paid-ad-side .paid-ad-card{grid-template-columns:1fr}.paid-ad-slim .paid-ad-image,.paid-ad-home .paid-ad-image,.paid-ad-side .paid-ad-image{height:auto;aspect-ratio:16/7;max-height:180px}.ad-sidebar-content .home-news-grid{grid-template-columns:1fr}.paid-ad-dialog-copy .actions .button{padding:8px 12px}}
+
+/* White discovery band and full-height editorial sponsorship rails. */
+.home-discovery-band{background:#fff}
+@media(min-width:761px){
+ .ad-sidebar-layout{align-items:stretch}
+ .paid-ad-side{position:relative;top:auto;align-self:stretch;display:flex;flex-direction:column;min-height:0}
+ .paid-ad-side .paid-ad-card{flex:1;min-height:100%;height:auto;justify-content:flex-start;background:#f7fbf8}
+ .paid-ad-side .paid-ad-copy{flex:1;justify-content:flex-start;align-items:stretch}
+ .paid-ad-side .paid-ad-copy .button{margin-top:auto}
+ .paid-ad-side .paid-ad-description{line-height:1.6}
+}
+@media(max-width:760px){
+ .paid-ad-side{min-height:0}
+ .paid-ad-side .paid-ad-card{min-height:0}
+}
