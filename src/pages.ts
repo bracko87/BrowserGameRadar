@@ -253,6 +253,14 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
         </section>
       </div>
       </div>
+      <!-- BGR_HOME_SPONSOR_START -->
+      <section class="home-promotions-band" aria-label="Promoted games">
+      <div class="wrap"><aside class="ad-slots" aria-label="Advertising placement previews">
+        ${games.premiumPromotion?housePromotionCard(games.premiumPromotion,"premium",true):`<div><p class="eyebrow">Advertisement</p><h3>Premium homepage banner</h3><p>Available advertising position. No active campaign.</p><a href="/advertise">Advertising information ${arrow}</a></div>`}
+        ${games.housePromotion ? housePromotionCard(games.housePromotion,"sponsored",true) : `<div><p class="eyebrow">Sponsored placement</p><h3>Sponsored game placement</h3><p><a href="/advertise">Advertising information ${arrow}</a></p></div>`}
+      </aside></div>
+      </section>
+      <!-- BGR_HOME_SPONSOR_END -->
       <section id="categories">
         <div class="wrap">
         <div class="section-head"><h2>Browse by Category</h2></div>
@@ -271,12 +279,6 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
         </section>
       </div>
       </div>
-      <section class="home-promotions-band" aria-label="Promoted games">
-      <div class="wrap"><aside class="ad-slots" aria-label="Advertising placement previews">
-        ${games.premiumPromotion?housePromotionCard(games.premiumPromotion,"premium",true):`<div><p class="eyebrow">Advertisement</p><h3>Premium homepage banner</h3><p>Available advertising position. No active campaign.</p><a href="/advertise">Advertising information ${arrow}</a></div>`}
-        ${games.housePromotion ? housePromotionCard(games.housePromotion,"sponsored",true) : `<div><p class="eyebrow">Sponsored placement</p><h3>Sponsored game placement</h3><p><a href="/advertise">Advertising information ${arrow}</a></p></div>`}
-      </aside></div>
-      </section>
       <div class="wrap home-lower">
       <section id="news">
         <div class="section-head"><h2>Latest Game News</h2><a href="/news">All news ${arrow}</a></div>
