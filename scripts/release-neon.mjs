@@ -33,6 +33,13 @@ function siteId(){
  // Keep all provider metadata private.
  return selectSite(JSON.parse(nf(["api","listSites"],true,180000)));
 }
+const requiredFlags={BGR_NEON_CUTOVER:"approved",BGR_NEON_DAILY_POINTS:"enabled",BGR_GUEST_VOTING:"enabled",BGR_PUBLIC_INTAKE:"enabled",BGR_ACCOUNTS_LIVE:"enabled",BGR_MAIL_PROVIDER:"brevo",BGR_MAIL_FROM:"noreply@browsergameradar.com",BGR_SUPPORT_EMAIL:"support@browsergameradar.com"};
+function checkSettings(site){
+ for(const [key,value] of Object.entries(requiredFlags)){
+  if(nf(["env:get",key,"--site",site,"--context","production","--scope","functions"],true,60000)!==value)throw Error("Netlify function variable not configured: "+key);
+ }
+ console.log("PASS: non-secret production function settings. Confirm secret credentials in the dashboard.");
+}
 async function check(){
  const sha=checkout();
  npm(["run","typecheck"]);
@@ -40,6 +47,7 @@ async function check(){
  await build({entryPoints:["netlify/functions/site.mjs","netlify/functions/daily-points.mjs"],outdir:"dist/neon-preflight",bundle:true,platform:"node",target:"node24",format:"esm",packages:"external",write:false,logLevel:"silent"});
  console.log("PASS: both Netlify function dependency graphs");
  const site=siteId();
+ if(process.argv.includes("--check-config"))checkSettings(site);
  // Only a dry run: no Worker deployment or remote database changes.
  run(process.execPath,[resolve(root,"node_modules/wrangler/bin/wrangler.js"),"deploy","--config","wrangler.cutover.json","--dry-run","--outdir",".wrangler/cutover-dry-run"]);
  if(checkout()!==sha)throw Error("Release commit changed during checks.");
@@ -95,9 +103,7 @@ async function publish(){
  const record=JSON.parse(readFileSync(receipt,"utf8"));
  await assertSourceFrozen();
  // Read non-secret configuration only; never print values or fetch credentials.
- for(const [key,value] of Object.entries({BGR_NEON_CUTOVER:"approved",BGR_NEON_DAILY_POINTS:"enabled",BGR_GUEST_VOTING:"enabled",BGR_PUBLIC_INTAKE:"enabled",BGR_ACCOUNTS_LIVE:"enabled"})){
-  if(nf(["env:get",key,"--site",site,"--context","production","--scope","functions"],true,60000)!==value)throw Error("Netlify function variable not configured: "+key);
- }
+ checkSettings(site);
  await verifyTarget(record);
  await assertSourceFrozen();
  if(checkout()!==sha)throw Error("Release source changed.");
