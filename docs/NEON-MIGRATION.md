@@ -48,3 +48,15 @@ Run these separately in the migration worktree:
     node scripts/neon-application-sql-smoke.mjs
 
 The smoke test uses the development-only connection from the Windows clipboard and opens a read-only PostgreSQL session. It tests the real driver and shared TypeScript catalogue functions. It does not create editorial picks or change existing application records. Remaining: dynamically assembled queries not yet covered, transaction/concurrency parity, full write workflow tests, Node/Netlify runtime wiring, localhost and production parity, scheduled tasks, cutover rehearsal, and explicit owner approval.
+
+## Netlify in-process backend (9.3)
+
+The existing Netlify gateway remains responsible for origin checks, owner sessions, credential preflight, cookie filtering, uploads and redirects. Its future default entry invokes the same shared backend handler in process through server/neon-runtime.mjs, with the PostgreSQL adapter and SQL compatibility layer. There is no HTTP fallback to the old Worker. The historical API hostname is solely an internal Request identity in this mode. The production-only pool is lazy, pins the production endpoint, enforces TLS, and refuses use unless BGR_NEON_CUTOVER=approved. Do not set that flag or the production URI now. The existing hosted production build guard is unchanged.
+
+The production dependency pg is pinned to 8.23.1; esbuild 0.28.2 is pinned as a development dependency. The root package-lock.json still needs regeneration by npm on the owner's machine because registry DNS is unavailable in the implementation environment. Do not use npm ci until the updated lockfile is committed. Do not publish from this branch. Run in the migration checkout:
+
+    npm install --no-audit --no-fund
+    node --test test/netlify-gateway.test.mjs test/neon-runtime.test.mjs test/postgres-d1.test.mjs test/postgres-application-sql.test.mjs
+    node scripts/neon-netlify-smoke.mjs
+
+The smoke test bundles the Netlify entry and shared handler, uses only the existing development connection (clipboard), enforces a read-only database session, and blocks all mail/OAuth provider traffic. It verifies public routes, owner login and dashboard, cross-origin rejection and unsigned voting. The homepage is intentionally omitted because it can create a daily editorial pick. Actual Netlify hosting/packaging, writable localhost, provider credentials, scheduled daily points, full SQL write and concurrency tests, and cutover remain pending. No production service or database was changed.
