@@ -418,7 +418,7 @@ export function profile(game: Game, details: { categories: Category[]; languages
       </div>
     </article>
     <div class="public-panels">
-      <section class="card info-panel"><h2>Voting and rankings</h2>${community ? '<p>Each verified account can cast one vote per UTC day across the entire portal.</p>'+voteFeedback(community.voteStatus)+voteControl(game,false,gameHref(game))+' ' : '<p>Voting is unavailable in this preview.</p>'}<a href="/rankings">Browse rankings</a></section>
+      <section class="card info-panel"><h2>Voting and rankings</h2>${community ? '<p>One vote per verified account per UTC day across the entire portal. Where guest voting is enabled, visitors can also vote without an account.</p>'+voteFeedback(community.voteStatus)+voteControl(game,false,gameHref(game))+' ' : '<p>Voting is unavailable in this preview.</p>'}<a href="/rankings">Browse rankings</a></section>
       <section class="card info-panel"><h2>Follow this game</h2>${community?.social??'<p>Get release date changes and developer updates after account features open.</p><a href="/register">Account information</a>'}</section>
       <section class="card info-panel"><h2>Game news and updates</h2>${community?.news??'<p>No developer announcements are published yet.</p>'}<a href="/news">All news</a></section>
       <section id="player-reviews" class="card info-panel"><h2>Player reviews</h2>${community?.reviews??'<p>Reviews are unavailable in this preview.</p>'}</section>
