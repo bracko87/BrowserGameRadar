@@ -35,7 +35,7 @@ export interface GamePlatform { slug: string; name: string }
 export const platformOptions = [["browser","Browser"],["windows","Windows PC"],["macos","macOS"],["linux","Linux"],["android","Android"],["ios","iOS"],["playstation","PlayStation"],["xbox","Xbox"],["switch","Nintendo Switch"]] as const;
 export type Scope = "all" | "recent" | "released" | "upcoming" | "coming-soon";
 
-export const pageSize = 25;
+export const pageSize = 30;
 const maxPage = 400;
 const slugPattern = /^[a-z0-9-]{1,80}$/;
 
@@ -101,13 +101,13 @@ export async function listGames(db: D1Database, preview: boolean, filters: Catal
   const description = preview ? "COALESCE(d.description, p.description)" : "d.description";
   const lifecycle = preview ? "COALESCE(d.development_status, CASE WHEN p.upcoming = 1 THEN 'Coming Soon' ELSE 'Released' END)" : "d.development_status";
   const scopeFilter = {
-    all: "1",
-    recent: "1",
+    all: "TRUE",
+    recent: "TRUE",
     released: `${lifecycle} = 'Released'`,
     upcoming: `${lifecycle} IN ('Coming Soon', 'In Development', 'Alpha', 'Beta', 'Early Access')`,
     "coming-soon": `${lifecycle} IN ('Coming Soon', 'In Development', 'Alpha', 'Beta', 'Early Access')`,
   }[scope];
-  const order = filters.sort === "name" ? "g.title COLLATE NOCASE, g.slug"
+  const order = filters.sort === "name" ? "lower(g.title), g.slug"
     : scope === "released" ? "d.verified_release_date IS NULL, d.verified_release_date DESC, g.slug"
     : scope === "upcoming" || scope === "coming-soon" ? "d.planned_release_date IS NULL, d.planned_release_date, g.slug"
     : "listing_date DESC, g.slug";
@@ -154,7 +154,7 @@ export async function profileDetails(db: D1Database, preview: boolean, game: Gam
       CASE WHEN d.primary_category_id=(SELECT primary_category_id FROM public_game_details WHERE game_id=?1) THEN 1 ELSE 0 END DESC,
       (SELECT COUNT(*) FROM game_categories gc JOIN game_categories target ON target.category_id=gc.category_id JOIN categories c ON c.id=gc.category_id WHERE gc.game_id=g.id AND target.game_id=?1 AND c.slug NOT IN ('other','idle-incremental')) DESC,
       (SELECT COUNT(*) FROM game_platforms gp JOIN game_platforms target ON target.platform_slug=gp.platform_slug WHERE gp.game_id=g.id AND target.game_id=?1) DESC,
-      CASE WHEN d.development_status='Released' THEN 1 ELSE 0 END DESC, g.title COLLATE NOCASE, g.slug LIMIT 4`).bind(game.id),
+      CASE WHEN d.development_status='Released' THEN 1 ELSE 0 END DESC, lower(g.title), g.slug LIMIT 4`).bind(game.id),
     db.prepare("SELECT p.slug, p.name FROM platforms p JOIN game_platforms gp ON gp.platform_slug = p.slug WHERE gp.game_id = ? ORDER BY p.name").bind(game.id),
   ]);
   return { categories: categories.results as Category[], languages: languages.results as GameLanguage[], related: related.results as Game[], platforms: platforms.results as GamePlatform[] };
@@ -180,9 +180,10 @@ export async function editorialGames(db: D1Database, preview: boolean) {
             AND td.published_at IS NOT NULL AND td.published_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now')
             AND td.development_status='Released'
         )
-      ORDER BY (SELECT MAX(e.selected_on) FROM editorial_picks e WHERE e.game_id=g.id AND e.selected_on<date('now')) ASC, random()
+      ORDER BY (SELECT MAX(e.selected_on) FROM editorial_picks e WHERE e.game_id=g.id AND e.selected_on<date('now')) ASC NULLS FIRST, random()
       LIMIT 1
-      ON CONFLICT(selected_on) DO UPDATE SET game_id=excluded.game_id`).run();
+      ON CONFLICT(selected_on) DO UPDATE SET game_id=excluded.game_id
+      WHERE NOT EXISTS (SELECT 1 FROM public_game_details td WHERE td.game_id=editorial_picks.game_id AND td.listing_status='published' AND td.published_at IS NOT NULL AND td.published_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now') AND td.development_status='Released')`).run();
     ({results}=await history());
     current=results.find(game=>game.selected_on===new Date().toISOString().slice(0,10));
   }
@@ -230,7 +231,7 @@ export async function rankedGames(db: D1Database, preview: boolean, demoVotes = 
        WHERE award_day<date('now','start of month') GROUP BY game_id,substr(award_day,1,7)),
        monthly AS (SELECT game_id,vote_month,sum(total_votes) AS total_votes,sum(platform_points) AS platform_points,
        sum(total_votes+platform_points) AS ranking_score FROM monthly_parts GROUP BY game_id,vote_month),
-       winners AS (SELECT m.*,row_number() OVER(PARTITION BY vote_month ORDER BY ranking_score DESC,total_votes DESC,g.title COLLATE NOCASE,g.slug) AS place
+       winners AS (SELECT m.*,row_number() OVER(PARTITION BY vote_month ORDER BY ranking_score DESC,total_votes DESC,lower(g.title),g.slug) AS place
        FROM monthly m JOIN games g ON g.id=m.game_id JOIN public_game_details d ON d.game_id=g.id WHERE ${published}${eligibleRanking} AND ranking_score>0)
        ${rows.replace("SELECT v.total_votes","SELECT v.vote_month AS ranking_month,v.total_votes")} JOIN winners v ON v.game_id=g.id
        WHERE ${visible(preview)}${eligibleRanking} AND v.place=1${categoryFilter}
@@ -241,7 +242,7 @@ export async function rankedGames(db: D1Database, preview: boolean, demoVotes = 
        sum(total_votes+platform_points) AS ranking_score FROM parts GROUP BY game_id)
        ${rows} JOIN scores v ON v.game_id=g.id
        WHERE ${visible(preview)}${eligibleRanking} AND v.ranking_score>0${categoryFilter}
-       ORDER BY v.ranking_score DESC,v.total_votes DESC,g.title COLLATE NOCASE,g.slug LIMIT ?3 OFFSET ?4`;
+       ORDER BY v.ranking_score DESC,v.total_votes DESC,lower(g.title),g.slug LIMIT ?3 OFFSET ?4`;
   return (await db.prepare(source).bind(demoVotes?1:0,period==="category"?category:"",Math.min(100,Math.max(1,limit)),Math.max(0,offset)).all<RankedGame>()).results;
 }
 

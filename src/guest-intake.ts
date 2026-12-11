@@ -36,7 +36,7 @@ export async function quota(db:D1Database,email:string) {
  const day=new Date().toISOString().slice(0,10);
  // A global bound protects free-tier storage and mail quotas, even if addresses rotate.
  const take=async(scope:string,limit:number)=>{
-  const row=await db.prepare("INSERT INTO guest_intake_limits(scope,period,attempts) VALUES (?,?,1) ON CONFLICT(scope,period) DO UPDATE SET attempts=attempts+1 WHERE attempts<? RETURNING attempts").bind(scope,day,limit).first();
+  const row=await db.prepare("INSERT INTO guest_intake_limits(scope,period,attempts) VALUES (?,?,1) ON CONFLICT(scope,period) DO UPDATE SET attempts=guest_intake_limits.attempts+1 WHERE guest_intake_limits.attempts<? RETURNING attempts").bind(scope,day,limit).first();
   return !!row;
  };
  // Check the global budget first to bound even new email quota records.

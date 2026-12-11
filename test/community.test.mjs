@@ -262,6 +262,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const articlePath=publishedHome.match(/href="(\/news\?article=[a-f0-9-]{36})">Read more/)[1];
  const fullArticle=await text(get(articlePath));
  assert.match(fullArticle,/Our release is approaching\./);
+ assert.match(fullArticle,/class="news-detail-card"/);
  assert.match(fullArticle,/href="\/games\/community-test-game">View game:/);
  assert.equal((await get("/news?article=not-found")).status,404);
  const communityNews={game:"community-test-game",title:"Pending community report",body:"A player report for moderation."};
@@ -301,7 +302,11 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(await text(get("/vote/community-test-game")),/Sign in to vote/);
  assert.match(await text(get("/login?next=%2Fvote%2Fcommunity-test-game")),/name="next" value="\/vote\/community-test-game"/);
  assert.equal((await post("/game/vote",{game:"airlinerra"},reader)).status,409);
- assert.match(await text(get("/developer/games",developer)),/<details class="card info-panel" open><summary>Vote for us — website integration[\s\S]*Copy HTML banner code/);
+ const managedPage=await text(get("/developer/games",developer));
+ assert.match(managedPage,/<article class="card managed-game managed-published">/);
+ assert.match(managedPage,/<details class="vote-kit"><summary>Vote for us — website integration/);
+ assert.match(managedPage,/data-vote-copy="link">Copy link/);
+ assert.match(managedPage,/data-vote-copy="html">Copy HTML/);
  assert.match(await text(get("/awards")),/Rookie of the Year/);
  assert.match(await text(get("/awards")),/Best Free-to-Play Game/);
  assert.equal((await post("/review-admin?section=awards",{year:String(new Date().getUTCFullYear()),category:"community",confirm:"yes"},admin)).status,400);
@@ -378,6 +383,19 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(await text(get("/games/airlinerra")) ,/Listing date \(corrected\)<\/dt><dd>2026-11-21/);
  assert.match(await text(get("/games?q=Airlinerra")),/Listed \(corrected\) <time datetime="2026-11-21">/);
  assert.equal((await post(dateEdit,dateFields,admin)).status,400);
+ // Actual launch date is independently editable without a listing-date correction reason.
+ const launchEdit="/review-admin?game=tennis-legacy-rise-to-glory&edit=release-date";
+ const beforeLaunch=await text(get("/review-admin?game=tennis-legacy-rise-to-glory",admin));
+ const previousLaunch=beforeLaunch.match(/name="previous_release_date" value="([^"]*)"/)?.[1];
+ assert.notEqual(previousLaunch,undefined);
+ const launchFields={verified_release_date:"2026-11-15",previous_release_date:previousLaunch};
+ assert.equal((await post(launchEdit,launchFields,reader)).status,401);
+ assert.equal((await post(launchEdit,{...launchFields,verified_release_date:"2026-11-31"},admin)).status,400);
+ const savedLaunch=await post(launchEdit,launchFields,admin);
+ assert.equal(savedLaunch.status,303,await savedLaunch.text());
+ assert.match(await text(get(savedLaunch.headers.get("location"),admin)),/Actual release date saved successfully/);
+ assert.match(await text(get("/games/tennis-legacy-rise-to-glory")),/2026-11-15.*verified/);
+
  const adminMedia=edited.match(/src="(\/review-media\/[a-f0-9-]{36})"/)[1];
  assert.equal((await get(adminMedia)).headers.get("content-type"),"image/png");
  changes.delete("upload_cover");
@@ -428,11 +446,15 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  let duplicateId;
  await pilot.withDatabase(async db=>{duplicateId=(await db.prepare("SELECT id FROM game_submissions WHERE title=?").bind(duplicateFields.title).first()).id;});
  const duplicateDecision=await post("/review-admin",{id:duplicateId,action:"publish",confirm:"yes",grant_existing:"yes",subject:"Duplicate",reply:"Should not publish."},admin);
- assert.equal(duplicateDecision.status,409);
- const conflictHtml=await duplicateDecision.text();
- assert.match(conflictHtml,/href="\/review-admin\?game=community-recommendation-fixture"/);
- assert.match(conflictHtml,/Edit pending submission/);
- assert.equal((await get("/games/community-duplicate-fixture")).status,404);
+ assert.equal(duplicateDecision.status,201,await duplicateDecision.text());
+ assert.equal((await get("/games/community-duplicate-fixture")).status,200);
+ // A distinct account submitting the same actual title must still be rejected.
+ assert.equal((await post("/developer/submit",fanFields,developer)).status,201);
+ let sameTitleId;
+ await pilot.withDatabase(async db=>{sameTitleId=(await db.prepare("SELECT id FROM game_submissions WHERE title=? AND id<>?").bind(fanFields.title,communityId).first()).id;});
+ const conflict=await post("/review-admin",{id:sameTitleId,action:"publish",confirm:"yes",grant_existing:"yes",subject:"Duplicate",reply:"Do not publish duplicate."},admin);
+ assert.equal(conflict.status,409);
+ assert.match(await conflict.text(),/Edit pending submission/);
  await pilot.withDatabase(async db=>{await db.prepare("UPDATE accounts SET role='developer' WHERE email='reader@example.com'").run();});
  const out=await post("/logout",{},developer);
  assert.equal(out.status,303);assert.match(out.headers.get("set-cookie"),/Max-Age=0/);

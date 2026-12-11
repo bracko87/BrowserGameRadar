@@ -70,12 +70,14 @@ export async function verifyLive(sha) {
      if(path==="/"){
       const html=await page.text();
       if(!html.includes('class="home-news-grid"'))throw Error("Live homepage news layout missing.");
-      if(!html.includes("Ranking score = player votes + random platform points"))throw Error("Live combined ranking score disclosure missing.");
+      if(!html.includes('class="home-promotions-band"'))throw Error("Live homepage promotion band missing.");
       const article=html.match(/href="(\/news\?article=[a-f0-9-]{36})">Read more/);
       if(article){
        const detail=await fetch(website+article[1],{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
        if(detail.status!==200||detail.headers.get("x-bgr-gateway-release")!==sha||detail.headers.get("x-bgr-backend-release")!==sha||!(await detail.text()).includes("View game:"))throw Error("Live news article navigation verification failed.");
       }
+     }else if(path==="/rankings"){
+      if(!(await page.text()).includes("random platform points daily"))throw Error("Live ranking score disclosure missing.");
      }else await page.body?.cancel();
     }
     const css=await fetch(website+"/styles.css",{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
@@ -88,10 +90,14 @@ export async function verifyLive(sha) {
  }
  throw Error("Live verification failed. Both services must report the same commit and all public pages must load. Check deploy output and /health before declaring success.");
 }
+export function assertMigrationReleaseBlocked(){
+ throw Error("Production release disabled during Neon migration. Use the existing live main checkout only for the old architecture; no cutover has been approved.");
+}
 async function release(){
  let stage="preflight",lock;
  const lockPath=join(root,".wrangler","release-production.lock");
  try{
+  assertMigrationReleaseBlocked();
   if(!process.stdin.isTTY)throw Error("Use an interactive terminal for owner-initiated production release.");
   if(Number(process.versions.node.split(".")[0])!==24)throw Error("Use the project's Node.js 24 runtime.");
   mkdirSync(dirname(lockPath),{recursive:true});

@@ -421,6 +421,7 @@ document.addEventListener("submit",async event=>{
  try{
   const response=await fetch("/game/vote",{method:"POST",headers:{accept:"application/json"},body,credentials:"same-origin",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
   const data=await response.json();
+  if(response.ok&&data.status==="guest"){const game=body.get("game");if(/^[a-z0-9-]{1,80}$/.test(game??""))location.assign("/vote/"+encodeURIComponent(game));return;}
   if(response.status===401&&data.status==="signin"){showVoteNotice("Sign in to cast your vote.",true);return;}
   if(response.ok&&data.status==="accepted"){
    used=true;
@@ -447,3 +448,19 @@ document.addEventListener("submit",async event=>{
 // Complete Google sign-in from a same-origin document (Strict session cookie).
 const googleContinue=document.getElementById("google-auth-continue");
 if(googleContinue instanceof HTMLAnchorElement&&googleContinue.origin===location.origin)location.replace(googleContinue.href);
+
+// Copy the exact game-specific link or HTML. No network request or vote is triggered.
+document.addEventListener("click", async event => {
+  const button = event.target.closest("button[data-vote-copy]");
+  if (!button) return;
+  const field = button.closest(".vote-kit-field")?.querySelector(".vote-kit-value");
+  const status = button.closest(".vote-kit")?.querySelector(".vote-copy-status");
+  if (!field || !status) return;
+  let copied = false;
+  try { await navigator.clipboard.writeText(field.value); copied = true; }
+  catch {
+    field.focus(); field.select();
+    try { copied = document.execCommand("copy"); } catch { /* selection remains available */ }
+  }
+  status.textContent = copied ? (button.dataset.voteCopy === "html" ? "HTML code copied." : "Voting link copied.") : "Text selected. Press Ctrl+C (or Command+C) to copy.";
+});

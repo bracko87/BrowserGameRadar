@@ -5,6 +5,7 @@ import { catalogFilters, getGame, homepageGames, listCategories, profileDetails,
 import { newsMember } from "./news-review";
 import { cover, uuid } from "./expansion-common";
 import { promotionPublic,promotionMember,advertisePublic,advertisingMember } from "./marketplace";
+import type { GuestBallot } from "./voting";
 import { awardsPublic,profileAwards,voteLanding,voteKit } from "./annual-awards";
 import { rankingsPage, submissionPage } from "./public-pages";
 import { readForm, receiveSubmission, InvalidSubmission, submissionStatuses, submissionInput } from "./submissions";
@@ -47,6 +48,15 @@ function newsCards(items:News[],compact=false){
   return '<article class="card news-entry'+(compact?' news-preview':'')+'">'+image+'<div class="news-card-content"><p class="eyebrow">'+esc(n.game_title)+' · <time datetime="'+esc(n.published_at)+'">'+esc(n.published_at.slice(0,10))+'</time></p><h3>'+esc(n.title)+'</h3><p class="eyebrow">'+(n.article_type==="official"?"Official developer update":"Community news")+'</p><p class="community-copy">'+esc(compact&&n.body.length>220?n.body.slice(0,220)+"…":n.body)+'</p>'+(compact?'<a class="news-read-more" href="'+articleLink(n.id)+'">Read more →</a>':'<p><a href="'+link(n.slug)+'">View game: '+esc(n.game_title)+'</a></p>'+(/^https:\/\//.test(n.source_url??"")?'<p><a href="'+esc(n.source_url)+'" rel="noopener noreferrer">Source</a></p>':''))+'</div></article>';
  }).join(""):'<p class="card empty">No developer announcements yet.</p>';
 }
+
+function newsArticle(n:News){
+ const art=/^https:\/\//.test(n.image_url??"")?n.image_url:n.artwork;
+ const image=cover(art).replace('class="market-cover"','class="news-detail-image"');
+ const paragraphs=n.body.trim().split(/\r?\n\s*\r?\n/).filter(Boolean).map(p=>'<p>'+esc(p)+'</p>').join("");
+ const published=n.published_at.slice(0,10),updated=n.updated_at?.slice(0,10);
+ return page(n.title,'<div class="wrap interior news-detail"><nav class="news-detail-back" aria-label="News navigation"><a href="/news">← All news</a></nav><article class="card news-detail-card"><header class="news-detail-heading"><p class="eyebrow">'+esc(n.game_title)+' · '+(n.article_type==="official"?"Official developer update":"Community news")+'</p><h1>'+esc(n.title)+'</h1><p class="news-detail-date">Published <time datetime="'+esc(n.published_at)+'">'+esc(published)+'</time>'+(updated&&updated!==published?' · Updated <time datetime="'+esc(n.updated_at)+'">'+esc(updated)+'</time>':"")+'</p></header>'+image+'<div class="news-detail-body">'+paragraphs+'</div><footer class="news-detail-actions"><a class="button primary" href="'+link(n.slug)+'">View game: '+esc(n.game_title)+'</a>'+(/^https:\/\//.test(n.source_url??"")?'<a class="button secondary" href="'+esc(n.source_url)+'" rel="noopener noreferrer">Original source ↗</a>':"")+'<a class="news-detail-return" href="/news">Back to all news</a></footer></article></div>');
+}
+
 async function ownedGame(db:D1Database,a:HostedAccount,slug:string){
  if(!slugPattern.test(slug))return null;
  const row=await db.prepare("SELECT g.id FROM games g JOIN game_owners o ON o.game_id=g.id JOIN public_game_details d ON d.game_id=g.id WHERE g.slug=? AND o.account_id=? AND "+visible).bind(slug,a.id).first();
@@ -58,7 +68,7 @@ async function unreadCount(db:D1Database,a:HostedAccount){
 }
 type ProfileDetails={country:string;bio:string;website:string;has_avatar:number};
 async function privateProfile(db:D1Database,id:string){
- return await db.prepare("SELECT country,bio,website,avatar_data IS NOT NULL AS has_avatar FROM account_profiles WHERE account_id=?").bind(id).first<ProfileDetails>()??{country:"",bio:"",website:"",has_avatar:0};
+ return await db.prepare("SELECT country,bio,website,CASE WHEN avatar_data IS NOT NULL THEN 1 ELSE 0 END AS has_avatar FROM account_profiles WHERE account_id=?").bind(id).first<ProfileDetails>()??{country:"",bio:"",website:"",has_avatar:0};
 }
 const avatar=(a:HostedAccount,p:ProfileDetails)=>p.has_avatar?'<img class="account-avatar" src="/account/avatar" alt="Profile image">':'<span class="account-avatar account-initials" aria-hidden="true">'+esc(a.display_name.slice(0,2).toUpperCase())+'</span>';
 async function dashboard(db:D1Database,a:HostedAccount){
@@ -66,10 +76,14 @@ async function dashboard(db:D1Database,a:HostedAccount){
  const tile=(href:string,label:string,value:string|number,detail:string)=>'<a class="card info-panel account-tile" href="'+href+'"><strong>'+esc(String(value))+'</strong><span>'+esc(label)+'</span><small>'+esc(detail)+'</small></a>';
  return view("My Game Radar",'<div class="account-overview-grid">'+tile("/developer/games","My games",counts?.owned??0,"Manage published listings")+tile("/developer/submit","Submit game",counts?.submissions??0,"Game submissions")+tile("/account/following","Following",counts?.following??0,"Games you follow")+tile("/account/likes","Liked games",counts?.liked??0,"Your favorites")+tile("/account/notifications","Unread notifications",await unreadCount(db,a),"Game activity")+tile("/news/submit","My news",counts?.news??0,"Announcements and submissions")+tile("/cross-promotion/manage","Partnerships",counts?.partnerships??0,"Promotion offers")+tile("/advertise/request","Advertising",counts?.advertising??0,"Campaign requests")+tile("/account/settings","Settings","Profile","Manage your account")+tile("/games","Discover games","Browse","Explore the catalogue")+'</div>');
 }
-async function myGames(db:D1Database,a:HostedAccount){
- const subs=await db.prepare("SELECT s.title,s.status,s.decision_body,g.slug FROM game_submissions s LEFT JOIN submission_publications p ON p.submission_id=s.id LEFT JOIN games g ON g.id=p.game_id WHERE s.submitted_by_account_id=? AND s.intake_kind='owner_beta' ORDER BY s.created_at DESC LIMIT 100").bind(a.id).all<{title:string;status:string;decision_body:string|null;slug:string|null}>();
- const games=await db.prepare("SELECT g.title,g.slug,d.artwork,d.development_status FROM game_owners o JOIN games g ON g.id=o.game_id JOIN public_game_details d ON d.game_id=g.id WHERE o.account_id=? AND "+visible+" ORDER BY g.title LIMIT 100").bind(a.id).all<{title:string;slug:string;artwork:string|null;development_status:string}>();
- return view("My games",'<p><a class="button primary" href="/developer/submit">Submit another game</a></p><section class="workspace-section"><h2>Published games you manage</h2><div class="managed-grid">'+(games.results.length?games.results.map(g=>'<article class="card managed-game">'+(g.artwork&&(/^\/review-media\/[a-f0-9-]{36}$/.test(g.artwork)||/^https:\/\/[^\s]+$/.test(g.artwork))?'<img class="managed-cover" loading="lazy" referrerpolicy="no-referrer" src="'+esc(g.artwork)+'" alt="">':'<div class="managed-cover managed-placeholder"><img src="/brand/radar.svg" alt="" width="44" height="44"></div>')+'<p class="eyebrow">Published · '+esc(g.development_status)+'</p><h3><a href="'+link(g.slug)+'">'+esc(g.title)+'</a></h3><p><a href="/developer/edit?game='+encodeURIComponent(g.slug)+'">Edit game</a> · <a href="/developer/news?game='+encodeURIComponent(g.slug)+'">Manage news</a></p>'+voteKit(g.slug,true)+'</article>').join(""):'<p class="card info-panel">No approved games yet.</p>')+'</div></section><section class="workspace-section"><h2>Submission history</h2><div class="managed-grid">'+(subs.results.length?subs.results.map(s=>'<article class="card managed-game"><h3>'+esc(s.title)+'</h3><p>'+(s.slug?'<a href="'+link(s.slug)+'">Published</a>':s.status==="rejected"?"Rejected":"Awaiting administrator review")+'</p>'+(s.decision_body?'<details><summary>Administrator decision</summary><p class="community-copy">'+esc(s.decision_body)+'</p></details>':"")+'</article>').join(""):'<p class="card info-panel">No submissions yet.</p>')+'</div></section>');
+async function myGames(db:D1Database,a:HostedAccount,request:Request){
+ const query=new URL(request.url).searchParams;
+ const pageNumber=(key:string)=>{const n=Number(query.get(key)??"1");return Number.isSafeInteger(n)&&n>=1?n:1;};
+ const gp=pageNumber("games_page"),sp=pageNumber("submissions_page"),size=30;
+ const pageNav=(key:string,n:number,more:boolean)=>{const href=(page:number)=>{const q=new URLSearchParams({games_page:String(gp),submissions_page:String(sp)});q.set(key,String(page));return "/developer/games?"+esc(q.toString());};return '<nav class="pagination" aria-label="'+(key==="games_page"?"Managed games pages":"Submission history pages")+'">'+(n>1?'<a class="button secondary" href="'+href(n-1)+'">Previous</a> ':"")+'Page '+n+(more?' <a class="button secondary" href="'+href(n+1)+'">Next</a>':"")+'</nav>';};
+ const subs=await db.prepare("SELECT s.title,s.status,s.decision_body,g.slug FROM game_submissions s LEFT JOIN submission_publications p ON p.submission_id=s.id LEFT JOIN games g ON g.id=p.game_id WHERE s.submitted_by_account_id=? AND s.intake_kind='owner_beta' ORDER BY s.created_at DESC,s.id LIMIT ? OFFSET ?").bind(a.id,size+1,(sp-1)*size).all<{title:string;status:string;decision_body:string|null;slug:string|null}>();
+ const games=await db.prepare("SELECT g.title,g.slug,d.artwork,d.development_status FROM game_owners o JOIN games g ON g.id=o.game_id JOIN public_game_details d ON d.game_id=g.id WHERE o.account_id=? AND "+visible+" ORDER BY g.title,g.id LIMIT ? OFFSET ?").bind(a.id,size+1,(gp-1)*size).all<{title:string;slug:string;artwork:string|null;development_status:string}>();
+ return view("My games",'<section class="workspace-section managed-games-section"><div class="managed-section-heading"><div><h2>Published games you manage</h2><p class="muted">Manage your listings, news and voting links.</p></div><a class="button primary" href="/developer/submit">Submit another game</a></div><div class="managed-grid managed-published-grid">'+(games.results.length?games.results.slice(0,size).map(g=>'<article class="card managed-game managed-published">'+(g.artwork&&(/^\/review-media\/[a-f0-9-]{36}$/.test(g.artwork)||/^https:\/\/[^\s]+$/.test(g.artwork))?'<img class="managed-cover" loading="lazy" referrerpolicy="no-referrer" src="'+esc(g.artwork)+'" alt="">':'<div class="managed-cover managed-placeholder"><img src="/brand/radar.svg" alt="" width="44" height="44"></div>')+'<div class="managed-game-body"><div class="managed-game-meta"><span class="managed-status">Published</span><span class="managed-stage">'+esc(g.development_status)+'</span></div><h3><a href="'+link(g.slug)+'">'+esc(g.title)+'</a></h3><div class="managed-game-actions"><a class="button primary" href="/developer/edit?game='+encodeURIComponent(g.slug)+'">Edit game</a><a class="button secondary" href="/developer/news?game='+encodeURIComponent(g.slug)+'">Manage news</a></div>'+voteKit(g.slug,false)+'</div></article>').join(""):'<p class="card info-panel">No approved games on this page.</p>')+'</div>'+pageNav("games_page",gp,games.results.length>size)+'</section><section class="workspace-section"><h2>Submission history</h2><div class="managed-grid">'+(subs.results.length?subs.results.slice(0,size).map(s=>'<article class="card managed-game"><h3>'+esc(s.title)+'</h3><p>'+(s.slug?'<a href="'+link(s.slug)+'">Published</a>':s.status==="rejected"?"Rejected":"Awaiting administrator review")+'</p>'+(s.decision_body?'<details><summary>Administrator decision</summary><p class="community-copy">'+esc(s.decision_body)+'</p></details>':"")+'</article>').join(""):'<p class="card info-panel">No submissions on this page.</p>')+'</div>'+pageNav("submissions_page",sp,subs.results.length>size)+'</section>');
 }
 async function savedGames(db:D1Database,a:HostedAccount,kind:"following"|"likes"){
  const table=kind==="following"?"game_follows":"game_likes";
@@ -82,7 +96,7 @@ async function notifications(db:D1Database,a:HostedAccount,request:Request){
   // Only a server-generated timestamp from the displayed page is accepted; newer events remain unread.
   const read=field(form,"read_through",24);
   if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(read)||!Number.isFinite(Date.parse(read))||read>stamp())return fail("Invalid notification date.");
-  await db.prepare("INSERT INTO account_preferences(account_id,notifications_read_at) VALUES (?,?) ON CONFLICT(account_id) DO UPDATE SET notifications_read_at=MAX(notifications_read_at,excluded.notifications_read_at)").bind(a.id,read).run();
+  await db.prepare("INSERT INTO account_preferences(account_id,notifications_read_at) VALUES (?,?) ON CONFLICT(account_id) DO UPDATE SET notifications_read_at=CASE WHEN account_preferences.notifications_read_at>excluded.notifications_read_at THEN account_preferences.notifications_read_at ELSE excluded.notifications_read_at END").bind(a.id,read).run();
   return go("/account/notifications");
  }
  const {results}=await db.prepare("SELECT e.message,e.kind,e.created_at,g.slug,g.title,CASE WHEN e.created_at>COALESCE(p.notifications_read_at,'1970-01-01T00:00:00.000Z') THEN 1 ELSE 0 END AS unread FROM game_activity e JOIN games g ON g.id=e.game_id JOIN public_game_details d ON d.game_id=g.id LEFT JOIN account_preferences p ON p.account_id=?1 WHERE "+visible+" AND (EXISTS(SELECT 1 FROM game_follows f WHERE f.account_id=?1 AND f.game_id=e.game_id AND e.created_at>=f.created_at) OR EXISTS(SELECT 1 FROM game_owners o WHERE o.account_id=?1 AND o.game_id=e.game_id AND (e.created_at>=o.verified_at OR e.message='Game listing published.')) OR (e.message='Game listing published.' AND EXISTS(SELECT 1 FROM submission_publications sp JOIN game_submissions s ON s.id=sp.submission_id WHERE sp.game_id=e.game_id AND s.submitted_by_account_id=?1 AND e.created_at>=s.created_at))) ORDER BY e.created_at DESC,e.id LIMIT 100").bind(a.id).all<{message:string;kind:string;created_at:string;slug:string;title:string;unread:number}>();
@@ -133,7 +147,7 @@ export async function communityRoute(request:Request,db:D1Database,account:Hoste
  if(request.method==="POST"&&(request.headers.get("origin")!==new URL(request.url).origin||!communityPostPaths.has(path)))return fail("Request blocked.",403);
  try{
   if(path==="/account"||path==="/developer")return dashboard(db,account);
-  if(path==="/developer/games")return myGames(db,account);
+  if(path==="/developer/games")return myGames(db,account,request);
   if(path==="/developer/submit"){
    if(!["developer","player"].includes(account.role))return fail("Verified member account required.",403);
    return request.method==="GET"?memberWorkspace(submissionPage(true,true,true,true,true,account.role==="player")):receiveSubmission(request,db,account,true,config);
@@ -182,13 +196,13 @@ export async function communityRoute(request:Request,db:D1Database,account:Hoste
   return fail("Page not found.",404);
  }catch(e){if(e instanceof InvalidSubmission)return fail(e.message);return fail("This action could not be completed. Please try again.",503);}
 }
-export async function communityPublic(request:Request,db:D1Database,account:HostedAccount|null,demoVotes=false,visitorAnalytics=false):Promise<Response|null>{
+export async function communityPublic(request:Request,db:D1Database,account:HostedAccount|null,demoVotes=false,visitorAnalytics=false,ballot?:GuestBallot):Promise<Response|null>{
  if(request.method!=="GET")return null;
  const url=new URL(request.url),path=url.pathname;
  if(path==="/cross-promotion")return promotionPublic(db,request);
  if(path==="/advertise")return advertisePublic(db);
  if(path==="/awards")return awardsPublic(db,request,demoVotes);
- if(/^\/vote\/[a-z0-9-]{1,80}$/.test(path))return voteLanding(db,request,account,demoVotes);
+ if(/^\/vote\/[a-z0-9-]{1,80}$/.test(path))return voteLanding(db,request,account,demoVotes,ballot);
  if(path==="/"){
   const [categories,games,latest,members]=await Promise.all([listCategories(db),homepageGames(db,false,catalogFilters(url.searchParams).query,demoVotes),latestNews(db,undefined,3),db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").first<{n:number}>()]);
   return homepage(categories.results,{...games,members:members?.n??0},'<div class="home-news-grid">'+newsCards(latest,true)+'</div>',true,url.searchParams.get("vote")??undefined);
@@ -199,7 +213,7 @@ export async function communityPublic(request:Request,db:D1Database,account:Host
   if(articleId!==null){
    const items=uuid.test(articleId)?await latestNews(db,undefined,1,0,articleId):[];
    if(!items.length)return page("News not found",'<div class="wrap interior"><h1>News not found</h1><p><a href="/news">All news</a></p></div>',404);
-   return newsPage('<p><a href="/news">← All news</a></p>'+newsCards(items));
+   return newsArticle(items[0]);
   }
   const requested=Number(url.searchParams.get("page")??"1"),n=Number.isSafeInteger(requested)?Math.max(1,Math.min(400,requested)):1;
   const items=await latestNews(db,undefined,21,(n-1)*20);

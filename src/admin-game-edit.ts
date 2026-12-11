@@ -61,6 +61,23 @@ export async function adminEditGame(request:Request,db:D1Database){
    return new Response(null,{status:303,headers:{Location:editPath(slug)+"&date_saved=1"}});
   }catch(e){return screen("Listing date not saved",'<p role="alert">'+esc(e instanceof InvalidSubmission?e.message:"The listing date could not be saved. Check the listing before retrying.")+'</p><p><a href="'+editPath(slug)+'">Return to editor</a></p>',e instanceof InvalidSubmission?400:503);}
  }
+ // The actual release date is distinct from the portal listing date. Save it independently.
+ const releasePath=editPath(slug)+"&edit=release-date";
+ if(request.method==="POST"&&params.get("edit")==="release-date"){
+  if(request.headers.get("origin")!==new URL(request.url).origin)return screen("Request blocked","<p>Use the administrator edit form.</p>",403);
+  try{
+   if(game.development_status!=="Released")throw new InvalidSubmission("Set the game status to Released first.");
+   const {form,media:uploads}=await submissionInput(request);
+   if(uploads.length)throw new InvalidSubmission("Only the actual release date can be changed with this form.");
+   const value=field(form,"verified_release_date",10,false);
+   const actual=value?validateDate(value):null;
+   const previous=field(form,"previous_release_date",10,false);
+   if(previous!==(game.verified_release_date??""))throw new InvalidSubmission("The release date has changed. Reload the editor and try again.");
+   const result=await db.prepare("UPDATE public_game_details SET verified_release_date=? WHERE game_id=? AND listing_status='published' AND development_status='Released' AND COALESCE(verified_release_date,'')=?").bind(actual,game.id,previous).run();
+   if(result.meta.changes!==1)throw new InvalidSubmission("The release date changed concurrently. Reload the editor.");
+   return new Response(null,{status:303,headers:{Location:editPath(slug)+"&release_saved=1"}});
+  }catch(e){return screen("Release date not saved",'<p role="alert">'+esc(e instanceof InvalidSubmission?e.message:"The release date could not be saved. Check the listing before retrying.")+'</p><p><a href="'+editPath(slug)+'">Return to editor</a></p>',e instanceof InvalidSubmission?400:503);}
+ }
  const media=existingMedia(game),screenshots=Array.isArray(media.screenshots)?media.screenshots:[];
  const current={logo:game.logo,cover:game.artwork,screenshot_1:screenshots[0]??null,screenshot_2:screenshots[1]??null,screenshot_3:screenshots[2]??null};
  if(request.method==="GET"){
@@ -69,6 +86,8 @@ export async function adminEditGame(request:Request,db:D1Database){
   const category=game.primary_category??details.categories[0]?.slug??"";
   const history=await db.prepare("SELECT previous_date,corrected_date,reason,changed_at FROM listing_date_corrections WHERE game_id=? ORDER BY id DESC LIMIT 10").bind(game.id).all<{previous_date:string;corrected_date:string;reason:string;changed_at:string}>();
   return screen("Edit "+game.title,(params.get("saved")==="1"?'<p role="status" class="card info-panel">Game changes saved successfully. <a href="'+publicPath(slug)+'">View updated game</a>.</p>':'')+
+   (params.get("release_saved")==="1"?'<p role="status" class="card info-panel">Actual release date saved successfully: <strong>'+esc(game.verified_release_date??"Not verified")+'</strong>. <a href="'+publicPath(slug)+'">View updated game</a>.</p>':"")+
+   (game.development_status==="Released"?'<form method="post" action="'+releasePath.replaceAll("&","&amp;")+'" class="card info-panel submission-preview" id="release-date-form"><h2>Actual game release date</h2><p>This is the verified date when the game originally launched, not the date it was listed on Browser Game Radar. Leave blank only if the release date is unknown.</p><input type="hidden" name="previous_release_date" value="'+esc(game.verified_release_date??"")+'"><label>Verified release date<input type="date" name="verified_release_date" min="0001-01-01" max="'+today+'" value="'+esc(game.verified_release_date??"")+'"></label><p><button class="button primary" type="submit">Save release date</button></p></form>':"")+
    (params.get("date_saved")==="1"?'<p role="status" class="card info-panel">Listing date saved successfully: <strong>'+esc(listingDate)+'</strong>. <a href="'+publicPath(slug)+'">View updated game</a>.</p>':"")+
    '<form method="post" action="'+datePath.replaceAll("&","&amp;")+'" class="card info-panel submission-preview" id="listing-date-form"><h2>Directory publication date</h2><p>Current public listing date: <strong>'+esc(listingDate)+'</strong> · Original recorded publication: '+esc(originalDate)+'. Correct inaccurate listing history here. The original timestamp, vote eligibility and chronological ordering are preserved.</p><input type="hidden" name="previous_listing_date" value="'+esc(listingDate)+'"><label>Listing date<input type="date" name="listing_date" min="0001-01-01" max="'+today+'" value="'+esc(listingDate)+'" required></label>'+input("Reason for correction","listing_date_reason","",500,true)+'<p><button class="button primary" type="submit">Save listing date</button></p></form>'+
    (history.results.length?'<details><summary>Listing date correction history (latest 10)</summary><ul>'+history.results.map(h=>'<li>'+esc(h.previous_date)+' → '+esc(h.corrected_date)+' · '+esc(h.changed_at)+' · '+esc(h.reason)+'</li>').join("")+'</ul></details>':"")+
@@ -81,6 +100,7 @@ export async function adminEditGame(request:Request,db:D1Database){
    '<label>Business model<select name="model">'+models.map(m=>option(m,m||"Not specified",m===(game.business_model??""))).join("")+'</select></label>'+
    '<label>Release status<select name="status" required>'+submissionStatuses.map(s=>option(s,s,s===game.development_status)).join("")+'</select></label>'+
    input("Release date or expected period","release_period",game.release_period??game.planned_release_date??"",100)+
+
    '<h2>Links</h2>'+input("Official website","official_url",game.official_url??"",1000,false,"url")+check("verify_link","yes","I verified the official destination (required when changing it).")+
    input("Store page","store_url",media.storeUrl??"",1000,false,"url")+input("Video / trailer URL","video_url",media.videoUrl??"",1000,false,"url")+
    '<h2>Images</h2><p>Existing images stay unchanged unless you select a replacement or explicitly remove them. A replacement automatically replaces the current image; no removal checkbox is needed. PNG, JPEG or WebP, max. 5 MB each. Cover: recommended 1600 × 700 px (16:7).</p><div class="admin-edit-images">'+slots.map(slot=>'<fieldset><legend>'+labels[slot]+'</legend>'+preview(current[slot])+input("Replacement image URL (optional)",slot+"_url","",1000,false,"url")+'<label>Upload replacement<input type="file" name="upload_'+slot+'" accept="image/png,image/jpeg,image/webp"></label>'+check("remove_"+slot,"yes","Remove current image")+'</fieldset>').join("")+'</div>'+
@@ -91,7 +111,8 @@ export async function adminEditGame(request:Request,db:D1Database){
  try{
   const {form,media:uploads}=await submissionInput(request);
   const proposedDate=validateDate(form.has("listing_date")?field(form,"listing_date",10):listingDate);
-  const correctionReason=field(form,"listing_date_reason",500,proposedDate!==listingDate);
+  // The separate date form owns listing-date corrections. Normal game saves do not require a listing-date reason.
+  const correctionReason=proposedDate!==listingDate?field(form,"listing_date_reason",500):"";
   const title=field(form,"title",120),developer=field(form,"developer",120,false),short=field(form,"short_description",300,false),description=field(form,"description",5000);
   const status=field(form,"status",40),period=field(form,"release_period",100,false),model=field(form,"model",80,false);
   if(!submissionStatuses.some(s=>s===status)||(model!==game.business_model&&model!==""&&!submissionModels.some(s=>s===model)))throw new InvalidSubmission("Select a valid release status and business model.");
@@ -122,8 +143,9 @@ export async function adminEditGame(request:Request,db:D1Database){
   media.screenshots=[next.screenshot_1??"",next.screenshot_2??"",next.screenshot_3??""];
   media.storeUrl=store;media.videoUrl=video;
   const date=/^\d{4}-\d{2}-\d{2}$/.test(period)?period:null;
+  if(date&&(!Number.isFinite(Date.parse(date+"T00:00:00Z"))||new Date(date+"T00:00:00Z").toISOString().slice(0,10)!==date))throw new InvalidSubmission("Enter a valid release date.");
   steps.push(db.prepare("UPDATE games SET title=? WHERE id=?").bind(title,game.id),
-   db.prepare("UPDATE public_game_details SET developer=?,short_description=?,description=?,business_model=?,development_status=?,upcoming=?,planned_release_date=?,release_period=?,official_url=?,website_verification_status=?,last_verified_at=?,primary_category_id=(SELECT id FROM categories WHERE slug=?),artwork=?,logo=?,media_links_json=?,verified_release_date=CASE WHEN ?='Released' THEN verified_release_date ELSE NULL END WHERE game_id=? AND listing_status='published'").bind(developer||null,short||null,description,model||null,status,status==="Released"?0:1,status==="Released"?null:date,period||null,destination||null,linkChanged?(destination?"verified":"unverified"):game.website_verification_status,linkChanged?(destination?new Date().toISOString():null):game.last_verified_at,category,next.cover,next.logo,JSON.stringify(media),status,game.id),
+   db.prepare("UPDATE public_game_details SET developer=?,short_description=?,description=?,business_model=?,development_status=?,upcoming=?,planned_release_date=?,release_period=?,official_url=?,website_verification_status=?,last_verified_at=?,primary_category_id=(SELECT id FROM categories WHERE slug=?),artwork=?,logo=?,media_links_json=?,verified_release_date=? WHERE game_id=? AND listing_status='published'").bind(developer||null,short||null,description,model||null,status,status==="Released"?0:1,status==="Released"?null:date,period||null,destination||null,linkChanged?(destination?"verified":"unverified"):game.website_verification_status,linkChanged?(destination?new Date().toISOString():null):game.last_verified_at,category,next.cover,next.logo,JSON.stringify(media),status,game.id),
    db.prepare("DELETE FROM game_categories WHERE game_id=?").bind(game.id),
    ...[...new Set([category,...additional])].map(v=>db.prepare("INSERT INTO game_categories(game_id,category_id) SELECT ?,id FROM categories WHERE slug=?").bind(game.id,v)),
    db.prepare("DELETE FROM game_platforms WHERE game_id=?").bind(game.id),

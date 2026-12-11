@@ -249,7 +249,7 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
         </section>
         <section id="rankings">
           <div class="section-head"><h2>Top Games</h2><a href="/rankings?period=all-time">All rankings ${arrow}</a></div>
-          <p class="muted">Ranking score = player votes + random platform points (0–4 daily).</p>${ranking(games.ranked, categories,false)}
+          ${ranking(games.ranked, categories,false)}
         </section>
       </div>
       </div>
@@ -271,11 +271,13 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
         </section>
       </div>
       </div>
-      <div class="wrap home-lower">
-      <aside class="ad-slots" aria-label="Advertising placement previews">
+      <section class="home-promotions-band" aria-label="Promoted games">
+      <div class="wrap"><aside class="ad-slots" aria-label="Advertising placement previews">
         ${games.premiumPromotion?housePromotionCard(games.premiumPromotion,"premium",true):`<div><p class="eyebrow">Advertisement</p><h3>Premium homepage banner</h3><p>Available advertising position. No active campaign.</p><a href="/advertise">Advertising information ${arrow}</a></div>`}
         ${games.housePromotion ? housePromotionCard(games.housePromotion,"sponsored",true) : `<div><p class="eyebrow">Sponsored placement</p><h3>Sponsored game placement</h3><p><a href="/advertise">Advertising information ${arrow}</a></p></div>`}
-      </aside>
+      </aside></div>
+      </section>
+      <div class="wrap home-lower">
       <section id="news">
         <div class="section-head"><h2>Latest Game News</h2><a href="/news">All news ${arrow}</a></div>
         ${communityNews??news("h3")}
@@ -416,7 +418,7 @@ export function profile(game: Game, details: { categories: Category[]; languages
       </div>
     </article>
     <div class="public-panels">
-      <section class="card info-panel"><h2>Voting and rankings</h2>${community ? '<p>Each verified account can cast one vote per UTC day across the entire portal.</p>'+voteFeedback(community.voteStatus)+voteControl(game,false,gameHref(game))+' ' : '<p>Voting is unavailable in this preview.</p>'}<a href="/rankings">Browse rankings</a></section>
+      <section class="card info-panel"><h2>Voting and rankings</h2>${community ? '<p>One vote per verified account per UTC day across the entire portal. Where guest voting is enabled, visitors can also vote without an account.</p>'+voteFeedback(community.voteStatus)+voteControl(game,false,gameHref(game))+' ' : '<p>Voting is unavailable in this preview.</p>'}<a href="/rankings">Browse rankings</a></section>
       <section class="card info-panel"><h2>Follow this game</h2>${community?.social??'<p>Get release date changes and developer updates after account features open.</p><a href="/register">Account information</a>'}</section>
       <section class="card info-panel"><h2>Game news and updates</h2>${community?.news??'<p>No developer announcements are published yet.</p>'}<a href="/news">All news</a></section>
       <section id="player-reviews" class="card info-panel"><h2>Player reviews</h2>${community?.reviews??'<p>Reviews are unavailable in this preview.</p>'}</section>

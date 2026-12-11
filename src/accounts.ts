@@ -69,7 +69,7 @@ function credentials(form:URLSearchParams) {
 }
 async function allowAttempt(db:D1Database,key:string) {
   const t=now(), window=t-600;
-  const row=await db.prepare("INSERT INTO account_login_limits(key_hash,window_start,attempts) VALUES (?,?,1) ON CONFLICT(key_hash) DO UPDATE SET attempts=CASE WHEN window_start<=? THEN 1 ELSE attempts+1 END, window_start=CASE WHEN window_start<=? THEN excluded.window_start ELSE window_start END RETURNING attempts")
+  const row=await db.prepare("INSERT INTO account_login_limits(key_hash,window_start,attempts) VALUES (?,?,1) ON CONFLICT(key_hash) DO UPDATE SET attempts=CASE WHEN account_login_limits.window_start<=? THEN 1 ELSE account_login_limits.attempts+1 END, window_start=CASE WHEN account_login_limits.window_start<=? THEN excluded.window_start ELSE account_login_limits.window_start END RETURNING attempts")
     .bind(await sha(key),t,window,window).first<{attempts:number}>();
   return !!row&&row.attempts<=5;
 }

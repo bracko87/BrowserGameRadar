@@ -1,6 +1,7 @@
 import { buildRelease } from "../release-stamp.mjs";
 import { createHmac, randomBytes, timingSafeEqual, pbkdf2 } from "node:crypto";
 
+import { isIP } from "node:net";
 import { promisify } from "node:util";
 const derivePassword=promisify(pbkdf2);
 const CANONICAL="https://www.browsergameradar.com";
@@ -31,7 +32,7 @@ const message=(text,status)=>new Response(text,{status,headers:{"Content-Type":"
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{Location:path,...(cookie?{"Set-Cookie":cookie}:{})}});
 const nextPath=value=>value==="/submit"?"/submit":"/review-admin";
 const userCookie="__Host-bgr-user";
-const userPost=new Set(["/auth/google/start","/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/review","/game/vote","/game/visit","/privacy/analytics","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request"]);
+const userPost=new Set(["/auth/google/start","/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/review","/game/vote","/game/guest-vote","/game/visit","/privacy/analytics","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request"]);
 const cookie=(value,age)=>COOKIE+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+age;
 function validSession(request,password,now){
  const found=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+"="));
@@ -56,7 +57,7 @@ async function boundedBody(request,limit){
 }
 
 export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math.floor(Date.now()/1000),localVisitorTesting=false){
- return async request=>{
+ return async (request,context)=>{
   const url=new URL(request.url),path=url.pathname.replace(/\/+$/,"")||"/";
   // A single explicitly configured Netlify staging origin may access the same
   // protected beta before DNS cutover. No arbitrary deploy-preview origins.
@@ -123,7 +124,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    let data;try{data=new URLSearchParams(new TextDecoder().decode(await boundedBody(request,1024)));}catch{return secure(message("Invalid preferences.",400));}
    const choice=data.get("choice");
    if(!["yes","no"].includes(choice)||data.getAll("choice").length!==1)return secure(message("Invalid preferences.",400));
-   const h=new Headers({Location:"/"});
+   const h=new Headers({Location:"/privacy#visitor-statistics"});
    h.append("Set-Cookie",consentCookie+"="+choice+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=15552000");
    if(choice==="no")h.append("Set-Cookie",visitorCookie+"=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
    return secure(new Response(null,{status:303,headers:h}));
@@ -143,6 +144,31 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    }
    visitorKey=hash(gatewayKey,"daily-count:"+day+":"+id);
   }
+  // Trusted platform context only: never accept a caller-supplied forwarding header.
+  const guestVoteEnabled=env.BGR_GUEST_VOTING==="enabled";
+  let guestBrowser="",guestNetwork="",guestCookie="";
+  const guestPath=/^\/vote\/[a-z0-9-]{1,80}$/.test(path),guestPost=path==="/game/guest-vote",accountPost=path==="/game/vote";
+  if(guestVoteEnabled&&(guestPath||guestPost||accountPost)){
+   const ip=typeof context?.ip==="string"?context.ip:"";
+   if(isIP(ip)&&!ip.includes("%")){
+    const secret=env.BGR_GUEST_VOTE_KEY||gatewayKey;
+    const values=cookieParts.filter(v=>v.startsWith("__Host-bgr-ballot="));
+    const parts=values.length===1?values[0].slice("__Host-bgr-ballot=".length).split("."):[];
+    let id=parts[1]??"";
+    const valid=parts.length===3&&parts[0]===day&&/^[a-f0-9]{32}$/.test(id)&&equal(parts[2],hash(secret,"ballot-cookie:"+day+":"+id));
+    if(!valid&&guestPost)return secure(message("Reopen the voting page with cookies enabled and try again.",409));
+    if(!valid&&accountPost){id="";}
+    else if(!valid){
+     id=randomBytes(16).toString("hex");
+     guestCookie="__Host-bgr-ballot="+day+"."+id+"."+hash(secret,"ballot-cookie:"+day+":"+id)+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=86400";
+    }
+    if(id)guestBrowser=hash(secret,"ballot-browser:"+day+":"+id);
+    // Canonicalize IP representation without persisting it. Group IPv6 by /64.
+    let network=ip;
+    if(isIP(ip)===6){const normalized=new URL("http://["+ip+"]/").hostname.slice(1,-1);const [left,right=""]=normalized.split("::");const a=left?left.split(":"):[],b=right?right.split(":"):[];const full=normalized.includes("::")?[...a,...Array(8-a.length-b.length).fill("0"),...b]:a;const expanded=full.map(v=>v.padStart(4,"0"));network=expanded.slice(0,5).every(v=>v==="0000")&&expanded[5]==="ffff"?[parseInt(expanded[6].slice(0,2),16),parseInt(expanded[6].slice(2),16),parseInt(expanded[7].slice(0,2),16),parseInt(expanded[7].slice(2),16)].join("."):expanded.slice(0,4).join(":")+"/64";}
+    guestNetwork=hash(secret,"ballot-network:"+day+":"+network);
+   }else if(guestPost)return secure(message("Guest voting is temporarily unavailable. Please try again later.",503));
+  }else if(guestPost)return secure(message("Guest voting is not enabled.",503));
   let outboundKey="";
   if(path==="/game/visit"){
    if(request.method!=="POST")return secure(message("Method not allowed",405));
@@ -154,6 +180,8 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   }
   const target=new URL(BACKEND);target.pathname=url.pathname;target.search=url.search;
   const headers=new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-owner":owner?"1":"0","x-bgr-public-origin":url.origin});
+  if(guestVoteEnabled&&guestNetwork)headers.set("x-bgr-guest-enabled","1");
+  if(guestBrowser&&guestNetwork){headers.set("x-bgr-guest-browser",guestBrowser);headers.set("x-bgr-guest-network",guestNetwork);headers.set("x-bgr-guest-day",day);}
   if(analyticsEnabled)headers.set("x-bgr-analytics-enabled","1");
   if(outboundKey){headers.set("x-bgr-outbound-key",outboundKey);headers.set("x-bgr-analytics-consent","yes");}
   if(visitorKey){headers.set("x-bgr-visitor-key",visitorKey);if(analyticsEnabled&&consent)headers.set("x-bgr-analytics-consent","yes");}
@@ -164,7 +192,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   let body;
   if(request.method==="POST"){
    headers.set("origin",CANONICAL);
-   try{body=await boundedBody(request,path==="/game/visit"?256:maxBody);}catch{return secure(message("Combined upload exceeds 3 MiB. Check the image compression results.",413));}
+   try{body=await boundedBody(request,path==="/game/visit"?256:["/game/vote","/game/guest-vote"].includes(path)?2048:maxBody);}catch{return secure(message("Combined upload exceeds 3 MiB. Check the image compression results.",413));}
   }
   try{
    if(request.method==="POST"&&["/login","/account/confirm"].includes(path)){
@@ -200,6 +228,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    if(!googleCallback&&newVisitor&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html"))out.set("set-cookie",newVisitor);
    // Remove any legacy analytics cookie without touching authentication cookies.
    if(!googleCallback&&!localVisitorTesting&&(!analyticsEnabled||!consent)&&request.method==="GET"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")&&(request.headers.get("cookie")??"").split(";").some(s=>s.trim().startsWith(visitorCookie+"=")))out.set("set-cookie",visitorCookie+"=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
+   if(guestCookie&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html"))out.append("set-cookie",guestCookie);
    if(out.has("location")){
     const dest=new URL(out.get("location"),CANONICAL);
     if(googleStart&&dest.origin==="https://accounts.google.com"&&dest.pathname==="/o/oauth2/v2/auth"&&!dest.username&&!dest.password&&!dest.hash){out.set("location",dest.href);}
@@ -212,13 +241,23 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    }
    if(analyticsEnabled&&request.method==="GET"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")&&!privateRoute){
     const html=await response.text();
-    const preferences='<section class="wrap analytics-preferences" data-bgr-analytics-consent="'+(consent?"yes":"no")+'" aria-label="Optional visitor statistics"><p>Optional anonymous browser statistics. We count consenting browsers and official-game link clicks (once per browser, per game, per UTC day). <a href="/privacy">Privacy</a>. Current preference: '+(consent?"Allowed":"Not allowed")+'</p><form method="post" action="/privacy/analytics"><button class="button secondary" name="choice" value="yes">Allow statistics</button> <button class="button secondary" name="choice" value="no">Decline / withdraw</button></form></section>';
-    return secure(new Response(html.replace('<footer class="site-footer">',preferences+'<footer class="site-footer">'),{status:response.status,headers:out}));
+    const preferences='<section id="visitor-statistics" class="wrap analytics-preferences" data-bgr-analytics-consent="'+(consent?"yes":"no")+'" aria-label="Optional visitor statistics"><p>Optional anonymous browser statistics. We count consenting browsers and official-game link clicks (once per browser, per game, per UTC day). <a href="/privacy">Privacy</a>. Current preference: '+(consent?"Allowed":"Not allowed")+'</p><form method="post" action="/privacy/analytics"><button class="button secondary" name="choice" value="yes">Allow statistics</button> <button class="button secondary" name="choice" value="no">Decline / withdraw</button></form></section>';
+    // Keep the consent marker for outbound tracking, without displaying a site-wide panel.
+    const footer='<footer class="site-footer" data-bgr-analytics-consent="'+(consent?"yes":"no")+'">';
+    const updated=html.replace('<footer class="site-footer">',(path==="/privacy"?preferences:"")+footer);
+    return secure(new Response(updated,{status:response.status,headers:out}));
    }
    return secure(new Response(response.body,{status:response.status,headers:out}));
   }catch{return secure(message("Website backend temporarily unavailable.",503));}
  };
 }
 // Production serves only the canonical hostname, even if an old staging variable remains.
-export default createGateway({...process.env,BGR_PREVIEW_ORIGIN:undefined,BGR_RELEASE_COMMIT:buildRelease||process.env.BGR_RELEASE_COMMIT});
+const productionEnv={...process.env,BGR_PREVIEW_ORIGIN:undefined,BGR_RELEASE_COMMIT:buildRelease||process.env.BGR_RELEASE_COMMIT};
+// No HTTP fallback to the old Cloudflare backend. The old origin is just an
+// internal routing identity. Until the explicit cutover, fail closed.
+export default createGateway(productionEnv,async(input,init)=>{
+ if(productionEnv.BGR_NEON_CUTOVER!=="approved")return message("Neon production cutover is not enabled.",503);
+ const {productionNeonUpstream}=await import("../../server/netlify-neon.mjs");
+ return productionNeonUpstream(productionEnv)(input,init);
+});
 export const config={path:"/*",preferStatic:true};

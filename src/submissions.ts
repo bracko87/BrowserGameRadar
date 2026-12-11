@@ -1,5 +1,5 @@
 import { escapeHtml, page } from "./pages";
-import { quota, notifyAdministrator, guestPage, type GuestConfig } from "./guest-intake";
+import { notifyAdministrator, guestPage, type GuestConfig } from "./guest-intake";
 
 export const submissionGenres = ["Management","Sports","Simulation","Strategy","RPG","MMO","Action","Adventure","Racing","Puzzle","Survival","Casual","Sandbox","Other"] as const;
 export const submissionPlatforms = ["Browser","Windows PC","macOS","Linux","Android","iOS","PlayStation","Xbox","Nintendo Switch"] as const;
@@ -168,9 +168,6 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     if (identity) form.set("email", identity.email);
     const input = validateSubmission(form, hosted);
     if(identity?.role==="player"&&input.details.submissionRole!=="community")throw new InvalidSubmission("Choose Player / community member for this account, or contact the administrator to verify developer status.");
-    if(guest){
-      if(!await quota(db,input.email))return result("Submission limit reached","Please try again tomorrow.",429);
-    }
     const keyBytes = new TextEncoder().encode(JSON.stringify([...(guest ? identity ? ["registered",identity.id] : ["public_guest"] : hosted ? ["owner_beta"] : []),input.email,input.title.normalize("NFKC").toLowerCase()]));
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",keyBytes));
     const key = Array.from(digest,byte=>byte.toString(16).padStart(2,"0")).join("");
@@ -183,11 +180,6 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
         return guestPage("Submission already received",identity?"Your matching submission has already been received. View its status in My Game Radar.":"Thank you. Your submission has already been received. Our administrator will contact you by email about the review if needed.",202);
       }
       return result("Submission already received","A matching submission already exists.",409);
-    }
-    if(guest){
-      // Direct guest submissions are not deleted merely because an old verification link expired.
-      const capacity=await db.prepare("SELECT count(*) AS pending FROM game_submissions s WHERE s.intake_kind='owner_beta' AND s.review_ready_at IS NOT NULL AND s.status IN ('pending_email','pending_review') AND NOT EXISTS (SELECT 1 FROM submission_publications p WHERE p.submission_id=s.id)").first<{pending:number}>();
-      if(!capacity||capacity.pending>=50)return result("Submission queue is full","Please try again after the administrator has reviewed existing submissions.",503);
     }
     try {
       await db.batch([db.prepare("INSERT INTO game_submissions (id,dedupe_key,title,developer,contact_email,details_json,submitted_by_account_id,receipt_hash,intake_kind,public_guest,review_ready_at,status,email_verified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,key,input.title,input.developer,input.email,JSON.stringify(input.details),identity?.id ?? null,receipt ? await receiptDigest(receipt) : null,hosted ? "owner_beta" : "local_test",guest&&!identity?1:0,guest?new Date().toISOString():null,guest&&identity?'pending_review':'pending_email',guest&&identity?new Date().toISOString():null),
