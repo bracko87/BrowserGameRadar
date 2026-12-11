@@ -35,7 +35,7 @@ export interface GamePlatform { slug: string; name: string }
 export const platformOptions = [["browser","Browser"],["windows","Windows PC"],["macos","macOS"],["linux","Linux"],["android","Android"],["ios","iOS"],["playstation","PlayStation"],["xbox","Xbox"],["switch","Nintendo Switch"]] as const;
 export type Scope = "all" | "recent" | "released" | "upcoming" | "coming-soon";
 
-export const pageSize = 25;
+export const pageSize = 30;
 const maxPage = 400;
 const slugPattern = /^[a-z0-9-]{1,80}$/;
 
