@@ -80,7 +80,7 @@ const adSelect="SELECT r.*,g.title,g.slug,d.artwork FROM advertising_requests r 
 const adPaymentSelect="SELECT r.*,g.title,g.slug,d.artwork,p.state AS payment_state,p.payment_intent,p.refunded_cents,p.live_mode FROM advertising_requests r JOIN games g ON g.id=r.game_id JOIN public_game_details d ON d.game_id=g.id LEFT JOIN advertising_payments p ON p.request_id=r.id";
 const tomorrow=()=>new Date(Date.now()+86400000).toISOString().slice(0,10);
 function adStatus(r:Ad){return r.status==="active"?(r.ends_at&&r.ends_at<=day()?"Expired":r.starts_at&&r.starts_at>day()?"Scheduled":"Active"):r.status==="approved"?"Approved · awaiting payment":r.status==="pending"?"Awaiting review":r.status==="cancelled"?"Cancelled":"Rejected";}
-function paymentStatus(r:Ad){return r.payment_state?({creating:"Checkout being prepared",open:"Awaiting Stripe payment",paid:"Paid",expired:"Checkout expired",refunded:"Refunded",review:"Payment needs administrator review"}[r.payment_state]??r.payment_state):"Not paid";}
+function paymentStatus(r:Ad){return r.payment_state?(({creating:"Checkout being prepared",open:"Awaiting Stripe payment",paid:"Paid",expired:"Checkout expired",refunded:"Refunded",review:"Payment needs administrator review"} as Record<string,string>)[r.payment_state]??r.payment_state):"Not paid";}
 function daysRemaining(r:Ad){return r.ends_at?Math.max(0,Math.ceil((Date.parse(r.ends_at)-Date.parse(day()))/86400000)):0;}
 export async function advertisePublic(db:D1Database,request?:Request){
  const returned=request?new URL(request.url).searchParams.get("payment"):null;
