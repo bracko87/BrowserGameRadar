@@ -487,3 +487,7 @@ if(sponsoredDialog instanceof HTMLDialogElement&&location.pathname==="/"){
   },1500);
  }
 }
+
+// A same-origin handoff preserves strict session and form-action security.
+const stripeCheckoutContinue=document.getElementById("stripe-ad-checkout-continue");
+if(stripeCheckoutContinue instanceof HTMLAnchorElement&&stripeCheckoutContinue.origin==="https://checkout.stripe.com"&&stripeCheckoutContinue.pathname.startsWith("/c/pay/"))location.replace(stripeCheckoutContinue.href);
