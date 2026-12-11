@@ -231,7 +231,8 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    if(guestCookie&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html"))out.append("set-cookie",guestCookie);
    if(out.has("location")){
     const dest=new URL(out.get("location"),CANONICAL);
-    if(googleStart&&dest.origin==="https://accounts.google.com"&&dest.pathname==="/o/oauth2/v2/auth"&&!dest.username&&!dest.password&&!dest.hash){out.set("location",dest.href);}
+    if(path==="/advertise/request"&&request.method==="POST"&&response.status===303&&dest.origin==="https://checkout.stripe.com"&&dest.pathname.startsWith("/c/pay/")&&!dest.username&&!dest.password){out.set("location",dest.href);}
+    else if(googleStart&&dest.origin==="https://accounts.google.com"&&dest.pathname==="/o/oauth2/v2/auth"&&!dest.username&&!dest.password&&!dest.hash){out.set("location",dest.href);}
     else{if(dest.origin!==CANONICAL&&dest.origin!==BACKEND)return secure(message("Invalid backend redirect",502));out.set("location",dest.pathname+dest.search+dest.hash);}
    }
    if(owner&&(privateRoute||path==="/submit")&&response.headers.get("content-type")?.startsWith("text/html")){
