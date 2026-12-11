@@ -421,6 +421,7 @@ document.addEventListener("submit",async event=>{
  try{
   const response=await fetch("/game/vote",{method:"POST",headers:{accept:"application/json"},body,credentials:"same-origin",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
   const data=await response.json();
+  if(response.ok&&data.status==="guest"){const game=body.get("game");if(/^[a-z0-9-]{1,80}$/.test(game??""))location.assign("/vote/"+encodeURIComponent(game));return;}
   if(response.status===401&&data.status==="signin"){showVoteNotice("Sign in to cast your vote.",true);return;}
   if(response.ok&&data.status==="accepted"){
    used=true;
