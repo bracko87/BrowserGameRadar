@@ -1,4 +1,5 @@
 // Production-like local development. Never uses the production database or real email.
+import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -16,7 +17,8 @@ const port=8787;
 const localOrigin="http://127.0.0.1:"+port;
 const syntheticOrigin="https://browsergameradar.netlify.app";
 const apiOrigin="https://api.browsergameradar.com";
-const key="a".repeat(64);
+const neonMode=process.argv.includes("--neon");
+const key=neonMode?randomBytes(32).toString("hex"):"a".repeat(64);
 const savedAdmin=await readLocalAdmin(root);
 const {email:ownerEmail,password:ownerPassword}=savedAdmin??{email:"administrator@example.com",password:"b".repeat(48)};
 const state=resolve(".wrangler/full-local");
@@ -25,6 +27,17 @@ const publicDir=resolve("public");
 const allowedHosts=new Set(["127.0.0.1:"+port,"localhost:"+port]);
 const contentTypes={".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".ico":"image/x-icon",".txt":"text/plain; charset=utf-8",".woff2":"font/woff2"};
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let runtime;
+if(neonMode){
+ console.log("Starting writable Neon DEVELOPMENT only. No Cloudflare, no real provider mail, no demo seed.");
+ try{
+  const {startNeonLocal}=await import("./neon-local-runtime.mjs");
+  runtime=await startNeonLocal({key,ownerEmail,ownerPassword,syntheticOrigin});
+ }catch(error){
+  console.error("Neon local startup failed ("+String(error.code??error.name??"error").replace(/[^a-zA-Z0-9_-]/g,"")+")");
+  process.exit(1);
+ }
+}else{
 for(const name of Object.keys(process.env))if(/^(CLOUDFLARE_|CF_|WRANGLER_)/i.test(name))delete process.env[name];
 process.env.XDG_CONFIG_HOME=join(state,"config");
 process.env.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV="false";
@@ -46,14 +59,23 @@ const worker=await unstable_dev("test/support/community-backend-worker.ts",{
   experimental:{disableDevRegistry:true,disableExperimentalWarning:true,watch:false},
 });
 const backend="http://127.0.0.1:"+worker.port;
-const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:ownerPassword,BGR_ADMIN_EMAIL:ownerEmail,BGR_PREVIEW_ORIGIN:syntheticOrigin,BGR_VISITOR_ANALYTICS:"enabled"},(url,options)=>{
+runtime={env:{BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:ownerPassword,BGR_ADMIN_EMAIL:ownerEmail,BGR_PREVIEW_ORIGIN:syntheticOrigin,BGR_VISITOR_ANALYTICS:"enabled"},upstream:(url,options)=>{
   const u=new URL(url);
   if(u.origin!==apiOrigin)throw new Error("Local gateway refused external upstream");
   return fetch(backend+u.pathname+u.search,options);
-},undefined,false);
+},readMail:async()=>{
+ const response=await fetch(backend+"/__test-mail",{signal:AbortSignal.timeout(8000)});
+ if(!response.ok)throw Error("Local mail inbox unavailable");
+ return response.json();
+},stop:()=>worker.stop()};
 
+}
+const gateway=createGateway(runtime.env,runtime.upstream,undefined,false);
+
+const localCookiePrefix=neonMode?"bgr-neon-":"bgr-dev-";
+const localCookiePattern=new RegExp("^"+localCookiePrefix+"(user|owner|visitor|analytics)=");
 function localCookies(value){
-  return value.split(";").map(s=>s.trim()).filter(s=>/^bgr-dev-(user|owner|visitor|analytics)=/.test(s)).map(s=>s.replace(/^bgr-dev-/,"__Host-bgr-")).join("; ");
+ return value.split(";").map(s=>s.trim()).filter(s=>localCookiePattern.test(s)).map(s=>"__Host-bgr-"+s.slice(localCookiePrefix.length)).join("; ");
 }
 function plain(message,status=200){return new Response(message,{status,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff","x-frame-options":"DENY"}});}
 async function staticFile(path){
@@ -68,9 +90,7 @@ async function staticFile(path){
   catch(e){if(e.code==="ENOENT"||e.code==="ENOTDIR")return null;throw e;}
 }
 async function inbox(origin){
-  const response=await fetch(backend+"/__test-mail",{signal:AbortSignal.timeout(8000)});
-  if(!response.ok)return plain("Local mail inbox unavailable",503);
-  const items=await response.json();
+  let items;try{items=await runtime.readMail();}catch{return plain("Local mail inbox unavailable",503);}
   const messages=items.slice().reverse().map(m=>{
     const body=String(m.text??"").replaceAll(syntheticOrigin,origin).replaceAll("https://www.browsergameradar.com",origin);
     const token=body.match(/\/account\/confirm\?token=([a-f0-9]{64})/);
@@ -128,7 +148,7 @@ const server=createServer(async(req,res)=>{
     }
     if(closed())return;
     const headers=new Headers(response.headers);
-    const localSetCookies=headers.getSetCookie().filter(value=>/^__Host-bgr-(user|owner|visitor|analytics)=/.test(value)).map(value=>value.replace(/^__Host-bgr-/,"bgr-dev-").replace(/; Secure(?=;|$)/,""));
+    const localSetCookies=headers.getSetCookie().filter(value=>/^__Host-bgr-(user|owner|visitor|analytics)=/.test(value)).map(value=>value.replace(/^__Host-bgr-/,localCookiePrefix).replace(/; Secure(?=;|$)/,""));
     headers.delete("set-cookie");
     if(payload)headers.set("content-length",String(payload.length));
     const outgoing=Object.fromEntries(headers);
@@ -148,7 +168,7 @@ async function stop(){
   monitor?.stop();
   server.close();server.closeAllConnections();
   const timer=setTimeout(()=>process.exit(1),10000);timer.unref();
-  try{await worker.stop();}finally{clearTimeout(timer);}
+  try{await runtime.stop();}finally{clearTimeout(timer);}
 }
 process.once("SIGINT",()=>{void stop();});
 process.once("SIGTERM",()=>{void stop();});
@@ -160,19 +180,19 @@ try{
   }
   // Exercise the real loopback form and cookie forwarding, not a bypass.
   const login=await fetch(localOrigin+"/owner-login",{method:"POST",headers:{origin:localOrigin},body:new URLSearchParams({email:ownerEmail,password:ownerPassword}),redirect:"manual",signal:AbortSignal.timeout(15000)});
-  const session=login.headers.getSetCookie().find(c=>c.startsWith("bgr-dev-owner="))?.split(";")[0];
+  const session=login.headers.getSetCookie().find(c=>c.startsWith(localCookiePrefix+"owner="))?.split(";")[0];
   if(login.status!==303||!session)throw Error("Local administrator login check failed. Run npm run admin:reset and restart.");
   const access=await fetch(localOrigin+"/review-admin",{headers:{cookie:session},redirect:"manual",signal:AbortSignal.timeout(15000)});
   if(access.status!==200)throw Error("Local administrator signed in but dashboard returned HTTP "+access.status+". Check backend errors; resetting the password will not fix a dashboard error.");
   await access.body?.cancel();
-  monitor=startLocalMonitor();
+  if(!neonMode)monitor=startLocalMonitor();
   console.log("Local administrator login and dashboard checks passed.");
   console.log("Local full-stack smoke checks passed: health, homepage, games, login, registration, news, partnerships, advertising, awards and vote page.");
   console.log("Website: "+localOrigin);
-  console.log("Monitoring (every five minutes, local only): "+localOrigin+"/review-admin?section=monitoring");
+  console.log(neonMode?"Background local monitor disabled to conserve Neon free-tier compute.":"Monitoring (every five minutes, local only): "+localOrigin+"/review-admin?section=monitoring");
   console.log("Test email inbox: "+localOrigin+"/__dev-mail");
   console.log("Local admin: "+localOrigin+"/owner-login ("+ownerEmail+")");
   console.log(savedAdmin?"Using your saved local password. Reset with npm run admin:reset.":"Default local password: "+"b".repeat(48)+" (change it using npm run admin:reset).");
-  console.log("Local demo users: demo-developer / demo-partner / demo-player; initial password: "+demoPassword);
-  console.log("Use test accounts only. No live database or email provider is connected. Ctrl+C stops the local server.");
+  if(!neonMode)console.log("Local demo users: demo-developer / demo-partner / demo-player; initial password: "+demoPassword);
+  console.log(neonMode?"NEON LOCAL READY – development database only. Use synthetic test accounts; actual writes affect development. Ctrl+C stops the server.":"Use test accounts only. No live database or email provider is connected. Ctrl+C stops the local server.");
 }catch(e){console.error(e.message);await stop();process.exitCode=1;}
