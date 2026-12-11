@@ -89,7 +89,8 @@ export async function advertisePublic(db:D1Database,request?:Request){
  const pool=await activePromotionPool(db);
  const n=await db.prepare("SELECT COUNT(*) AS n FROM advertising_requests WHERE status IN ('approved','active') AND starts_at<=date('now') AND ends_at>date('now')").first<{n:number}>();
  const house=await homepageHousePromotions(db,false);
- const examples=[house.propeloton?housePromotionCard(house.propeloton,"premium",true):"",house.grepolis?housePromotionCard(house.grepolis,"sponsored",true):""].filter(Boolean).join("");
+ const complimentaryVisible=new Set(pool.filter(p=>!p.paid).map(p=>p.slug));
+ const examples=[house.propeloton&&complimentaryVisible.has(house.propeloton.slug)?housePromotionCard(house.propeloton,"premium",true):"",house.grepolis&&complimentaryVisible.has(house.grepolis.slug)?housePromotionCard(house.grepolis,"sponsored",true):""].filter(Boolean).join("");
  const available=Math.max(0,promotionCapacity-Math.max(pool.length,n?.n??0));
  const paidAvailable=Math.max(0,promotionCapacity-(n?.n??0));
  const slots=Array.from({length:available},(_,i)=>'<article class="card ad-availability"><span class="eyebrow">Campaign space '+(i+1)+'</span><h3>'+(i<available?"Available":"Currently booked")+'</h3><p>'+(i<available?"30 days of rotating sponsored visibility.":"Request a future campaign date.")+'</p><a class="button secondary" href="/advertise/request">'+(i<available?"Request this placement":"Request future dates")+'</a></article>').join("");
@@ -181,14 +182,14 @@ export async function sponsored(response:Response,db:D1Database,path:string){
  let updated=html;
  if(path==="/"){
   const content=promotionBanner(banner,"home");
-  updated=html.replace(/<!-- BGR_HOME_SPONSOR_START -->[\s\S]*?<!-- BGR_HOME_SPONSOR_END -->/,content);
-  if(popup)updated=updated.replace('</main>',promotionPopup(popup)+'</main>');
+  updated=html.replace(/<!-- BGR_HOME_SPONSOR_START -->[\s\S]*?<!-- BGR_HOME_SPONSOR_END -->/,()=>content);
+  if(popup)updated=updated.replace('</main>',()=>promotionPopup(popup)+'</main>');
  }else if(path==="/news"||path==="/cross-promotion"){
   // Wrap only the content after the page title; keep the outer page width unchanged.
   updated=html.replace(/(<main id="main" tabindex="-1">\s*<div class="wrap interior">\s*<h1>[^<]*<\/h1>)([\s\S]*?)(<\/div>\s*<\/main>)/,(_,heading,content,end)=>heading+'<div class="ad-sidebar-layout"><div class="ad-sidebar-content">'+content+'</div>'+promotionBanner(banner,"side")+'</div>'+end);
  }else{
   const content=promotionBanner(banner,"slim");
-  updated=html.replace(/(<h1[^>]*>[^<]*<\/h1>)/,'$1'+content);
+  updated=path.startsWith('/games/')?html.replace(/(<div class="wrap interior profile">\s*<p>[\s\S]*?<\/p>)/,(_,heading)=>heading+content):html.replace(/(<h1[^>]*>[^<]*<\/h1>)/,(_,heading)=>heading+content);
  }
  const headers=new Headers(response.headers);headers.delete("content-length");headers.set("cache-control","no-store");
  return new Response(updated,{status:response.status,headers});
