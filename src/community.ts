@@ -47,6 +47,15 @@ function newsCards(items:News[],compact=false){
   return '<article class="card news-entry'+(compact?' news-preview':'')+'">'+image+'<div class="news-card-content"><p class="eyebrow">'+esc(n.game_title)+' · <time datetime="'+esc(n.published_at)+'">'+esc(n.published_at.slice(0,10))+'</time></p><h3>'+esc(n.title)+'</h3><p class="eyebrow">'+(n.article_type==="official"?"Official developer update":"Community news")+'</p><p class="community-copy">'+esc(compact&&n.body.length>220?n.body.slice(0,220)+"…":n.body)+'</p>'+(compact?'<a class="news-read-more" href="'+articleLink(n.id)+'">Read more →</a>':'<p><a href="'+link(n.slug)+'">View game: '+esc(n.game_title)+'</a></p>'+(/^https:\/\//.test(n.source_url??"")?'<p><a href="'+esc(n.source_url)+'" rel="noopener noreferrer">Source</a></p>':''))+'</div></article>';
  }).join(""):'<p class="card empty">No developer announcements yet.</p>';
 }
+
+function newsArticle(n:News){
+ const art=/^https:\/\//.test(n.image_url??"")?n.image_url:n.artwork;
+ const image=cover(art).replace('class="market-cover"','class="news-detail-image"');
+ const paragraphs=n.body.trim().split(/\r?\n\s*\r?\n/).filter(Boolean).map(p=>'<p>'+esc(p)+'</p>').join("");
+ const published=n.published_at.slice(0,10),updated=n.updated_at?.slice(0,10);
+ return page(n.title,'<div class="wrap interior news-detail"><nav class="news-detail-back" aria-label="News navigation"><a href="/news">← All news</a></nav><article class="card news-detail-card"><header class="news-detail-heading"><p class="eyebrow">'+esc(n.game_title)+' · '+(n.article_type==="official"?"Official developer update":"Community news")+'</p><h1>'+esc(n.title)+'</h1><p class="news-detail-date">Published <time datetime="'+esc(n.published_at)+'">'+esc(published)+'</time>'+(updated&&updated!==published?' · Updated <time datetime="'+esc(n.updated_at)+'">'+esc(updated)+'</time>':"")+'</p></header>'+image+'<div class="news-detail-body">'+paragraphs+'</div><footer class="news-detail-actions"><a class="button primary" href="'+link(n.slug)+'">View game: '+esc(n.game_title)+'</a>'+(/^https:\/\//.test(n.source_url??"")?'<a class="button secondary" href="'+esc(n.source_url)+'" rel="noopener noreferrer">Original source ↗</a>':"")+'<a class="news-detail-return" href="/news">Back to all news</a></footer></article></div>');
+}
+
 async function ownedGame(db:D1Database,a:HostedAccount,slug:string){
  if(!slugPattern.test(slug))return null;
  const row=await db.prepare("SELECT g.id FROM games g JOIN game_owners o ON o.game_id=g.id JOIN public_game_details d ON d.game_id=g.id WHERE g.slug=? AND o.account_id=? AND "+visible).bind(slug,a.id).first();
@@ -199,7 +208,7 @@ export async function communityPublic(request:Request,db:D1Database,account:Host
   if(articleId!==null){
    const items=uuid.test(articleId)?await latestNews(db,undefined,1,0,articleId):[];
    if(!items.length)return page("News not found",'<div class="wrap interior"><h1>News not found</h1><p><a href="/news">All news</a></p></div>',404);
-   return newsPage('<p><a href="/news">← All news</a></p>'+newsCards(items));
+   return newsArticle(items[0]);
   }
   const requested=Number(url.searchParams.get("page")??"1"),n=Number.isSafeInteger(requested)?Math.max(1,Math.min(400,requested)):1;
   const items=await latestNews(db,undefined,21,(n-1)*20);
