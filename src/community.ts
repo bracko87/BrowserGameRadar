@@ -217,7 +217,9 @@ export async function communityPublic(request:Request,db:D1Database,account:Host
   }
   const requested=Number(url.searchParams.get("page")??"1"),n=Number.isSafeInteger(requested)?Math.max(1,Math.min(400,requested)):1;
   const items=await latestNews(db,undefined,21,(n-1)*20);
-  return newsPage('<p><a class="button primary" href="/news/submit">Submit News / My submissions</a></p>'+newsCards(items.slice(0,20))+'<p>'+(n>1?'<a href="/news?page='+(n-1)+'">Previous</a> · ':"")+"Page "+n+(items.length>20?' · <a href="/news?page='+(n+1)+'">Next</a>':"")+'</p>');
+  const featured=n===1?items.slice(0,1):[];
+  const older=items.slice(n===1?1:0,20);
+  return newsPage('<div class="news-index-toolbar"><p>Latest announcements, releases and updates from game developers.</p><a class="button primary" href="/news/submit">Submit News / My submissions</a></div>'+(featured.length?'<section class="news-featured"><p class="eyebrow">Latest published news</p>'+newsCards(featured,true)+'</section>':"")+'<section class="news-archive"><h2>'+(n===1?"More news":"News archive")+'</h2><div class="home-news-grid">'+(older.length?newsCards(older,true):'<p class="card empty">No more announcements yet.</p>')+'</div></section><nav class="news-pagination" aria-label="News pages">'+(n>1?'<a href="/news?page='+(n-1)+'">Previous</a> · ':"")+"Page "+n+(items.length>20?' · <a href="/news?page='+(n+1)+'">Next</a>':"")+'</nav>');
  }
  const match=/^\/games\/([a-z0-9-]{1,80})$/.exec(path);
  if(!match)return null;
