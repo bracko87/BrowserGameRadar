@@ -253,7 +253,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
  };
 }
 // Production serves only the canonical hostname, even if an old staging variable remains.
-const productionEnv={...process.env,BGR_PREVIEW_ORIGIN:undefined,BGR_RELEASE_COMMIT:buildRelease||process.env.BGR_RELEASE_COMMIT};
+const productionEnv={...process.env,BGR_PREVIEW_ORIGIN:undefined,BGR_AD_RETURN_ORIGIN:undefined,BGR_RELEASE_COMMIT:buildRelease||process.env.BGR_RELEASE_COMMIT};
 // No HTTP fallback to the old Cloudflare backend. The old origin is just an
 // internal routing identity. Until the explicit cutover, fail closed.
 const productionGateway=createGateway(productionEnv,async(input,init)=>{
