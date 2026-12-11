@@ -256,9 +256,13 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
 const productionEnv={...process.env,BGR_PREVIEW_ORIGIN:undefined,BGR_RELEASE_COMMIT:buildRelease||process.env.BGR_RELEASE_COMMIT};
 // No HTTP fallback to the old Cloudflare backend. The old origin is just an
 // internal routing identity. Until the explicit cutover, fail closed.
-export default createGateway(productionEnv,async(input,init)=>{
+const productionGateway=createGateway(productionEnv,async(input,init)=>{
  if(productionEnv.BGR_NEON_CUTOVER!=="approved")return message("Neon production cutover is not enabled.",503);
  const {productionNeonUpstream}=await import("../../server/netlify-neon.mjs");
  return productionNeonUpstream(productionEnv)(input,init);
 });
+export default function(request,context){
+ if(new URL(request.url).pathname==="/advertise/request"&&request.method==="POST"&&productionEnv.BGR_AD_STRIPE_MODE==="live"&&context?.deploy?.published!==true)return secure(message("Advertising payments require the published deployment.",503));
+ return productionGateway(request,context);
+}
 export const config={path:"/*",preferStatic:true};
