@@ -77,7 +77,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   }
   const guestBallot={browser:request.headers.get("x-bgr-guest-browser")??"",network:request.headers.get("x-bgr-guest-network")??"",day:request.headers.get("x-bgr-guest-day")??""};
   if(route==="/game/guest-vote")return secure(live&&!demoVotes&&!account?await guestVoteForGame(internal,env.DB,guestBallot):new Response("Use your account to vote.",409));
-  if(route==="/game/vote")return secure(live?await voteForGame(internal,env.DB,account,demoVotes):new Response("Voting unavailable",{status:503}));
+  if(route==="/game/vote")return secure(live?await voteForGame(internal,env.DB,account,demoVotes,request.headers.get("x-bgr-guest-enabled")==="1",guestBallot):new Response("Voting unavailable",{status:503}));
   if((demoVotes||visitorAnalytics&&request.headers.get("x-bgr-analytics-consent")==="yes")&&request.method==="GET"&&request.headers.has("x-bgr-visitor-key")){try{await recordVisitor(env.DB,request.headers.get("x-bgr-visitor-key")??"");}catch{ /* Analytics must not block browsing. */ }}
   if(live&&guest&&hostedAuthPaths.has(route))return secure(await accountNavigation(await hostedAuth(internal,env.DB,guest,googleEnabled),account));
   if(live&&guest&&communityPaths.has(route))return secure(await accountNavigation(await communityRoute(internal,env.DB,account,guest,googleEnabled),account));
@@ -96,7 +96,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   }
   const result=await hostedBeta(internal,env.DB,key);
   if(result)return secure(result);
-  const community=live?await communityPublic(internal,env.DB,account,demoVotes,visitorAnalytics,!!guestBallot.browser&&!!guestBallot.network&&!demoVotes):null;
+  const community=live?await communityPublic(internal,env.DB,account,demoVotes,visitorAnalytics,request.headers.get("x-bgr-guest-enabled")==="1"&&!demoVotes?guestBallot:undefined):null;
   const response=community??await worker.fetch(internal,{DB:env.DB,PUBLIC_PREVIEW:"disabled",SUBMISSIONS_PILOT:"disabled",ACCOUNTS_PILOT:"disabled",LOCAL_REVIEW_ADMIN_KEY:"disabled",VOTES_LIVE:live?"enabled":"disabled"});
   return secure(await accountNavigation(live?await sponsored(response,env.DB,url.pathname):response,account));
  }catch{return secure(new Response("Backend temporarily unavailable",{status:503}));}
