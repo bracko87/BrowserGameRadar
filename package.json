@@ -32,7 +32,9 @@
     "qa:journey:watch": "node scripts/qa-journey-watch.mjs",
     "test:neon-runtime": "node --test test/neon-runtime.test.mjs",
     "dev:neon": "node scripts/dev-local.mjs --neon",
-    "test:daily-points": "node --test test/neon-daily-points.test.mjs"
+    "test:daily-points": "node --test test/neon-daily-points.test.mjs",
+    "prepare:neon": "node scripts/release-neon.mjs --check",
+    "release:neon": "node scripts/release-neon.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.2",
