@@ -72,3 +72,14 @@ An explicit `npm run dev:neon` command now uses the same Node gateway, shared ba
     npm run dev:neon
 
 Copy the development URI when prompted and press Enter. Wait for NEON LOCAL READY and open http://127.0.0.1:8787/. Ctrl+C closes the local server and pool. If port 8787 is already in use, stop the prior local server first. Runtime startup and write workflows still require real local verification; cutover lock and production build guard remain unchanged.
+
+## Scheduled daily platform points (9.6)
+
+Netlify function daily-points uses inline config schedule "5 0 * * *" (UTC), invokes the existing awardPlatformPoints routine and the existing PostgreSQL trigger, and has no public HTTP route. It fails closed unless the Neon cutover and the separate BGR_NEON_DAILY_POINTS=enabled flag are set and the function belongs to the currently published deploy. To preserve no-backfill behavior, execution is allowed only from 00:05 through 00:59 UTC; late invocations outside that window do not award points. Database uniqueness prevents repeat awards for the same UTC day. The old Cloudflare schedule remains untouched. At the final cutover, coordinate the last D1 award, fresh database snapshot, shutdown of the old writer and scheduler, and activation of the new scheduler; never activate both writers.
+
+Five isolated JS logic checks passed; the actual Node tests and bundling remain to be verified locally. Read-only Neon inspection confirmed the development trigger is enabled, 2 historical runs, 9 point records and 4 genuine vote records remain, and the production branch still contains zero public tables. No scheduled job was executed on production. Legacy release and Cloudflare deploy commands on this migration branch now fail closed before any deployment; the existing main branch is not changed. The new one-step manual Netlify release procedure will need explicit acceptance after local testing and cutover preparation.
+
+    npm run test:daily-points
+    node scripts/neon-netlify-smoke.mjs
+
+The second command is optional if the prior read-only route verification passed, but must be run before release to verify bundling of both functions. Do not set the activation flags yet.
