@@ -27,7 +27,7 @@ async function api<T>(c:StripeAdConfig,path:string,body?:URLSearchParams,idempot
  return await res.json() as T;
 }
 export function checkoutParams(p:Row){
- const params=new URLSearchParams({"mode":"payment","line_items[0][price]":p.stripe_price,"line_items[0][quantity]":"1","payment_method_types[0]":"card","client_reference_id":p.request_id,"metadata[bgr_ad_request]":p.request_id,"metadata[bgr_product]":"advertising-30d","payment_intent_data[metadata][bgr_ad_request]":p.request_id,"payment_intent_data[metadata][bgr_product]":"advertising-30d","customer_email":p.billing_email,"billing_address_collection":"required","tax_id_collection[enabled]":"true","expires_at":String(p.checkout_expires),"success_url":p.return_origin+"/advertise/request?payment=returned","cancel_url":p.return_origin+"/advertise/request?payment=cancelled","allow_promotion_codes":"false"});
+ const params=new URLSearchParams({"mode":"payment","line_items[0][price]":p.stripe_price,"line_items[0][quantity]":"1","payment_method_types[0]":"card","client_reference_id":p.request_id,"metadata[bgr_ad_request]":p.request_id,"metadata[bgr_product]":"advertising-30d","payment_intent_data[metadata][bgr_ad_request]":p.request_id,"payment_intent_data[metadata][bgr_product]":"advertising-30d","customer_email":p.billing_email,"billing_address_collection":"required","tax_id_collection[enabled]":"true","expires_at":String(p.checkout_expires),"success_url":p.return_origin+"/advertise?payment=returned","cancel_url":p.return_origin+"/advertise?payment=cancelled","allow_promotion_codes":"false"});
  return params;
 }
 function stateOf(s:StripeSession){
