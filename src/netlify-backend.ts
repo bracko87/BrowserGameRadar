@@ -76,7 +76,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
    return secure(await recordOutboundClick(internal,env.DB,request.headers.get("x-bgr-outbound-key")??""));
   }
   const guestBallot={browser:request.headers.get("x-bgr-guest-browser")??"",network:request.headers.get("x-bgr-guest-network")??"",day:request.headers.get("x-bgr-guest-day")??""};
-  if(route==="/game/guest-vote")return secure(live&&!demoVotes&&!account?await guestVoteForGame(internal,env.DB,guestBallot):new Response("Use your account to vote.",409));
+  if(route==="/game/guest-vote")return secure(live&&!demoVotes?(account?await voteForGame(internal,env.DB,account,false,true,guestBallot):await guestVoteForGame(internal,env.DB,guestBallot)):new Response("Voting unavailable.",503));
   if(route==="/game/vote")return secure(live?await voteForGame(internal,env.DB,account,demoVotes,request.headers.get("x-bgr-guest-enabled")==="1",guestBallot):new Response("Voting unavailable",{status:503}));
   if((demoVotes||visitorAnalytics&&request.headers.get("x-bgr-analytics-consent")==="yes")&&request.method==="GET"&&request.headers.has("x-bgr-visitor-key")){try{await recordVisitor(env.DB,request.headers.get("x-bgr-visitor-key")??"");}catch{ /* Analytics must not block browsing. */ }}
   if(live&&guest&&hostedAuthPaths.has(route))return secure(await accountNavigation(await hostedAuth(internal,env.DB,guest,googleEnabled),account));
