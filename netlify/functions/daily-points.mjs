@@ -8,6 +8,7 @@ export default async function(_request,context){
  return runDailyPoints({env:process.env,published:context?.deploy?.published===true,award:async(now)=>{
   const db=createPostgresDatabase(productionNeonPool(process.env),{translateSql:postgresApplicationSql});
   await awardPlatformPoints(db,now);
+  await db.prepare("DELETE FROM guest_vote_daily_keys WHERE vote_day<date('now')").run();
  }});
 }
 export const config={schedule:"5 0 * * *"};
