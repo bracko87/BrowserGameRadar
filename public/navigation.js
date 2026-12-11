@@ -447,3 +447,19 @@ document.addEventListener("submit",async event=>{
 // Complete Google sign-in from a same-origin document (Strict session cookie).
 const googleContinue=document.getElementById("google-auth-continue");
 if(googleContinue instanceof HTMLAnchorElement&&googleContinue.origin===location.origin)location.replace(googleContinue.href);
+
+// Copy the exact game-specific link or HTML. No network request or vote is triggered.
+document.addEventListener("click", async event => {
+  const button = event.target.closest("button[data-vote-copy]");
+  if (!button) return;
+  const field = button.closest(".vote-kit-field")?.querySelector(".vote-kit-value");
+  const status = button.closest(".vote-kit")?.querySelector(".vote-copy-status");
+  if (!field || !status) return;
+  let copied = false;
+  try { await navigator.clipboard.writeText(field.value); copied = true; }
+  catch {
+    field.focus(); field.select();
+    try { copied = document.execCommand("copy"); } catch { /* selection remains available */ }
+  }
+  status.textContent = copied ? (button.dataset.voteCopy === "html" ? "HTML code copied." : "Voting link copied.") : "Text selected. Press Ctrl+C (or Command+C) to copy.";
+});
