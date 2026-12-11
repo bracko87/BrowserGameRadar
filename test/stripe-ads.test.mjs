@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createHmac} from "node:crypto";
+import {stripeAdConfig,checkoutUrl,checkoutParams,validSession,beginAdvertisingCheckout,verifyStripeSignature,advertisingWebhook} from "../src/stripe-ads.ts";
+const id="11111111-2222-4333-8444-555555555555",origin="http://127.0.0.1:8787";
+const env={BGR_AD_STRIPE_MODE:"test",BGR_AD_STRIPE_KEY:"sk_test_fixture",BGR_AD_STRIPE_PRICE:"price_fixture",BGR_AD_STRIPE_WEBHOOK:"whsec_fixture"};
+const p={request_id:id,stripe_price:"price_fixture",live_mode:false,return_origin:origin,billing_email:"test@example.com",checkout_expires:Math.floor(Date.now()/1000)+3600,session_id:null,state:"creating"};
+const session={id:"cs_test_fixture",object:"checkout.session",livemode:false,mode:"payment",currency:"eur",amount_total:900,status:"open",payment_status:"unpaid",client_reference_id:id,metadata:{bgr_ad_request:id,bgr_product:"advertising-30d"},payment_intent:null,url:"https://checkout.stripe.com/c/pay/cs_test_fixture#fixture",expires_at:p.checkout_expires};
+const price={id:"price_fixture",active:true,currency:"eur",unit_amount:900,type:"one_time",livemode:false,tax_behavior:"inclusive"};
+const config=send=>stripeAdConfig(env,origin,send);
+function mockDb({row=p,ok=true}={}){
+ const calls=[];return {calls,prepare(sql){return {bind(...args){calls.push({sql,args});return {async first(){return sql.includes("bgr_ad_begin")||sql.includes("FROM advertising_payments")?row:{ok};}};}};}};
+}
+function signed(event,time=Math.floor(Date.now()/1000),secret=env.BGR_AD_STRIPE_WEBHOOK){
+ const raw=JSON.stringify(event),sig=createHmac("sha256",secret).update(time+"."+raw).digest("hex");
+ return {raw,header:"t="+time+",v1="+sig,request:()=>new Request(origin+"/stripe-advertising-webhook",{method:"POST",headers:{"stripe-signature":"t="+time+",v1="+sig},body:raw})};
+}
+test("Stripe mode, host and keys cannot cross production and development",()=>{
+ assert.ok(config(fetch));assert.equal(stripeAdConfig(env,"https://www.browsergameradar.com"),null);
+ assert.equal(stripeAdConfig({...env,BGR_AD_STRIPE_KEY:"sk_live_fixture"},origin),null);
+ assert.equal(stripeAdConfig({...env,BGR_AD_STRIPE_MODE:"live",BGR_AD_STRIPE_KEY:"sk_live_fixture"},origin),null);
+ assert.equal(checkoutUrl("https://checkout.stripe.com.evil.invalid/c/pay/cs_test_fixture"),null);
+ assert.equal(checkoutUrl("https://checkout.stripe.com/c/pay/cs_test_fixture#test"),"https://checkout.stripe.com/c/pay/cs_test_fixture#test");
+});
+test("checkout parameters fixed to one price, one purchase and stable reservation",()=>{
+ const form=checkoutParams(p);assert.equal(form.get("mode"),"payment");assert.equal(form.get("line_items[0][price]"),p.stripe_price);assert.equal(form.get("line_items[0][quantity]"),"1");assert.equal(form.get("client_reference_id"),id);assert.equal(form.get("expires_at"),String(p.checkout_expires));assert.equal(form.get("success_url"),origin+"/advertise?payment=returned");
+ assert.equal(validSession(session,p),true);
+ for(const patch of [{amount_total:901},{currency:"usd"},{livemode:true},{client_reference_id:"someone-else"},{expires_at:p.checkout_expires+1}])assert.equal(validSession({...session,...patch},p),false);
+});
+test("checkout uses same idempotency key and payload on retry; paid request cannot create another checkout",async()=>{
+ const calls=[];const send=async(url,init)=>{if(url.endsWith("/prices/price_fixture"))return Response.json(price);calls.push({url,key:new Headers(init.headers).get("idempotency-key"),body:String(init.body)});return Response.json(session);};
+ const db=mockDb();assert.equal(await beginAdvertisingCheckout(db,config(send),id,"owner"),session.url);
+ assert.equal(await beginAdvertisingCheckout(db,config(send),id,"owner"),session.url);
+ assert.equal(calls.length,2);assert.deepEqual(calls[0],calls[1]);assert.equal(calls[0].key,"bgr-ad-"+id);
+ assert.equal(await beginAdvertisingCheckout(mockDb({row:null}),config(send),id,"owner"),null);assert.equal(calls.length,2);
+});
+test("checkout fails closed for wrong price; open recorded session is retrieved not recreated",async()=>{
+ let posts=0;const wrong=async(url,init)=>{if(init.method==="POST")posts++;return Response.json({...price,unit_amount:1200});};
+ await assert.rejects(beginAdvertisingCheckout(mockDb(),config(wrong),id,"owner"),/price configuration/);assert.equal(posts,0);
+ const send=async(url,init)=>{if(init.method==="POST")posts++;return Response.json(url.includes("/prices/")?price:session);};
+ assert.equal(await beginAdvertisingCheckout(mockDb({row:{...p,session_id:session.id,state:"open"}}),config(send),id,"owner"),session.url);assert.equal(posts,0);
+});
+test("webhook rejects forged, stale and altered signatures",async()=>{
+ const event={id:"evt_fixture",type:"checkout.session.completed",livemode:false,data:{object:{id:session.id,metadata:session.metadata}}};
+ const current=signed(event);assert.equal(await verifyStripeSignature(current.raw,current.header,env.BGR_AD_STRIPE_WEBHOOK),true);
+ assert.equal(await verifyStripeSignature(current.raw+" ",current.header,env.BGR_AD_STRIPE_WEBHOOK),false);
+ const old=signed(event,Math.floor(Date.now()/1000)-301);assert.equal(await verifyStripeSignature(old.raw,old.header,env.BGR_AD_STRIPE_WEBHOOK),false);
+ const bad=signed(event,Math.floor(Date.now()/1000),"whsec_wrong");const db=mockDb();let fetched=0;
+ const r=await advertisingWebhook(bad.request(),db,config(async()=>{fetched++;return Response.json(session);}));
+ assert.equal(r.status,400);assert.equal(fetched,0);assert.equal(db.calls.length,0);
+});
+test("webhook re-fetches session, can win the save race and sends idempotent event to database",async()=>{
+ const paid={...session,status:"complete",payment_status:"paid",payment_intent:"pi_fixture",url:null};
+ const db=mockDb();const c=config(async()=>Response.json(paid));
+ const ev={id:"evt_paid",type:"checkout.session.completed",livemode:false,data:{object:{id:session.id,metadata:session.metadata}}};
+ for(let i=0;i<2;i++)assert.equal((await advertisingWebhook(signed(ev).request(),db,c)).status,204);
+ const sync=db.calls.filter(x=>x.sql.includes("bgr_ad_sync"));assert.equal(sync.length,2);
+ assert.deepEqual(sync[0].args,[id,session.id,"pi_fixture","paid",false,"evt_paid"]);
+ assert.deepEqual(sync[0],sync[1]);
+ const expired={...ev,id:"evt_old",type:"checkout.session.expired"};
+ assert.equal((await advertisingWebhook(signed(expired).request(),db,c)).status,204);
+ assert.equal(db.calls.at(-1).args[3],"paid");
+ const mismatch=config(async()=>Response.json({...paid,amount_total:999}));
+ assert.equal((await advertisingWebhook(signed(ev).request(),db,mismatch)).status,503);
+});
+test("refund reconciles exact paid campaign and rejects unrelated payment events",async()=>{
+ const db=mockDb();const charge={id:"ch_fixture",livemode:false,currency:"eur",amount:900,amount_refunded:900,payment_intent:"pi_fixture",metadata:{bgr_product:"advertising-30d"}};
+ const e={id:"evt_refund",type:"charge.refunded",livemode:false,data:{object:{id:charge.id}}};
+ assert.equal((await advertisingWebhook(signed(e).request(),db,config(async()=>Response.json(charge)))).status,204);
+ assert.deepEqual(db.calls.at(-1).args,["pi_fixture",false,900,"evt_refund"]);
+ const before=db.calls.length;
+ assert.equal((await advertisingWebhook(signed(e).request(),db,config(async()=>Response.json({...charge,metadata:{}})))).status,204);assert.equal(db.calls.length,before);
+});
