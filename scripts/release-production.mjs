@@ -88,10 +88,14 @@ export async function verifyLive(sha) {
  }
  throw Error("Live verification failed. Both services must report the same commit and all public pages must load. Check deploy output and /health before declaring success.");
 }
+export function assertMigrationReleaseBlocked(){
+ throw Error("Production release disabled during Neon migration. Use the existing live main checkout only for the old architecture; no cutover has been approved.");
+}
 async function release(){
  let stage="preflight",lock;
  const lockPath=join(root,".wrangler","release-production.lock");
  try{
+  assertMigrationReleaseBlocked();
   if(!process.stdin.isTTY)throw Error("Use an interactive terminal for owner-initiated production release.");
   if(Number(process.versions.node.split(".")[0])!==24)throw Error("Use the project's Node.js 24 runtime.");
   mkdirSync(dirname(lockPath),{recursive:true});
