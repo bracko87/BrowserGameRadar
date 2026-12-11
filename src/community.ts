@@ -201,7 +201,7 @@ export async function communityPublic(request:Request,db:D1Database,account:Host
  if(request.method!=="GET")return null;
  const url=new URL(request.url),path=url.pathname;
  if(path==="/cross-promotion")return promotionPublic(db,request);
- if(path==="/advertise")return advertisePublic(db);
+ if(path==="/advertise")return advertisePublic(db,request);
  if(path==="/awards")return awardsPublic(db,request,demoVotes);
  if(/^\/vote\/[a-z0-9-]{1,80}$/.test(path))return voteLanding(db,request,account,demoVotes,ballot);
  if(path==="/"){
