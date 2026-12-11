@@ -1,6 +1,7 @@
 import { buildRelease } from "../release-stamp.mjs";
 import { createHmac, randomBytes, timingSafeEqual, pbkdf2 } from "node:crypto";
 
+import { isIP } from "node:net";
 import { promisify } from "node:util";
 const derivePassword=promisify(pbkdf2);
 const CANONICAL="https://www.browsergameradar.com";
@@ -31,7 +32,7 @@ const message=(text,status)=>new Response(text,{status,headers:{"Content-Type":"
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{Location:path,...(cookie?{"Set-Cookie":cookie}:{})}});
 const nextPath=value=>value==="/submit"?"/submit":"/review-admin";
 const userCookie="__Host-bgr-user";
-const userPost=new Set(["/auth/google/start","/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/review","/game/vote","/game/visit","/privacy/analytics","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request"]);
+const userPost=new Set(["/auth/google/start","/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/review","/game/vote","/game/guest-vote","/game/visit","/privacy/analytics","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request"]);
 const cookie=(value,age)=>COOKIE+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+age;
 function validSession(request,password,now){
  const found=(request.headers.get("cookie")??"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+"="));
@@ -56,7 +57,7 @@ async function boundedBody(request,limit){
 }
 
 export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math.floor(Date.now()/1000),localVisitorTesting=false){
- return async request=>{
+ return async (request,context)=>{
   const url=new URL(request.url),path=url.pathname.replace(/\/+$/,"")||"/";
   // A single explicitly configured Netlify staging origin may access the same
   // protected beta before DNS cutover. No arbitrary deploy-preview origins.
@@ -143,6 +144,30 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    }
    visitorKey=hash(gatewayKey,"daily-count:"+day+":"+id);
   }
+  // Trusted platform context only: never accept a caller-supplied forwarding header.
+  const guestVoteEnabled=env.BGR_GUEST_VOTING==="enabled";
+  let guestBrowser="",guestNetwork="",guestCookie="";
+  const guestPath=/^\/vote\/[a-z0-9-]{1,80}$/.test(path),guestPost=path==="/game/guest-vote";
+  if(guestVoteEnabled&&(guestPath||guestPost)){
+   const ip=typeof context?.ip==="string"?context.ip:"";
+   if(isIP(ip)){
+    const secret=env.BGR_GUEST_VOTE_KEY||gatewayKey;
+    const values=cookieParts.filter(v=>v.startsWith("__Host-bgr-ballot="));
+    const parts=values.length===1?values[0].slice("__Host-bgr-ballot=".length).split("."):[];
+    let id=parts[1]??"";
+    const valid=parts.length===3&&parts[0]===day&&/^[a-f0-9]{32}$/.test(id)&&equal(parts[2],hash(secret,"ballot-cookie:"+day+":"+id));
+    if(!valid&&guestPost)return secure(message("Reopen the voting page with cookies enabled and try again.",409));
+    if(!valid){
+     id=randomBytes(16).toString("hex");
+     guestCookie="__Host-bgr-ballot="+day+"."+id+"."+hash(secret,"ballot-cookie:"+day+":"+id)+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=86400";
+    }
+    guestBrowser=hash(secret,"ballot-browser:"+day+":"+id);
+    // Canonicalize IP representation without persisting it. Group IPv6 by /64.
+    let network=ip;
+    if(isIP(ip)===6){const normalized=new URL("http://["+ip+"]/").hostname.slice(1,-1);const [left,right=""]=normalized.split("::");const a=left?left.split(":"):[],b=right?right.split(":"):[];const full=normalized.includes("::")?[...a,...Array(8-a.length-b.length).fill("0"),...b]:a;network=full.slice(0,4).map(v=>v.padStart(4,"0")).join(":")+"/64";}
+    guestNetwork=hash(secret,"ballot-network:"+day+":"+network);
+   }else if(guestPost)return secure(message("Guest voting is temporarily unavailable. Please try again later.",503));
+  }else if(guestPost)return secure(message("Guest voting is not enabled.",503));
   let outboundKey="";
   if(path==="/game/visit"){
    if(request.method!=="POST")return secure(message("Method not allowed",405));
@@ -154,6 +179,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   }
   const target=new URL(BACKEND);target.pathname=url.pathname;target.search=url.search;
   const headers=new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-owner":owner?"1":"0","x-bgr-public-origin":url.origin});
+  if(guestBrowser&&guestNetwork){headers.set("x-bgr-guest-browser",guestBrowser);headers.set("x-bgr-guest-network",guestNetwork);headers.set("x-bgr-guest-day",day);}
   if(analyticsEnabled)headers.set("x-bgr-analytics-enabled","1");
   if(outboundKey){headers.set("x-bgr-outbound-key",outboundKey);headers.set("x-bgr-analytics-consent","yes");}
   if(visitorKey){headers.set("x-bgr-visitor-key",visitorKey);if(analyticsEnabled&&consent)headers.set("x-bgr-analytics-consent","yes");}
@@ -200,6 +226,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    if(!googleCallback&&newVisitor&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html"))out.set("set-cookie",newVisitor);
    // Remove any legacy analytics cookie without touching authentication cookies.
    if(!googleCallback&&!localVisitorTesting&&(!analyticsEnabled||!consent)&&request.method==="GET"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")&&(request.headers.get("cookie")??"").split(";").some(s=>s.trim().startsWith(visitorCookie+"=")))out.set("set-cookie",visitorCookie+"=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
+   if(guestCookie&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html"))out.append("set-cookie",guestCookie);
    if(out.has("location")){
     const dest=new URL(out.get("location"),CANONICAL);
     if(googleStart&&dest.origin==="https://accounts.google.com"&&dest.pathname==="/o/oauth2/v2/auth"&&!dest.username&&!dest.password&&!dest.hash){out.set("location",dest.href);}
