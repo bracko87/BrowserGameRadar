@@ -4,7 +4,7 @@ The public website is not updated until the feature branch is reviewed and merge
 
 ## Development
 
-- Apply `migrations-neon/06-advertising-stripe.sql` once to the development Neon branch only. It adds two payment tables and five lifecycle functions without altering existing game or vote records. Development has already been migrated.
+- Apply `migrations-neon/06-advertising-stripe.sql` once to the development Neon branch only. It adds two payment tables and six lifecycle functions without altering existing game or vote records. Development has already been migrated.
 - Run `npm run build:netlify` (typecheck and targeted tests including Stripe mocks), then `npm run dev:neon` using the development connection URI.
 - Default local mode has no Stripe key and cannot charge. A signed-in game owner can submit a request; the local administrator can approve and reserve dates, but cannot manually mark a campaign paid.
 - For real sandbox checkout, use the Next Quest Studio Stripe sandbox/test mode, create a separate one-time EUR 9.00 inclusive-tax price for Browser Game Radar – 30-Day Advertising Campaign, and provide TEST credentials locally only:
