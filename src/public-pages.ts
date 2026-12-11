@@ -139,7 +139,7 @@ export function submissionPage(intake: boolean, registered = false, hosted = fal
         <small id="feedback-permission" class="field-feedback" aria-live="polite"></small>
       </fieldset>
       <div hidden><label>Leave blank <input name="website_confirm" tabindex="-1" autocomplete="off"></label></div>
-      ${guest ? '<p class="muted">'+(registered?"Track approval in My Game Radar. Submission limit: 3 per email address per UTC day; a platform-wide daily intake limit also applies.":"After submitting, you are finished. Our administrator will review your game and reply by email. Submission limit: 3 per email address per UTC day; a platform-wide daily intake limit also applies.")+'</p>' : ""}
+      ${guest ? '<p class="muted">'+(registered?"Track approval in My Game Radar. You may submit multiple distinct games; each requires administrator approval.":"After submitting, you are finished. Our administrator will review your game and reply by email. You may submit multiple distinct games; each requires administrator approval.")+'</p>' : ""}
       <p id="submission-upload-status" class="upload-status" role="status" aria-live="polite" hidden></p>
       <button class="button primary" type="submit" ${intake ? "" : "disabled"}>${hosted ? "Submit game for approval" : intake ? "Save local test submission" : "Submit for approval (not open)"}</button>
       </fieldset>
