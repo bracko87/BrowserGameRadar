@@ -123,7 +123,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    let data;try{data=new URLSearchParams(new TextDecoder().decode(await boundedBody(request,1024)));}catch{return secure(message("Invalid preferences.",400));}
    const choice=data.get("choice");
    if(!["yes","no"].includes(choice)||data.getAll("choice").length!==1)return secure(message("Invalid preferences.",400));
-   const h=new Headers({Location:"/"});
+   const h=new Headers({Location:"/privacy#visitor-statistics"});
    h.append("Set-Cookie",consentCookie+"="+choice+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=15552000");
    if(choice==="no")h.append("Set-Cookie",visitorCookie+"=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
    return secure(new Response(null,{status:303,headers:h}));
@@ -212,8 +212,11 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    }
    if(analyticsEnabled&&request.method==="GET"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")&&!privateRoute){
     const html=await response.text();
-    const preferences='<section class="wrap analytics-preferences" data-bgr-analytics-consent="'+(consent?"yes":"no")+'" aria-label="Optional visitor statistics"><p>Optional anonymous browser statistics. We count consenting browsers and official-game link clicks (once per browser, per game, per UTC day). <a href="/privacy">Privacy</a>. Current preference: '+(consent?"Allowed":"Not allowed")+'</p><form method="post" action="/privacy/analytics"><button class="button secondary" name="choice" value="yes">Allow statistics</button> <button class="button secondary" name="choice" value="no">Decline / withdraw</button></form></section>';
-    return secure(new Response(html.replace('<footer class="site-footer">',preferences+'<footer class="site-footer">'),{status:response.status,headers:out}));
+    const preferences='<section id="visitor-statistics" class="wrap analytics-preferences" data-bgr-analytics-consent="'+(consent?"yes":"no")+'" aria-label="Optional visitor statistics"><p>Optional anonymous browser statistics. We count consenting browsers and official-game link clicks (once per browser, per game, per UTC day). <a href="/privacy">Privacy</a>. Current preference: '+(consent?"Allowed":"Not allowed")+'</p><form method="post" action="/privacy/analytics"><button class="button secondary" name="choice" value="yes">Allow statistics</button> <button class="button secondary" name="choice" value="no">Decline / withdraw</button></form></section>';
+    // Keep the consent marker for outbound tracking, without displaying a site-wide panel.
+    const footer='<footer class="site-footer" data-bgr-analytics-consent="'+(consent?"yes":"no")+'">';
+    const updated=html.replace('<footer class="site-footer">',(path==="/privacy"?preferences:"")+footer);
+    return secure(new Response(updated,{status:response.status,headers:out}));
    }
    return secure(new Response(response.body,{status:response.status,headers:out}));
   }catch{return secure(message("Website backend temporarily unavailable.",503));}
