@@ -3,6 +3,7 @@ import { adminEditGame, adminPublishedGames } from "./admin-game-edit";
 import { newsAdmin } from "./news-review";
 import { reviewsAdmin } from "./player-reviews";
 import { promotionAdmin,advertisingAdmin } from "./marketplace";
+import type { StripeAdConfig } from "./stripe-ads";
 import { awardsAdmin,voteKit } from "./annual-awards";
 import { adminScreen } from "./admin-layout";
 import { monitoringAdmin } from "./monitoring";
@@ -127,7 +128,7 @@ export async function localReviewAdmin(request:Request,db:D1Database,key:string)
  return screen("<p>Invalid action.</p>",400);
  }catch{return screen("<p>Review action failed. Check local database and submission details.</p>",503);}
 }
-export async function hostedReviewAdmin(request:Request,db:D1Database,config?:GuestConfig,demo=false,analyticsEnabled=false){
+export async function hostedReviewAdmin(request:Request,db:D1Database,config?:GuestConfig,demo=false,analyticsEnabled=false,adPayments?:StripeAdConfig|null){
  try {
   const params=new URL(request.url).searchParams;
   if(request.method!=="GET"&&request.method!=="POST")return screen("<p>Method not allowed.</p>",405,true);
@@ -136,7 +137,7 @@ export async function hostedReviewAdmin(request:Request,db:D1Database,config?:Gu
   if(params.get("section")==="reviews")return await reviewsAdmin(db,request);
   if(params.get("section")==="news")return await newsAdmin(request,db,config);
   if(params.get("section")==="promotion")return await promotionAdmin(db,request);
-  if(params.get("section")==="ads")return await advertisingAdmin(db,request);
+  if(params.get("section")==="ads")return await advertisingAdmin(db,request,adPayments,config);
   if(params.get("section")==="awards")return await awardsAdmin(db,request,demo);
   if(params.has("submission"))return await editPending(request,db,demo);
   if(params.has("game"))return await adminEditGame(request,db);
