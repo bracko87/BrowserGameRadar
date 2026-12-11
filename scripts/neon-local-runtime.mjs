@@ -24,7 +24,7 @@ export async function startNeonLocal({key,ownerEmail,ownerPassword,syntheticOrig
    if(messages.length>100)messages.shift();
    return Response.json({id:"local-"+crypto.randomUUID()});
   };
-  const env={BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:ownerPassword,BGR_ADMIN_EMAIL:ownerEmail,BGR_PREVIEW_ORIGIN:syntheticOrigin,BGR_PUBLIC_INTAKE:"enabled",BGR_ACCOUNTS_LIVE:"enabled",BGR_RESEND_API_KEY:"re_synthetic",BGR_MAIL_FROM:"sender@example.com",BGR_VISITOR_ANALYTICS:"enabled"};
+  const env={BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:ownerPassword,BGR_ADMIN_EMAIL:ownerEmail,BGR_PREVIEW_ORIGIN:syntheticOrigin,BGR_PUBLIC_INTAKE:"enabled",BGR_ACCOUNTS_LIVE:"enabled",BGR_RESEND_API_KEY:"re_synthetic",BGR_MAIL_FROM:"sender@example.com",BGR_VISITOR_ANALYTICS:"enabled",BGR_GUEST_VOTING:"enabled",BGR_GUEST_VOTE_KEY:"local-development-only-ballot-key-v1"};
   return {env,upstream:createNeonUpstream({pool,env,backendFetch,providerFetch,demoVotes:false}),readMail:async()=>messages.slice(),stop:()=>pool.end()};
  }catch(error){await pool.end();throw error;}
 }
