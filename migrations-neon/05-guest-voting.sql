@@ -34,3 +34,21 @@ CREATE OR REPLACE FUNCTION bgr_cast_guest_vote(p_game text,p_day text,p_browser 
   RETURN 'accepted';
  END;
  $vote$;
+ALTER TABLE guest_vote_daily_keys ALTER COLUMN network_key DROP NOT NULL;
+CREATE OR REPLACE FUNCTION bgr_cast_account_vote(p_game text,p_account text,p_day text,p_browser text)
+ RETURNS text LANGUAGE plpgsql AS $vote$
+ BEGIN
+  IF p_day<>to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC','YYYY-MM-DD') THEN RETURN 'expired'; END IF;
+  IF p_browser !~ '^[a-f0-9]{64}$' THEN RETURN 'invalid'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public_game_details d WHERE d.game_id=p_game AND d.listing_status='published' AND d.development_status='Released' AND d.website_verification_status='verified' AND d.published_at IS NOT NULL AND d.published_at<=bgr_utc_now()) OR NOT EXISTS(SELECT 1 FROM accounts a WHERE a.id=p_account AND a.disabled_at IS NULL AND a.email_verified_at IS NOT NULL AND a.role IN ('player','developer')) THEN RETURN 'unavailable'; END IF;
+  DELETE FROM guest_vote_daily_keys WHERE vote_day<p_day;
+  INSERT INTO guest_vote_daily_keys(vote_day,browser_key,network_key) VALUES(p_day,p_browser,NULL) ON CONFLICT DO NOTHING;
+  IF NOT FOUND THEN RETURN 'already'; END IF;
+  INSERT INTO game_vote_events(game_id,account_id,vote_day,demo_only) VALUES(p_game,p_account,p_day,0) ON CONFLICT DO NOTHING;
+  IF NOT FOUND THEN
+   DELETE FROM guest_vote_daily_keys WHERE vote_day=p_day AND browser_key=p_browser;
+   RETURN 'already';
+  END IF;
+  RETURN 'accepted';
+ END;
+ $vote$;
