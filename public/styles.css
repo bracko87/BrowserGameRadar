@@ -594,3 +594,28 @@ p { overflow-wrap: anywhere; }
 @media(min-width:851px) and (max-width:1120px){.managed-published-grid{grid-template-columns:1fr}}
 @media(max-width:760px){.home-promotions-band{padding-block:22px 24px}#game-of-the-day .pick-art{min-height:0;aspect-ratio:16/7}.managed-game-body{padding:15px}}
 @media(max-width:480px){.vote-kit-field{flex-direction:column;align-items:stretch}.vote-kit-field label{width:100%}.vote-kit-code .vote-copy-button{align-self:stretch}.managed-game-actions .button{flex-basis:100%}}
+
+/* Equal-height home spotlight and dedicated news article. */
+@media(min-width:761px){
+ .home-spotlight .spotlight{align-items:stretch}
+ .home-spotlight .spotlight>section{min-width:0}
+ .home-spotlight .spotlight>section>.section-head{min-height:28px;align-items:center;margin-bottom:14px}
+ .home-spotlight #rankings .home-ranking{flex:1;display:flex;flex-direction:column;min-height:0}
+ .home-spotlight #rankings .ranked-banners{flex:1;display:grid;grid-auto-rows:minmax(75px,1fr);margin:0;gap:8px}
+ .home-spotlight #rankings .ranked-banners>li{min-height:75px}
+ .home-spotlight #rankings .ranked-banners .home-game-banner{height:100%;min-height:75px;box-sizing:border-box}
+}
+.news-detail{max-width:1040px;margin-inline:auto}
+.news-detail-back{margin-bottom:16px;font-weight:650;font-size:.9rem}
+.news-detail-card{overflow:hidden;padding:0}
+.news-detail-heading{padding:clamp(20px,4vw,36px) clamp(20px,5vw,48px) 24px}
+.news-detail-heading .eyebrow{margin:0 0 10px}
+.news-detail-heading h1{font-size:clamp(1.7rem,3.8vw,2.65rem);line-height:1.16;margin:0 0 12px;overflow-wrap:anywhere}
+.news-detail-date{font-size:.87rem;color:var(--muted);margin:0}
+.news-detail-image{display:block;width:100%;height:auto;max-height:430px;aspect-ratio:16/7;object-fit:cover;background:var(--hero)}
+.news-detail-body{max-width:76ch;margin-inline:auto;padding:clamp(22px,4vw,40px);font-size:1.02rem;line-height:1.8}
+.news-detail-body p{margin:0 0 1.15em;white-space:pre-wrap;overflow-wrap:anywhere}
+.news-detail-body p:last-child{margin-bottom:0}
+.news-detail-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:20px clamp(20px,5vw,48px);border-top:1px solid var(--border);background:var(--surface-muted)}
+.news-detail-return{margin-left:auto;font-size:.88rem;font-weight:650}
+@media(max-width:600px){.news-detail-image{aspect-ratio:16/9}.news-detail-body{font-size:.96rem;line-height:1.7}.news-detail-return{margin-left:0}}
