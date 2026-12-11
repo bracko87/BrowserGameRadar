@@ -23,7 +23,7 @@ BEGIN
  SELECT * INTO r FROM advertising_requests WHERE id=p_id AND status='pending' FOR UPDATE;
  IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM game_owners WHERE game_id=r.game_id AND account_id=r.account_id) OR NOT EXISTS(SELECT 1 FROM accounts WHERE id=r.account_id AND disabled_at IS NULL AND email_verified_at IS NOT NULL) THEN RETURN false; END IF;
  IF NOT EXISTS(SELECT 1 FROM public_game_details WHERE game_id=r.game_id AND listing_status='published' AND published_at IS NOT NULL AND published_at<=bgr_utc_now()) THEN RETURN false; END IF;
- IF (SELECT count(*) FROM advertising_requests WHERE status IN ('approved','active') AND starts_at<stop_day AND ends_at>p_start)>=3 OR EXISTS(SELECT 1 FROM advertising_requests WHERE game_id=r.game_id AND status IN ('approved','active') AND starts_at<stop_day AND ends_at>p_start) THEN RETURN false; END IF;
+ IF (SELECT count(*) FROM advertising_requests WHERE status IN ('approved','active') AND starts_at<stop_day AND ends_at>p_start)>=5 OR EXISTS(SELECT 1 FROM advertising_requests WHERE game_id=r.game_id AND status IN ('approved','active') AND starts_at<stop_day AND ends_at>p_start) THEN RETURN false; END IF;
  UPDATE advertising_requests SET status='approved',starts_at=p_start,ends_at=stop_day,reason=p_reason WHERE id=p_id;
  RETURN true;
 END $$;
