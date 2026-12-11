@@ -5,6 +5,7 @@ import { catalogFilters, getGame, homepageGames, listCategories, profileDetails,
 import { newsMember } from "./news-review";
 import { cover, uuid } from "./expansion-common";
 import { promotionPublic,promotionMember,advertisePublic,advertisingMember } from "./marketplace";
+import type { GuestBallot } from "./voting";
 import { awardsPublic,profileAwards,voteLanding,voteKit } from "./annual-awards";
 import { rankingsPage, submissionPage } from "./public-pages";
 import { readForm, receiveSubmission, InvalidSubmission, submissionStatuses, submissionInput } from "./submissions";
@@ -195,13 +196,13 @@ export async function communityRoute(request:Request,db:D1Database,account:Hoste
   return fail("Page not found.",404);
  }catch(e){if(e instanceof InvalidSubmission)return fail(e.message);return fail("This action could not be completed. Please try again.",503);}
 }
-export async function communityPublic(request:Request,db:D1Database,account:HostedAccount|null,demoVotes=false,visitorAnalytics=false):Promise<Response|null>{
+export async function communityPublic(request:Request,db:D1Database,account:HostedAccount|null,demoVotes=false,visitorAnalytics=false,ballot?:GuestBallot):Promise<Response|null>{
  if(request.method!=="GET")return null;
  const url=new URL(request.url),path=url.pathname;
  if(path==="/cross-promotion")return promotionPublic(db,request);
  if(path==="/advertise")return advertisePublic(db);
  if(path==="/awards")return awardsPublic(db,request,demoVotes);
- if(/^\/vote\/[a-z0-9-]{1,80}$/.test(path))return voteLanding(db,request,account,demoVotes);
+ if(/^\/vote\/[a-z0-9-]{1,80}$/.test(path))return voteLanding(db,request,account,demoVotes,ballot);
  if(path==="/"){
   const [categories,games,latest,members]=await Promise.all([listCategories(db),homepageGames(db,false,catalogFilters(url.searchParams).query,demoVotes),latestNews(db,undefined,3),db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").first<{n:number}>()]);
   return homepage(categories.results,{...games,members:members?.n??0},'<div class="home-news-grid">'+newsCards(latest,true)+'</div>',true,url.searchParams.get("vote")??undefined);
