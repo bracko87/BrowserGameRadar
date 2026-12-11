@@ -28,7 +28,7 @@ test("hosted production requires explicit approval, exact commit and production 
  assert.equal(assertHostedProduction({...env,CONTEXT:"deploy-preview"}),null);
 });
 test("hosted readiness check uses read-only transaction and rejects incomplete database",async()=>{
- const good={tables:46,triggers:14,games:true,details:true,guests:true,keys:true,totals:true,events:true,ballot:true};
+ const good={tables:46,triggers:14,games:true,details:true,guests:true,keys:true,totals:true,events:true,ballot:true,adpayments:true,adevents:true,adexpiry:true};
  for(const [row,ok] of [[good,true],[{...good,guests:false},false],[{...good,games:false},false]]){
   const calls=[];const client={query:async(sql)=>{calls.push(sql);return {rows:[row]};}};
   if(ok)await verifyHostedTarget(client);else await assert.rejects(verifyHostedTarget(client),/incomplete/);
