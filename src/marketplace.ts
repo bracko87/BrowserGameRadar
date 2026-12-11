@@ -105,7 +105,7 @@ export async function advertisingMember(db:D1Database,a:HostedAccount,request:Re
   if(!payments)return fail("Online advertising payments are not enabled.",503);
   if(f.get("terms")!=="yes")return fail("Confirm the campaign terms and price.");
   const url=await beginAdvertisingCheckout(db,payments,field(f,"id",36),a.id);
-  return url?go(url):screen("Checkout unavailable",'<p>The reservation is no longer available for a new checkout, or payment has already been confirmed. Check your campaign status or contact support.</p><a href="'+path+'">My campaigns</a>',409);
+  return url?screen("Secure Stripe Checkout",'<section class="card info-panel"><h2>€9.00 · 30-day advertising campaign</h2><p>Your reservation is ready. Continue to Stripe to confirm payment. You will not be charged until you complete checkout.</p><p><a id="stripe-ad-checkout-continue" class="button primary" href="'+esc(url)+'">Continue to Stripe →</a></p><p><a href="/advertise/request">Back to my campaigns</a></p></section>'):screen("Checkout unavailable",'<p>The reservation is no longer available for a new checkout, or payment has already been confirmed. Check your campaign status or contact support.</p><a href="'+path+'">My campaigns</a>',409);
  }
  const g=await selectedGame(db,a,field(f,"game",80),true),date=field(f,"requested_start",10),creative=safeHttps(field(f,"creative_url",1000,false)),message=field(f,"message",300);
  if(!validDate(date)||date<(managed?tomorrow():day())||field(f,"email",254).toLowerCase()!==a.email.toLowerCase())return fail("Choose a valid future start date and your verified email.");
