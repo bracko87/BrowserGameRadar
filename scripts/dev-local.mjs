@@ -32,7 +32,7 @@ if(neonMode){
  console.log("Starting writable Neon DEVELOPMENT only. No Cloudflare, no real provider mail, no demo seed.");
  try{
   const {startNeonLocal}=await import("./neon-local-runtime.mjs");
-  runtime=await startNeonLocal({key,ownerEmail,ownerPassword,syntheticOrigin});
+  runtime=await startNeonLocal({key,ownerEmail,ownerPassword,syntheticOrigin,localOrigin});
  }catch(error){
   console.error("Neon local startup failed ("+String(error.code??error.name??"error").replace(/[^a-zA-Z0-9_-]/g,"")+")");
   process.exit(1);
@@ -106,6 +106,11 @@ async function handle(req){
   const url=new URL(req.url,origin);
   if(url.origin!==origin)return plain("Invalid request",400);
   if(!["GET","HEAD","POST"].includes(req.method))return plain("Method not allowed",405);
+  if(url.pathname==="/stripe-advertising-webhook"&&req.method==="POST"&&neonMode&&runtime.adWebhook){
+    const headers=new Headers();
+    for(const name of ["content-type","content-length","stripe-signature"])if(typeof req.headers[name]==="string")headers.set(name,req.headers[name]);
+    return runtime.adWebhook(new Request(url,{method:"POST",headers,body:Readable.toWeb(req),duplex:"half"}));
+  }
   if(req.method==="POST"&&req.headers.origin!==origin)return plain("Request blocked",403);
   if(url.pathname==="/__dev-mail"&&req.method==="GET")return inbox(origin);
   if(url.pathname.startsWith("/__")||url.pathname.startsWith("/internal/"))return plain("Not found",404);
