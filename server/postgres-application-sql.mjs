@@ -6,7 +6,7 @@ export function postgresApplicationSql(sql){
  if(typeof sql!=="string")throw new TypeError("SQL must be text");
  let q=sql;
  // Public rankings include guest ballots; verified-account award queries stay unchanged.
- q=q.replaceAll('FROM game_vote_totals WHERE demo_only=', 'FROM bgr_public_vote_totals WHERE demo_only=').replaceAll('FROM game_vote_totals v WHERE v.demo_only=', 'FROM bgr_public_vote_totals v WHERE v.demo_only=').replaceAll('FROM game_vote_events WHERE demo_only=', 'FROM bgr_public_vote_events WHERE demo_only=').replaceAll('FROM game_vote_totals WHERE game_id=', 'FROM bgr_public_vote_totals WHERE game_id=');
+ q=q.replaceAll('FROM game_vote_totals WHERE demo_only=', 'FROM bgr_public_vote_totals WHERE demo_only=').replaceAll('FROM game_vote_totals v WHERE v.demo_only=', 'FROM bgr_public_vote_totals v WHERE v.demo_only=').replaceAll('FROM game_vote_events WHERE demo_only=', 'FROM bgr_public_vote_events WHERE demo_only=').replaceAll('FROM game_vote_events WHERE vote_day=dates.day AND demo_only=', 'FROM bgr_public_vote_events WHERE vote_day=dates.day AND demo_only=').replaceAll('FROM game_vote_totals WHERE game_id=', 'FROM bgr_public_vote_totals WHERE game_id=');
  // The news quota starts at Monday 00:00 UTC, as in the original SQLite formula.
  q=q.replaceAll("date('now','-'||((CAST(strftime('%w','now') AS INTEGER)+6)%7)||' days')", "to_char(date_trunc('week',"+utc+"),'YYYY-MM-DD')");
  // Exact existing date-expression shapes; text dates are intentional in the migrated schema.
