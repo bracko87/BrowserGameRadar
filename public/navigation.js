@@ -464,3 +464,26 @@ document.addEventListener("click", async event => {
   }
   status.textContent = copied ? (button.dataset.voteCopy === "html" ? "HTML code copied." : "Voting link copied.") : "Text selected. Press Ctrl+C (or Command+C) to copy.";
 });
+
+// Sponsored discovery: honor only a visitor's explicit dismissal preference.
+// No impression cookie, visitor ID, tracking request or automatic storage on display.
+const sponsoredDialog=document.querySelector("dialog[data-sponsored-dialog]");
+if(sponsoredDialog instanceof HTMLDialogElement&&location.pathname==="/"){
+ const preference="bgr-sponsored-hide-until-v1";
+ let hiddenUntil=0,storageAvailable=true;
+ try{hiddenUntil=Number(localStorage.getItem(preference)||0);}catch{storageAvailable=false;}
+ function dismissSponsored(){
+  try{localStorage.setItem(preference,String(Date.now()+86400000));}catch{/* Preference cannot persist in this browser. */}
+  if(sponsoredDialog.open)sponsoredDialog.close();
+ }
+ for(const button of sponsoredDialog.querySelectorAll("[data-sponsored-close]"))button.addEventListener("click",dismissSponsored);
+ sponsoredDialog.addEventListener("cancel",event=>{event.preventDefault();dismissSponsored();});
+ sponsoredDialog.querySelector("[data-sponsored-discover]")?.addEventListener("click",dismissSponsored);
+ if(storageAvailable&&!(hiddenUntil>Date.now())){
+  // Leave the page accessible if the visitor has started typing or is in another dialog.
+  setTimeout(()=>{
+   if(document.visibilityState!=="visible"||document.querySelector("dialog[open]")||document.activeElement?.matches("input,textarea,select,button,a"))return;
+   try{sponsoredDialog.showModal();}catch{/* The ordinary sponsored banner remains available. */}
+  },1500);
+ }
+}
