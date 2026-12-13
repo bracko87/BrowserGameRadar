@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { resolve, relative, isAbsolute, extname, join } from "node:path";
 import { Readable } from "node:stream";
 import { createGateway } from "../netlify/functions/site.mjs";
+import { homepagePreview } from "./homepage-preview.mjs";
 import { demoSeedSql, demoPassword } from "./dev-local-seed.mjs";
 import { readLocalAdmin } from "./local-admin.mjs";
 import { startLocalMonitor } from "./local-monitor.mjs";
@@ -113,6 +114,7 @@ async function handle(req){
   }
   if(req.method==="POST"&&req.headers.origin!==origin)return plain("Request blocked",403);
   if(url.pathname==="/__dev-mail"&&req.method==="GET")return inbox(origin);
+  if(url.pathname==="/__homepage-preview.css"&&["GET","HEAD"].includes(req.method))return new Response(await readFile(new URL("./homepage-preview.css",import.meta.url)),{headers:{"content-type":"text/css; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff"}});
   if(url.pathname.startsWith("/__")||url.pathname.startsWith("/internal/"))return plain("Not found",404);
   if(req.method==="GET"||req.method==="HEAD"){
     const asset=await staticFile(url.pathname);
@@ -126,6 +128,11 @@ async function handle(req){
   const target=new URL(syntheticOrigin);target.pathname=url.pathname;target.search=url.search;
   const request=new Request(target,{method:req.method,headers,...(req.method==="POST"?{body:Readable.toWeb(req),duplex:"half"}:{})});
   const response=await gateway(request,{ip:neonMode?req.socket.remoteAddress:undefined});
+  if(req.method==="GET"&&url.pathname==="/"&&url.searchParams.get("homepage-preview")==="1"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")){
+    const html=homepagePreview(await response.text());
+    const h=new Headers(response.headers);h.delete("content-length");h.set("cache-control","no-store");
+    return new Response(html,{status:response.status,headers:h});
+  }
   if(req.method==="GET"&&url.pathname==="/review-admin"&&url.searchParams.get("section")==="monitoring"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")){
     const html=await response.text();
     const h=new Headers(response.headers);h.delete("content-length");

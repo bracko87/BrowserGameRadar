@@ -1,0 +1,25 @@
+/* Served only by the loopback development server; no production CSS changes. */
+.bgr-home-preview .local-discovery-bar{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;padding-block:16px;border-bottom:1px solid var(--border)}
+.bgr-home-preview .local-discovery-heading{display:grid;gap:3px;white-space:nowrap}
+.bgr-home-preview .local-discovery-heading small{color:var(--muted);font-size:.8rem}
+.bgr-home-preview .local-discovery-links{display:flex;align-items:center;gap:7px;flex-wrap:wrap;flex:1}
+.bgr-home-preview .local-discovery-links a{border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);padding:8px 11px;font-size:.86rem;font-weight:650;text-decoration:none}
+.bgr-home-preview .local-discovery-links a:hover,.bgr-home-preview .local-discovery-links a:focus-visible{border-color:var(--action);color:var(--action)}
+.bgr-home-preview .local-preview-control{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:.75rem}
+.bgr-home-preview .local-preview-control span{color:var(--muted)}
+.bgr-home-preview .local-preview-control a{font-weight:650}
+.bgr-home-preview .home-discovery-band .discovery-grid{grid-template-columns:1fr;gap:30px}
+.bgr-home-preview .home-discovery-band .home-game-banners{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.bgr-home-preview .home-discovery-band .home-game-banners>li:nth-child(n+5){display:none}
+.bgr-home-preview .home-discovery-band .home-game-banner{height:auto;min-height:0;padding:0;display:flex;flex-direction:column;align-items:stretch;overflow:hidden}
+.bgr-home-preview .home-discovery-band .home-game-banner .banner-art{position:static;inset:auto;width:100%;height:auto;aspect-ratio:16/7;object-fit:cover;z-index:auto;mask-image:none;-webkit-mask-image:none;opacity:1;display:block}
+.bgr-home-preview .home-discovery-band .banner-copy{padding:12px;box-sizing:border-box;gap:8px}
+.bgr-home-preview .home-discovery-band .banner-title{font-size:.94rem;white-space:normal;overflow-wrap:anywhere;line-height:1.35;min-height:2.7em}
+.bgr-home-preview .home-discovery-band .banner-meta{min-height:30px}
+.bgr-home-preview .home-discovery-band .banner-category{font-size:.8rem}
+.bgr-home-preview .home-discovery-band .home-game-banners>li{display:flex;min-width:0}
+.bgr-home-preview .home-discovery-band .home-game-banners>li:nth-child(n+5){display:none}
+.bgr-home-preview .home-discovery-band .home-game-banner{width:100%;box-sizing:border-box}
+@media(max-width:900px){.bgr-home-preview .home-discovery-band .home-game-banners{grid-template-columns:repeat(2,minmax(0,1fr))}.bgr-home-preview .local-preview-control{align-items:flex-start}}
+@media(max-width:480px){.bgr-home-preview .home-discovery-band .home-game-banners{gap:10px}.bgr-home-preview .home-discovery-band .banner-copy{padding:9px}.bgr-home-preview .home-discovery-band .banner-title{font-size:.84rem}.bgr-home-preview .local-discovery-bar{gap:10px}.bgr-home-preview .local-discovery-links a{font-size:.77rem;padding:6px 8px}}
+@media(forced-colors:active){.bgr-home-preview .home-discovery-band .home-game-banner .banner-art{display:none}}
