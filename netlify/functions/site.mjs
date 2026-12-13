@@ -132,6 +132,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   // Daily signed browser identifier; consent required outside isolated tests.
   const day=new Date().toISOString().slice(0,10);
   const browserRequest=!!request.headers.get("user-agent")&&!/bot|crawler|spider|headless|curl|wget|preview|playwright|bgr-local-qa/i.test(request.headers.get("user-agent")??"")&&!/prefetch|prerender/i.test((request.headers.get("purpose")??"")+" "+(request.headers.get("sec-purpose")??""));
+  const countHomepageVisit=path==="/"&&request.method==="GET"&&browserRequest&&(request.headers.get("accept")??"").includes("text/html")&&(!request.headers.has("sec-fetch-mode")||request.headers.get("sec-fetch-mode")==="navigate");
   const countVisit=(localVisitorTesting===true||analyticsEnabled&&consent&&browserRequest)&&request.method==="GET"&&(request.headers.get("accept")??"").includes("text/html")&&/^\/(?:$|games(?:\/[a-z0-9-]+)?$|new-games(?:\/(?:released|upcoming))?$|coming-soon$|rankings$|categories(?:\/[a-z0-9-]+)?$|news$|cross-promotion$|advertise$|awards$)/.test(path);
   let newVisitor="",visitorKey="";
   if(countVisit){
@@ -182,6 +183,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   const headers=new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-owner":owner?"1":"0","x-bgr-public-origin":url.origin});
   if(guestVoteEnabled&&guestNetwork)headers.set("x-bgr-guest-enabled","1");
   if(guestBrowser&&guestNetwork){headers.set("x-bgr-guest-browser",guestBrowser);headers.set("x-bgr-guest-network",guestNetwork);headers.set("x-bgr-guest-day",day);}
+  if(countHomepageVisit)headers.set("x-bgr-home-visit","1");
   if(analyticsEnabled)headers.set("x-bgr-analytics-enabled","1");
   if(outboundKey){headers.set("x-bgr-outbound-key",outboundKey);headers.set("x-bgr-analytics-consent","yes");}
   if(visitorKey){headers.set("x-bgr-visitor-key",visitorKey);if(analyticsEnabled&&consent)headers.set("x-bgr-analytics-consent","yes");}

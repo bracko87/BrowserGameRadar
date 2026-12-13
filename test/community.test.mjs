@@ -43,7 +43,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
   await db.prepare("INSERT OR IGNORE INTO editorial_picks(selected_on,game_id) VALUES(date('now'),'owner-tennis-legacy')").run();
  });
  const home=await text(get("/"));
- assert.doesNotMatch(home,/hero-activity|Visitors today|Total votes|Votes today/);
+ assert.match(home,/hero-activity-stats[\s\S]*Visits today[\s\S]*Total visits[\s\S]*Votes \/ points today/);
  assert.doesNotMatch(home,/id="featured"|Featured Games|data-carousel/);
  assert.match(home,/id="rankings"[\s\S]*paid-ad-home/);
  assert.match(home,/data-sponsored-game="(?:propeloton-manager|grepolis)"/);
@@ -127,19 +127,19 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const v1=await browserVisit();
  const visitor=v1.headers.get("set-cookie").split(";")[0];
  assert.match(visitor,/^__Host-bgr-visitor=/);
- assert.doesNotMatch(await v1.text(),/hero-activity|Visitors today|Total votes|Votes today/);
+ assert.match(await v1.text(),/hero-activity-stats/);
  await pilot.withDatabase(async db=>{
   const count=await db.prepare("SELECT COUNT(*) AS n FROM daily_visitors WHERE visit_day=date('now')").first();
   assert.equal(count.n,1);
  });
  const v2=await browserVisit(visitor);
- assert.doesNotMatch(await v2.text(),/hero-activity|Visitors today|Total votes|Votes today/);
+ assert.match(await v2.text(),/hero-activity-stats/);
  await pilot.withDatabase(async db=>{
   const count=await db.prepare("SELECT COUNT(*) AS n FROM daily_visitors WHERE visit_day=date('now')").first();
   assert.equal(count.n,1);
  });
  const v3=await browserVisit();
- assert.doesNotMatch(await v3.text(),/hero-activity|Visitors today|Total votes|Votes today/);
+ assert.match(await v3.text(),/hero-activity-stats/);
  await pilot.withDatabase(async db=>{
   const count=await db.prepare("SELECT COUNT(*) AS n FROM daily_visitors WHERE visit_day=date('now')").first();
   assert.equal(count.n,2);

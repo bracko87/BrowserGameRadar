@@ -222,7 +222,7 @@ export function housePromotionCard(game:Game,position:"premium"|"sponsored",bann
   return `<div class="house-promotion sponsor-art-box" data-promotion="${escapeHtml(game.slug)}">${art?image(game,"sponsor-background",art):""}<div class="sponsor-main"><p class="eyebrow">${disclosure}${status}</p><h3>${escapeHtml(game.title)}</h3><p>${escapeHtml(game.short_description||game.description.slice(0,180))}</p><div class="actions"><a class="button secondary" href="${gameHref(game)}">View Game ${arrow}</a>${playLink(game)}</div></div></div>`;
 }
 
-export function homepage(categories: Category[], games: Awaited<ReturnType<typeof import("./catalog").homepageGames>>, communityNews?:string, voteEnabled=false,voteStatus?:string) {
+export function homepage(categories: Category[], games: Awaited<ReturnType<typeof import("./catalog").homepageGames>>, communityNews?:string, voteEnabled=false,voteStatus?:string,activity?:import("./homepage-activity").HomepageActivity) {
   return page("", `
     <section class="hero">
       <div class="wrap hero-inner">
@@ -235,6 +235,7 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
             <a href="/#game-of-the-day">${icon('<path d="m8 5 12 7-12 7z"/>')} Play</a>
           </nav>
           <dl class="hero-stats"><div><dt>Listed games</dt><dd>${games.counts.total}</dd></div><div><dt>Released</dt><dd>${games.counts.released}</dd></div><div><dt>Upcoming</dt><dd>${games.counts.upcoming}</dd></div><div><dt>Members</dt><dd>${games.members === null ? "&mdash;" : games.members}</dd></div></dl>
+          ${activity?`<dl class="hero-activity-stats" aria-label="Homepage visits and sitewide voting points"><div title="Every counted homepage visit, including repeat visits"><dt>Visits today</dt><dd>${activity.visits_today.toLocaleString("en")}</dd></div><div title="Total homepage visits since counting began"><dt>Total visits</dt><dd>${activity.visits_total.toLocaleString("en")}</dd></div><div title="${activity.votes_today} player votes + ${activity.points_today} platform points"><dt>Votes / points today</dt><dd>${(activity.votes_today+activity.points_today).toLocaleString("en")}</dd></div><div title="${activity.votes_total} player votes + ${activity.points_total} platform points"><dt>Total votes / points</dt><dd>${(activity.votes_total+activity.points_total).toLocaleString("en")}</dd></div></dl>`:""}
         </div>
         ${radar}
       </div>

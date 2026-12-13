@@ -1,4 +1,5 @@
 import { escapeHtml, page, homepage, profile, newsPage } from "./pages";
+import { homepageActivity } from "./homepage-activity";
 import { reviewSection, submitReview } from "./player-reviews";
 import { catalogFilters, getGame, gameRankingScore, homepageGames, listCategories, profileDetails, rankingPageGames, type Game } from "./catalog";
 import { newsMember, platformNewsMember } from "./news-review";
@@ -211,8 +212,8 @@ export async function communityPublic(request:Request,db:D1Database,account:Host
  if(path==="/awards")return awardsPublic(db,request,demoVotes);
  if(/^\/vote\/[a-z0-9-]{1,80}$/.test(path))return voteLanding(db,request,account,demoVotes,ballot);
  if(path==="/"){
-  const [categories,games,latest,members]=await Promise.all([listCategories(db),homepageGames(db,false,catalogFilters(url.searchParams).query,demoVotes),latestNews(db,undefined,3),db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").first<{n:number}>()]);
-  return homepage(categories.results,{...games,members:members?.n??0},'<div class="home-news-grid">'+newsCards(latest,true)+'</div>',true,url.searchParams.get("vote")??undefined);
+  const [categories,games,latest,members,activity]=await Promise.all([listCategories(db),homepageGames(db,false,catalogFilters(url.searchParams).query,demoVotes),latestNews(db,undefined,3),db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").first<{n:number}>(),homepageActivity(db,demoVotes).catch(()=>undefined)]);
+  return homepage(categories.results,{...games,members:members?.n??0},'<div class="home-news-grid">'+newsCards(latest,true)+'</div>',true,url.searchParams.get("vote")??undefined,activity);
  }
  if(path==="/rankings")return rankingsPage((await listCategories(db)).results,url.searchParams,await rankingPageGames(db,false,url.searchParams,demoVotes),demoVotes,true);
  if(path==="/news"){
