@@ -9,6 +9,8 @@ export function assertHostedProduction(env){
  if(env.NETLIFY!=="true"||env.CONTEXT!=="production")return null;
  if(env.BGR_NEON_CUTOVER!=="approved")throw Error("Neon production cutover is not approved.");
  if(!/^[a-f0-9]{40}$/.test(env.COMMIT_REF??""))throw Error("Netlify commit identity is missing.");
+ // The operator approves one exact commit in the Netlify build environment before publishing.
+ if(env.BGR_MANUAL_RELEASE_COMMIT!==env.COMMIT_REF)throw Error("Manual publication approval missing for this commit. Set BGR_MANUAL_RELEASE_COMMIT in Netlify, then trigger the approved deploy.");
  for(const key of ["BGR_PUBLIC_INTAKE","BGR_ACCOUNTS_LIVE","BGR_GUEST_VOTING","BGR_NEON_DAILY_POINTS"]){
   if(env[key]!=="enabled")throw Error("Production flag not enabled: "+key);
  }
@@ -30,8 +32,10 @@ export async function verifyHostedTarget(client){
    to_regprocedure('public.bgr_cast_guest_vote(text,text,text,text)') IS NOT NULL AS ballot,
    to_regclass('public.advertising_payments') IS NOT NULL AS adpayments,
    to_regclass('public.advertising_payment_events') IS NOT NULL AS adevents,
-   to_regprocedure('public.bgr_ad_expire_unpaid()') IS NOT NULL AS adexpiry`);
-  if(!r||r.tables<46||r.triggers<14||!r.games||!r.details||!r.guests||!r.keys||!r.totals||!r.events||!r.ballot||!r.adpayments||!r.adevents||!r.adexpiry)throw Error("Neon production schema or imported catalogue is incomplete.");
+   to_regprocedure('public.bgr_ad_expire_unpaid()') IS NOT NULL AS adexpiry,
+   to_regclass('public.platform_news') IS NOT NULL AS platformnews,
+   to_regprocedure('public.bgr_cast_account_vote(text,text,text,text)') IS NOT NULL AS accountballot`);
+  if(!r||r.tables<49||r.triggers<14||!r.games||!r.details||!r.guests||!r.keys||!r.totals||!r.events||!r.ballot||!r.adpayments||!r.adevents||!r.adexpiry||!r.platformnews||!r.accountballot)throw Error("Neon production schema or imported catalogue is incomplete.");
   await client.query("COMMIT");
  }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
 }
