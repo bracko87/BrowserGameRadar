@@ -395,18 +395,27 @@ function showVoteNotice(message,signIn=false){
  dismiss.addEventListener("click",()=>notice.remove());
  notice.append(dismiss);
 }
-async function refreshHomeVoteTotals(){
- if(!document.querySelector("#rankings .home-ranking"))return;
+async function refreshVisibleVoteTotals(votedGame=null){
+ const selectors=["#rankings .home-ranking","main .ranked-banners",".profile .profile-facts"];
+ if(!selectors.some(selector=>document.querySelector(selector)))return;
  try{
   const response=await fetch(location.href,{headers:{accept:"text/html"},credentials:"same-origin",redirect:"error",cache:"no-store"});
   if(!response.ok)return;
   const doc=new DOMParser().parseFromString(await response.text(),"text/html");
-  for(const selector of ["#rankings .home-ranking"]){
+  const activeSelectors=document.querySelector("#rankings .home-ranking")?selectors.filter(s=>s!=="main .ranked-banners"):selectors;
+  for(const selector of activeSelectors){
    const current=document.querySelector(selector),updated=doc.querySelector(selector);
    if(current&&updated)current.replaceWith(document.importNode(updated,true));
   }
+  if(votedGame){
+   for(const b of document.querySelectorAll('form[data-inline-vote] button[type="submit"]')){
+    b.disabled=true;b.title="You have used your daily vote. Voting resets at midnight UTC.";
+    if(b.form?.elements.namedItem("game")?.value===votedGame)b.textContent="Voted";
+   }
+  }
  }catch{/* Vote is already committed; leave confirmation visible. */}
 }
+window.addEventListener("pageshow",event=>{if(event.persisted){if(/^\/vote\/[a-z0-9-]+$/.test(location.pathname))location.reload();else void refreshVisibleVoteTotals();}});
 document.addEventListener("submit",async event=>{
  const form=event.target;
  if(!(form instanceof HTMLFormElement)||!form.matches("form[data-inline-vote]"))return;
@@ -430,7 +439,10 @@ document.addEventListener("submit",async event=>{
     b.title="You have used your daily vote. Voting resets at midnight UTC.";
     if(b.form?.elements.namedItem("game")?.value===body.get("game"))b.textContent="Voted";
    }
-   await refreshHomeVoteTotals();
+   if(/^\/vote\/[a-z0-9-]+$/.test(location.pathname)){
+    const target=new URL(location.href);target.searchParams.set("vote","accepted");location.replace(target.href);return;
+   }
+   await refreshVisibleVoteTotals(body.get("game"));
   }else if(response.status===409&&data.status==="already"){
    used=true;
    showVoteNotice("You have already used your one vote today. Voting resets at midnight UTC.");

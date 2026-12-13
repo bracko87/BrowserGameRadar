@@ -98,6 +98,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(daily,/2 points/);
  assert.match(daily,/15 games per page/);
  assert.match(await text(get("/rankings?period=all-time")),/844 points/);
+ assert.match(await text(get("/vote/tennis-legacy-rise-to-glory")),/title="844 player votes \+ 0 random platform points">844 points/);
  await pilot.withDatabase(async db=>{
   await db.prepare("INSERT INTO platform_point_runs(award_day) VALUES(date('now')) ON CONFLICT DO NOTHING").run();
   await db.prepare("DELETE FROM platform_point_daily WHERE award_day=date('now')").run();
@@ -110,6 +111,11 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  }
  assert.match(await text(get("/rankings?period=all-time")),/847 points/);
  assert.match(await text(get("/")),/847 points/);
+ for(const cookie of ["",developer,reader]){
+  const votePage=await text(get("/vote/tennis-legacy-rise-to-glory",cookie));
+  assert.match(votePage,/title="844 player votes \+ 3 random platform points">847 points/);
+ }
+ assert.match(await text(get("/vote/airlinerra")),/title="1005 player votes \+ 4 random platform points">1,009 points/);
  assert.match(await text(get("/games/tennis-legacy-rise-to-glory")),/Ranking score<\/dt><dd><strong>847<\/strong>/);
  await pilot.withDatabase(async db=>{await db.prepare("DELETE FROM platform_point_daily WHERE award_day=date('now')").run();await db.prepare("DELETE FROM platform_point_runs WHERE award_day=date('now')").run();});
 

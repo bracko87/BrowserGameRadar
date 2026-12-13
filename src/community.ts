@@ -1,7 +1,6 @@
 import { escapeHtml, page, homepage, profile, newsPage } from "./pages";
-import { gamePlatformPoints } from "./platform-points";
 import { reviewSection, submitReview } from "./player-reviews";
-import { catalogFilters, getGame, homepageGames, listCategories, profileDetails, rankingPageGames, type Game } from "./catalog";
+import { catalogFilters, getGame, gameRankingScore, homepageGames, listCategories, profileDetails, rankingPageGames, type Game } from "./catalog";
 import { newsMember, platformNewsMember } from "./news-review";
 import { cover, uuid } from "./expansion-common";
 import { promotionPublic,promotionMember,advertisePublic,advertisingMember } from "./marketplace";
@@ -232,10 +231,10 @@ export async function communityPublic(request:Request,db:D1Database,account:Host
  const match=/^\/games\/([a-z0-9-]{1,80})$/.exec(path);
  if(!match)return null;
  const game=await getGame(db,false,match[1]);if(!game)return null;
- const [details,latest,counts]=await Promise.all([profileDetails(db,false,game),latestNews(db,game.id,5),db.prepare("SELECT (SELECT COUNT(*) FROM game_likes WHERE game_id=?) AS likes,(SELECT COUNT(*) FROM game_follows WHERE game_id=?) AS follows,(SELECT COUNT(*) FROM game_likes WHERE game_id=? AND account_id=?) AS liked,(SELECT COUNT(*) FROM game_follows WHERE game_id=? AND account_id=?) AS followed").bind(game.id,game.id,game.id,account?.id??"",game.id,account?.id??"").first<{likes:number;follows:number;liked:number;followed:number}>()]);
+ const [details,latest,score,counts]=await Promise.all([profileDetails(db,false,game),latestNews(db,game.id,5),gameRankingScore(db,game.id,demoVotes),db.prepare("SELECT (SELECT COUNT(*) FROM game_likes WHERE game_id=?) AS likes,(SELECT COUNT(*) FROM game_follows WHERE game_id=?) AS follows,(SELECT COUNT(*) FROM game_likes WHERE game_id=? AND account_id=?) AS liked,(SELECT COUNT(*) FROM game_follows WHERE game_id=? AND account_id=?) AS followed").bind(game.id,game.id,game.id,account?.id??"",game.id,account?.id??"").first<{likes:number;follows:number;liked:number;followed:number}>()]);
  const action=(kind:string,active:boolean,label:string)=>'<form method="post" action="/game/reaction">'+hidden("game",game.slug)+hidden("kind",kind)+hidden("operation",active?"remove":"add")+'<button class="button secondary" type="submit">'+label+'</button></form>';
  const social='<p>'+ (counts?.follows??0)+' followers · '+(counts?.likes??0)+' likes</p>'+(account?'<div class="community-actions">'+action("follow",!!counts?.followed,counts?.followed?"Unfollow":"Follow game")+action("like",!!counts?.liked,counts?.liked?"Unlike":"Like game")+'</div><p>'+(counts?.followed?'Notifications active for this game. You will receive release, news and listing updates.':'Follow to activate notifications for publication, releases, news and listing changes.')+'</p>':'<p><a href="/login">Sign in</a> or <a href="/register">create an account</a> to follow or like this game.</p>');
- return profile(game,details,{social,news:newsCards(latest,true),awards:await profileAwards(db,game.id),reviews:await reviewSection(db,game,account),platformPoints:game.development_status==="Released"?await gamePlatformPoints(db,game.id):undefined,playerVotes:(await db.prepare("SELECT total_votes FROM game_vote_totals WHERE game_id=? AND demo_only=?").bind(game.id,demoVotes?1:0).first<{total_votes:number}>())?.total_votes??0,voteStatus:url.searchParams.get("vote")??undefined});
+ return profile(game,details,{social,news:newsCards(latest,true),awards:await profileAwards(db,game.id),reviews:await reviewSection(db,game,account),platformPoints:game.development_status==="Released"?score.platform_points:undefined,playerVotes:score.total_votes,voteStatus:url.searchParams.get("vote")??undefined});
 }
 export async function accountNavigation(response:Response,account:HostedAccount|null){
  if(!account||!response.headers.get("content-type")?.startsWith("text/html"))return response;

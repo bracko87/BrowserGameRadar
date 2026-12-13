@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {postgresApplicationSql as convert} from "../server/postgres-application-sql.mjs";
 import {createPostgresDatabase,compileSql} from "../server/postgres-d1.mjs";
-import {listGames,rankedGames,homepageGames,profileDetails} from "../src/catalog.ts";
+import {listGames,rankedGames,homepageGames,profileDetails,gameRankingScore} from "../src/catalog.ts";
 
 test("UTC date translations preserve text dates",()=>{
  const sql=convert("SELECT date('now'),date('now','-6 days'),date('now','start of month'),date('now','start of year'),strftime('%Y-%m-%dT%H:%M:%fZ','now')");
@@ -51,4 +51,19 @@ test("JSON array filtering and platform names",()=>{
  assert.match(convert("SELECT value FROM json_each(CASE WHEN json_valid(d.media_links_json) THEN d.media_links_json ELSE '{}' END,'$.screenshots')"),/jsonb_array_elements_text/);
  assert.match(convert("SELECT group_concat(p.name,', ')"),/string_agg/);
  assert.throws(()=>convert("SELECT group_concat(unknown)"),/Unconverted/);
+});
+
+test("single game public score uses the same votes view and daily point cutoff as all-time ranking",async()=>{
+ const calls=[];const fake={prepare(sql){const stmt={bind(...values){calls.push({sql:compileSql(convert(sql)),values});return this},async first(){return {total_votes:4,platform_points:7,ranking_score:11}},async all(){return {results:[]}}};return stmt;}};
+ assert.deepEqual(await gameRankingScore(fake,"fixture"),{total_votes:4,platform_points:7,ranking_score:11});
+ await rankedGames(fake,false,false);
+ const [single,ranking]=calls;
+ assert.equal(single.sql.parameterCount,2);
+ assert.deepEqual(single.values,[0,"fixture"]);
+ const scoreSql=single.sql.text,rankingSql=ranking.sql.text;
+ assert.match(scoreSql,/bgr_public_vote_totals/);
+ assert.match(scoreSql,/award_day<=to_char\(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'/);
+ assert.equal(scoreSql.split(" SELECT total_votes,platform_points,ranking_score FROM scores WHERE")[0].trim(),rankingSql.split(/\s+SELECT v.total_votes/)[0].trim());
+ const empty={prepare(){return {bind(){return this},async first(){return null}}}};
+ assert.deepEqual(await gameRankingScore(empty,"empty"),{total_votes:0,platform_points:0,ranking_score:0});
 });
