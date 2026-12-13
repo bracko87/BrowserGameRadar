@@ -30,7 +30,7 @@ function secure(response){
 }
 const message=(text,status)=>new Response(text,{status,headers:{"Content-Type":"text/plain; charset=utf-8"}});
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{Location:path,...(cookie?{"Set-Cookie":cookie}:{})}});
-const nextPath=value=>value==="/submit"?"/submit":"/review-admin";
+const nextPath=value=>value==="/submit"?"/submit":value==="/news/submit"?"/news/submit":"/review-admin";
 const userCookie="__Host-bgr-user";
 const userPost=new Set(["/auth/google/start","/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/review","/game/vote","/game/guest-vote","/game/visit","/privacy/analytics","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request"]);
 const cookie=(value,age)=>COOKIE+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+age;
