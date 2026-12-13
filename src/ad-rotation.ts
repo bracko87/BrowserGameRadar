@@ -1,7 +1,7 @@
 // Five simultaneously displayed games, paid bookings first; complimentary games
 // fill unused inventory without ever displacing a paid reservation.
 export const promotionCapacity=5;
-export type Promotion={slug:string;title:string;artwork:string|null;message:string;paid:boolean;officialUrl?:string|null;developmentStatus?:string|null};
+export type Promotion={slug:string;title:string;artwork:string|null;message:string;paid:boolean};
 export function promotionPool(paid:Promotion[],complimentary:Promotion[]){
  const seen=new Set<string>(),pool:Promotion[]=[];
  for(const p of [...paid,...complimentary]){

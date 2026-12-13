@@ -76,7 +76,7 @@ export async function promotionAdmin(db:D1Database,request:Request){
  return adminScreen("Cross-promotion moderation","promotion",rows.map(o=>'<section class="card info-panel"><h2>'+esc(o.title)+' · '+esc(o.status)+'</h2><p>'+esc(o.contact_email)+'</p><p>Offered: '+esc(tags(o.types).join(", "))+'</p><p>Requested: '+esc(tags(o.requested).join(", "))+'</p><p class="community-copy">'+esc(o.terms)+'</p><p>'+esc(o.partners)+' · '+esc(o.available)+'</p>'+ (['pending','active','paused'].includes(o.status)?startForm(path)+hidden("id",o.id)+input("Decision note","reason","",1000)+(o.status==="pending"?'<button name="action" value="approve" class="button primary">Approve offer</button><button name="action" value="reject" class="button secondary">Reject</button>':'')+'<button name="action" value="close" class="button secondary">Close offer</button></form>':'')+'</section>').join(""));
 }
 
-type Ad={id:string;game_id:string;account_id:string;creative_url:string;message:string;billing_email:string;requested_start:string;status:string;reason:string;starts_at:string|null;ends_at:string|null;title:string;slug:string;artwork:string|null;official_url?:string|null;development_status?:string|null;payment_state?:string|null;payment_intent?:string|null;refunded_cents?:number;live_mode?:boolean};
+type Ad={id:string;game_id:string;account_id:string;creative_url:string;message:string;billing_email:string;requested_start:string;status:string;reason:string;starts_at:string|null;ends_at:string|null;title:string;slug:string;artwork:string|null;payment_state?:string|null;payment_intent?:string|null;refunded_cents?:number;live_mode?:boolean};
 const adSelect="SELECT r.*,g.title,g.slug,d.artwork FROM advertising_requests r JOIN games g ON g.id=r.game_id JOIN public_game_details d ON d.game_id=g.id";
 const adPaymentSelect="SELECT r.*,g.title,g.slug,d.artwork,p.state AS payment_state,p.payment_intent,p.refunded_cents,p.live_mode FROM advertising_requests r JOIN games g ON g.id=r.game_id JOIN public_game_details d ON d.game_id=g.id LEFT JOIN advertising_payments p ON p.request_id=r.id";
 const tomorrow=()=>new Date(Date.now()+86400000).toISOString().slice(0,10);
@@ -157,27 +157,18 @@ export async function advertisingAdmin(db:D1Database,request:Request,payments?:S
  return adminScreen("Advertising requests","ads",stats+(rows.map(r=>'<section class="card info-panel ad-campaign"><h2>'+esc(r.title)+' · '+esc(adStatus(r))+'</h2>'+cover(r.creative_url||r.artwork)+'<p>'+esc(r.message)+'</p><p>Billing: '+esc(r.billing_email)+' · €9 · requested '+esc(r.requested_start)+'</p><p>'+esc(r.starts_at??"")+' – '+esc(r.ends_at??"")+'</p>'+(managed?'<p>Payment: '+esc(paymentStatus(r))+(r.refunded_cents?' · Refunded €'+(r.refunded_cents/100).toFixed(2):"")+(r.status==="active"&&r.starts_at&&r.starts_at<=day()?' · '+daysRemaining(r)+' days remaining':"")+'</p>'+(r.payment_intent&&/^pi_[a-zA-Z0-9_]+$/.test(r.payment_intent)?'<p><a href="https://dashboard.stripe.com/'+(r.live_mode?'':'test/')+'payments/'+esc(r.payment_intent)+'" target="_blank" rel="noopener noreferrer">Open payment in Stripe / manage refunds ↗</a></p>':""):"")+(['pending','approved','active'].includes(r.status)?startForm(path)+hidden("id",r.id)+input("Decision note","reason","",1000)+(r.status==="pending"?(managed?input("Reserve start date","start",r.requested_start<tomorrow()?tomorrow():r.requested_start,10,"date",true):"")+'<button name="action" value="approve" class="button primary">Approve request</button><button name="action" value="reject" class="button secondary">Reject</button>':!managed&&r.status==="approved"?input("Start date","start",r.requested_start<day()?day():r.requested_start,10,"date")+checkbox("paid","yes","Payment confirmed; activate 30 days")+'<button name="action" value="activate" class="button primary">Activate paid promotion</button>':'')+(!managed||r.status!=="active"&&(!r.payment_state||r.payment_state==="expired")?'<button name="action" value="cancel" class="button secondary">Cancel request</button>':"")+'</form>':'')+'</section>').join("")||'<p>No advertising requests yet.</p>'));
 }
 async function activePromotionPool(db:D1Database){
- const ads=(await db.prepare(adSelect.replace("d.artwork FROM","d.artwork,d.official_url,d.development_status FROM")+" WHERE r.status='active' AND r.starts_at<=date('now') AND r.ends_at>date('now') AND "+visible+" ORDER BY r.id LIMIT 5").all<Ad>()).results;
+ const ads=(await db.prepare(adSelect+" WHERE r.status='active' AND r.starts_at<=date('now') AND r.ends_at>date('now') AND "+visible+" ORDER BY r.id LIMIT 5").all<Ad>()).results;
  const house=await homepageHousePromotions(db,false);
- const paid:Promotion[]=ads.map(r=>({slug:r.slug,title:r.title,artwork:r.creative_url||r.artwork,message:r.message,paid:true,officialUrl:r.official_url,developmentStatus:r.development_status}));
- const complimentary:Promotion[]=[house.propeloton,house.grepolis].flatMap(g=>g?[{slug:g.slug,title:g.title,artwork:g.artwork||g.logo,message:g.short_description||g.description.slice(0,200),paid:false,officialUrl:g.official_url,developmentStatus:g.development_status}]:[]);
+ const paid:Promotion[]=ads.map(r=>({slug:r.slug,title:r.title,artwork:r.creative_url||r.artwork,message:r.message,paid:true}));
+ const complimentary:Promotion[]=[house.propeloton,house.grepolis].flatMap(g=>g?[{slug:g.slug,title:g.title,artwork:g.artwork||g.logo,message:g.short_description||g.description.slice(0,200),paid:false}]:[]);
  return promotionPool(paid,complimentary);
 }
 const promotionHref=(p:Promotion)=>"/games/"+encodeURIComponent(p.slug);
 const promotionLabel=(p:Promotion)=>p.paid?"Paid promotion · Sponsored":"Complimentary promotion · Sponsored";
 const promotionImage=(p:Promotion)=>cover(p.artwork).replace('class="market-cover"','class="paid-ad-image"');
-function promotionPlayLink(p:Promotion){
- if(p.developmentStatus!=="Released"&&p.developmentStatus!=="Early Access")return "";
- try{
-  const url=new URL(p.officialUrl??"");
-  if(url.protocol!=="https:"||url.username||url.password)return "";
-  return '<a class="button primary" href="'+esc(url.href)+'" data-outbound-game="'+esc(p.slug)+'" rel="external">'+(p.developmentStatus==="Early Access"?"Play Early Access":"Play Now")+' ↗</a>';
- }catch{return "";}
-}
 function promotionBanner(p:Promotion,layout:"home"|"slim"|"side"){
  const href=promotionHref(p);
- if(layout==="home")return '<section class="home-promotions-band paid-ad-home" aria-label="Sponsored games"><div class="wrap"><div class="paid-home-banner-frame"><p class="paid-home-disclosure">'+promotionLabel(p)+'</p><article class="card paid-home-cover" data-sponsored-game="'+esc(p.slug)+'" aria-label="'+esc(p.title)+'">'+promotionImage(p)+'<div class="paid-home-actions"><a class="button secondary" href="'+href+'">View Game →</a>'+promotionPlayLink(p)+'</div></article></div></div></section>';
- return '<aside class="sponsored-area paid-ad paid-ad-'+layout+""+'" aria-label="Sponsored game"><article class="card paid-ad-card" data-sponsored-game="'+esc(p.slug)+'">'+promotionImage(p)+'<div class="paid-ad-copy"><p class="eyebrow">'+promotionLabel(p)+'</p><h2><a href="'+href+'">'+esc(p.title)+'</a></h2><p class="paid-ad-description">'+esc(p.message)+'</p><a class="button primary" href="'+href+'">Discover game →</a></div></article></aside>';
+ return '<aside class="sponsored-area paid-ad paid-ad-'+layout+(layout==="home"?" wrap":"")+'" aria-label="Sponsored game"><article class="card paid-ad-card" data-sponsored-game="'+esc(p.slug)+'">'+promotionImage(p)+'<div class="paid-ad-copy"><p class="eyebrow">'+promotionLabel(p)+'</p><h2><a href="'+href+'">'+esc(p.title)+'</a></h2><p class="paid-ad-description">'+esc(p.message)+'</p><a class="button primary" href="'+href+'">Discover game →</a></div></article></aside>';
 }
 function promotionPopup(p:Promotion){
  const href=promotionHref(p);

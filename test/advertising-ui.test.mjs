@@ -60,7 +60,7 @@ test("admin approval reserves dates; manual paid activation is refused in manage
  assert.equal((await advertisingAdmin(db,req(path,{id,action:"activate",start:date,paid:"yes"}),null)).status,409);
  assert.equal(db.calls.length,1);
 });
-const active={...game,creative_url:"",message:"Paid test campaign",slug:"owned-game",official_url:"https://example.com/play",development_status:"Released"};
+const active={...game,creative_url:"",message:"Paid test campaign",slug:"owned-game"};
 const complimentary=house.map(x=>({...x,description:x.message,short_description:x.message,logo:null}));
 const page=body=>new Response('<main id="main" tabindex="-1">'+body+'</main>',{headers:{"content-type":"text/html; charset=utf-8"}});
 test("homepage placements are below spotlight and distinct, sidebar pages wrap main content",async()=>{
@@ -77,18 +77,4 @@ test("homepage placements are below spotlight and distinct, sidebar pages wrap m
   assert.match(await res.text(),/<h1>Title<\/h1><aside[^>]*paid-ad-slim[\s\S]*Listings/);
   assert.equal(res.headers.get("cache-control"),"no-store");
  }
-});
-
-test("homepage rotating advertisement preserves opaque artwork and only game actions",async()=>{
- const db=fakeDb({ads:[active]});
- const result=await sponsored(page("<!-- BGR_HOME_SPONSOR_START -->OLD<!-- BGR_HOME_SPONSOR_END -->"),db,"/");
- const html=await result.text();
- const banner=html.match(/<section class="home-promotions-band paid-ad-home"[\s\S]*?<\/section>/)?.[0];
- assert.ok(banner);
- assert.match(banner,/class="paid-home-cover"/);
- assert.match(banner,/class="paid-ad-image"/);
- assert.match(banner,/View Game/);
- assert.match(banner,/href="https:\/\/example.com\/play"[^>]*>Play Now/);
- assert.doesNotMatch(banner,/paid-ad-copy|paid-ad-description|Paid test campaign|Discover game|<h2/);
- assert.match(banner,/Paid promotion · Sponsored/);
 });
