@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { resolve, relative, isAbsolute, extname, join } from "node:path";
 import { Readable } from "node:stream";
 import { createGateway } from "../netlify/functions/site.mjs";
+import { homepagePreview } from "./homepage-preview.mjs";
 import { demoSeedSql, demoPassword } from "./dev-local-seed.mjs";
 import { readLocalAdmin } from "./local-admin.mjs";
 import { startLocalMonitor } from "./local-monitor.mjs";
@@ -32,7 +33,7 @@ if(neonMode){
  console.log("Starting writable Neon DEVELOPMENT only. No Cloudflare, no real provider mail, no demo seed.");
  try{
   const {startNeonLocal}=await import("./neon-local-runtime.mjs");
-  runtime=await startNeonLocal({key,ownerEmail,ownerPassword,syntheticOrigin});
+  runtime=await startNeonLocal({key,ownerEmail,ownerPassword,syntheticOrigin,localOrigin});
  }catch(error){
   console.error("Neon local startup failed ("+String(error.code??error.name??"error").replace(/[^a-zA-Z0-9_-]/g,"")+")");
   process.exit(1);
@@ -106,8 +107,14 @@ async function handle(req){
   const url=new URL(req.url,origin);
   if(url.origin!==origin)return plain("Invalid request",400);
   if(!["GET","HEAD","POST"].includes(req.method))return plain("Method not allowed",405);
+  if(url.pathname==="/stripe-advertising-webhook"&&req.method==="POST"&&neonMode&&runtime.adWebhook){
+    const headers=new Headers();
+    for(const name of ["content-type","content-length","stripe-signature"])if(typeof req.headers[name]==="string")headers.set(name,req.headers[name]);
+    return runtime.adWebhook(new Request(url,{method:"POST",headers,body:Readable.toWeb(req),duplex:"half"}));
+  }
   if(req.method==="POST"&&req.headers.origin!==origin)return plain("Request blocked",403);
   if(url.pathname==="/__dev-mail"&&req.method==="GET")return inbox(origin);
+  if(url.pathname==="/__homepage-preview.css"&&["GET","HEAD"].includes(req.method))return new Response(await readFile(new URL("./homepage-preview.css",import.meta.url)),{headers:{"content-type":"text/css; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff"}});
   if(url.pathname.startsWith("/__")||url.pathname.startsWith("/internal/"))return plain("Not found",404);
   if(req.method==="GET"||req.method==="HEAD"){
     const asset=await staticFile(url.pathname);
@@ -121,6 +128,11 @@ async function handle(req){
   const target=new URL(syntheticOrigin);target.pathname=url.pathname;target.search=url.search;
   const request=new Request(target,{method:req.method,headers,...(req.method==="POST"?{body:Readable.toWeb(req),duplex:"half"}:{})});
   const response=await gateway(request,{ip:neonMode?req.socket.remoteAddress:undefined});
+  if(req.method==="GET"&&url.pathname==="/"&&url.searchParams.get("homepage-preview")==="1"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")){
+    const html=homepagePreview(await response.text());
+    const h=new Headers(response.headers);h.delete("content-length");h.set("cache-control","no-store");
+    return new Response(html,{status:response.status,headers:h});
+  }
   if(req.method==="GET"&&url.pathname==="/review-admin"&&url.searchParams.get("section")==="monitoring"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")){
     const html=await response.text();
     const h=new Headers(response.headers);h.delete("content-length");

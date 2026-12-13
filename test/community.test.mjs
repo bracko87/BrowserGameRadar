@@ -45,11 +45,10 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const home=await text(get("/"));
  assert.doesNotMatch(home,/hero-activity|Visitors today|Total votes|Votes today/);
  assert.doesNotMatch(home,/id="featured"|Featured Games|data-carousel/);
- assert.match(home,/Sponsored game placement/);
- assert.match(home,/class="house-promotion sponsor-art-box" data-promotion="propeloton-manager"/);
- assert.match(home,/class="sponsor-background"/);
- assert.match(home,/<div class="full-promotion-banner">[\s\S]*?View Game/);
- assert.doesNotMatch(home.match(/<div class="full-promotion-banner">[\s\S]*?<\/div><\/div><\/div>/)?.[0]??"",/<h3>|class="eyebrow"/);
+ assert.match(home,/id="rankings"[\s\S]*paid-ad-home/);
+ assert.match(home,/data-sponsored-game="(?:propeloton-manager|grepolis)"/);
+ assert.match(home,/Complimentary promotion · Sponsored/);
+ assert.match(home,/data-sponsored-dialog/);
  assert.match(await text(get("/advertise")),/Current complimentary promotions[\s\S]*ProPeloton Manager/);
  assert.match(home,/<dl class="hero-stats"><div><dt>Listed games<\/dt>/);
  assert.match(home.match(/<section id="game-of-the-day">[\s\S]*?<\/section>/)?.[0]??"",/<div class="actions">[\s\S]*?Play Now[\s\S]*?View Game[\s\S]*?data-inline-vote[\s\S]*?name="game" value="tennis-legacy-rise-to-glory"/);
@@ -99,6 +98,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(daily,/2 points/);
  assert.match(daily,/15 games per page/);
  assert.match(await text(get("/rankings?period=all-time")),/844 points/);
+ assert.match(await text(get("/vote/tennis-legacy-rise-to-glory")),/title="844 player votes \+ 0 random platform points">844 points/);
  await pilot.withDatabase(async db=>{
   await db.prepare("INSERT INTO platform_point_runs(award_day) VALUES(date('now')) ON CONFLICT DO NOTHING").run();
   await db.prepare("DELETE FROM platform_point_daily WHERE award_day=date('now')").run();
@@ -111,6 +111,11 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  }
  assert.match(await text(get("/rankings?period=all-time")),/847 points/);
  assert.match(await text(get("/")),/847 points/);
+ for(const cookie of ["",developer,reader]){
+  const votePage=await text(get("/vote/tennis-legacy-rise-to-glory",cookie));
+  assert.match(votePage,/title="844 player votes \+ 3 random platform points">847 points/);
+ }
+ assert.match(await text(get("/vote/airlinerra")),/title="1005 player votes \+ 4 random platform points">1,009 points/);
  assert.match(await text(get("/games/tennis-legacy-rise-to-glory")),/Ranking score<\/dt><dd><strong>847<\/strong>/);
  await pilot.withDatabase(async db=>{await db.prepare("DELETE FROM platform_point_daily WHERE award_day=date('now')").run();await db.prepare("DELETE FROM platform_point_runs WHERE award_day=date('now')").run();});
 
@@ -265,6 +270,32 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(fullArticle,/class="news-detail-card"/);
  assert.match(fullArticle,/href="\/games\/community-test-game">View game:/);
  assert.equal((await get("/news?article=not-found")).status,404);
+ // General news is an administrator capability, not a member role or client-supplied flag.
+ const platformForm={game:"__platform__",title:"Platform partnership fixture",body:"Independent platform announcement.",image_url:"https://example.com/cover.png",source_url:"https://example.com/"};
+ assert.doesNotMatch(await text(get("/news/submit",developer)),/No game – Platform news/);
+ assert.equal((await post("/news/submit",platformForm,developer)).status,403);
+ assert.equal((await post("/news/submit",platformForm)).status,401);
+ assert.match(await text(get("/news/submit",admin)),/No game – Platform news/);
+ assert.match(await text(get("/news/submit",admin+"; "+developer)),/No game – Platform news/);
+ assert.equal((await post("/news/submit",platformForm,admin,"https://other.invalid")).status,403);
+ const platformPublished=await post("/news/submit",platformForm,admin);
+ assert.equal(platformPublished.status,303,await platformPublished.text());
+ const platformPath=platformPublished.headers.get("location");
+ assert.match(platformPath,/^\/news\?article=[a-f0-9-]{36}$/);
+ for(const path of ["/","/news",platformPath])assert.match(await text(get(path)),/Platform partnership fixture/);
+ const platformArticle=await text(get(platformPath));
+ assert.match(platformArticle,/Browser Game Radar · Platform news/);
+ assert.doesNotMatch(platformArticle,/View game:/);
+ assert.doesNotMatch(await text(get(profile)),/Platform partnership fixture/);
+ assert.match(await text(get("/news/submit?platform=1",admin)),/Platform partnership fixture/);
+ const platformId=platformPath.split("=")[1];
+ assert.equal((await post("/news/submit",{...platformForm,platform_id:platformId,title:"Edited partnership fixture"},developer)).status,403);
+ assert.equal((await post("/news/submit",{...platformForm,platform_id:platformId,title:"Edited partnership fixture"},admin)).status,303);
+ assert.match(await text(get(platformPath)),/Edited partnership fixture/);
+ await pilot.withDatabase(async db=>{
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM platform_news").first()).n,1);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM game_activity WHERE news_id=?").bind(platformId).first()).n,0);
+ });
  const communityNews={game:"community-test-game",title:"Pending community report",body:"A player report for moderation."};
  assert.equal((await post("/news/submit",communityNews)).status,401);
  assert.equal((await post("/news/submit",{...communityNews,article_type:"official"},reader)).status,403);
@@ -339,7 +370,8 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.equal((await post("/review-admin?section=ads",{id:adId,action:"approve"},admin)).status,303);
  assert.equal((await post("/review-admin?section=ads",{id:adId,action:"activate",start:startDate},admin)).status,400);
  assert.equal((await post("/review-admin?section=ads",{id:adId,action:"activate",start:startDate,paid:"yes"},admin)).status,303);
- for(const path of ["/","/games","/rankings","/news"])assert.match(await text(get(path)),/Sponsored test placement/);
+ for(const path of ["/","/games","/rankings","/news"])assert.match(await text(get(path)),/data-sponsored-game="(?:community-test-game|propeloton-manager|grepolis)"/);
+ assert.match(await text(get("/advertise/request",developer)),/Active/);
  assert.equal((await post("/review-admin?section=ads",{id:adId,action:"cancel"},admin)).status,303);
  assert.doesNotMatch(await text(get("/")),/Sponsored test placement/);
  // Administrator may edit any published catalogue listing, not only a submission.

@@ -9,6 +9,7 @@ export default async function(_request,context){
   const db=createPostgresDatabase(productionNeonPool(process.env),{translateSql:postgresApplicationSql});
   await awardPlatformPoints(db,now);
   await db.prepare("DELETE FROM guest_vote_daily_keys WHERE vote_day<date('now')").run();
+  await db.prepare("SELECT bgr_ad_expire_unpaid() AS expired").first();
  }});
 }
 export const config={schedule:"5 0 * * *"};

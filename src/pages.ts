@@ -253,6 +253,7 @@ export function homepage(categories: Category[], games: Awaited<ReturnType<typeo
         </section>
       </div>
       </div>
+      <!-- BGR_HOME_SPONSOR_START --><!-- BGR_HOME_SPONSOR_END -->
       <section id="categories">
         <div class="wrap">
         <div class="section-head"><h2>Browse by Category</h2></div>

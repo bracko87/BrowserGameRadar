@@ -205,6 +205,19 @@ export async function homepageHousePromotions(db:D1Database,preview:boolean){
 
 export type RankedGame = Game & { total_votes: number; platform_points: number; ranking_score: number; ranking_month?: string };
 
+// One public score definition for the homepage, rankings, game profiles and vote pages.
+const allTimeVotesSql="SELECT game_id,total_votes FROM game_vote_totals WHERE demo_only=?1";
+const platformScoreSql=(dateFilter:string)=>"SELECT game_id,sum(points) AS platform_points FROM platform_point_daily WHERE "+dateFilter+" GROUP BY game_id";
+const combinedScoreCtes=(votes:string,points:string)=>`WITH votes AS (${votes}), points AS (${points}),
+       parts AS (SELECT game_id,total_votes,0 AS platform_points FROM votes UNION ALL SELECT game_id,0,platform_points FROM points),
+       scores AS (SELECT game_id,sum(total_votes) AS total_votes,sum(platform_points) AS platform_points,
+       sum(total_votes+platform_points) AS ranking_score FROM parts GROUP BY game_id)`;
+export type GameRankingScore={total_votes:number;platform_points:number;ranking_score:number};
+export async function gameRankingScore(db:D1Database,gameId:string,demoVotes=false):Promise<GameRankingScore>{
+ const source=combinedScoreCtes(allTimeVotesSql,platformScoreSql("award_day<=date('now')"));
+ return await db.prepare(source+" SELECT total_votes,platform_points,ranking_score FROM scores WHERE game_id=?2").bind(demoVotes?1:0,gameId).first<GameRankingScore>()??{total_votes:0,platform_points:0,ranking_score:0};
+}
+
 // Demo totals are never selected by production callers. Only the local test entry opts in.
 export async function rankedGames(db: D1Database, preview: boolean, demoVotes = false, limit = 5, offset = 0, period = "all-time", category = "") {
   const rows = gameRows(preview).replace("SELECT g.id", "SELECT v.total_votes, v.platform_points, v.ranking_score, g.id");
@@ -217,9 +230,9 @@ export async function rankedGames(db: D1Database, preview: boolean, demoVotes = 
   const timeFilter=Object.hasOwn(dates,period)?dates[period]:"vote_day<=date('now')";
   const counted = Object.hasOwn(dates,period)
     ? "SELECT game_id,count(*) AS total_votes FROM game_vote_events WHERE demo_only=?1 AND "+timeFilter+" GROUP BY game_id"
-    : "SELECT game_id,total_votes FROM game_vote_totals WHERE demo_only=?1";
+    : allTimeVotesSql;
   // Keep the two ledgers independent. Only the displayed score combines them.
-  const points="SELECT game_id,sum(points) AS platform_points FROM platform_point_daily WHERE "+timeFilter.replaceAll("vote_day","award_day")+" GROUP BY game_id";
+  const points=platformScoreSql(timeFilter.replaceAll("vote_day","award_day"));
   const eligibleRanking=preview||demoVotes?"":" AND d.development_status='Released' AND d.website_verification_status='verified'";
   const categoryFilter=" AND (?2='' OR EXISTS(SELECT 1 FROM game_categories gc JOIN categories c ON c.id=gc.category_id WHERE gc.game_id=g.id AND c.slug=?2))";
   const source = period==="winners"
@@ -236,10 +249,7 @@ export async function rankedGames(db: D1Database, preview: boolean, demoVotes = 
        ${rows.replace("SELECT v.total_votes","SELECT v.vote_month AS ranking_month,v.total_votes")} JOIN winners v ON v.game_id=g.id
        WHERE ${visible(preview)}${eligibleRanking} AND v.place=1${categoryFilter}
        ORDER BY v.vote_month DESC LIMIT ?3 OFFSET ?4`
-    : `WITH votes AS (${counted}), points AS (${points}),
-       parts AS (SELECT game_id,total_votes,0 AS platform_points FROM votes UNION ALL SELECT game_id,0,platform_points FROM points),
-       scores AS (SELECT game_id,sum(total_votes) AS total_votes,sum(platform_points) AS platform_points,
-       sum(total_votes+platform_points) AS ranking_score FROM parts GROUP BY game_id)
+    : `${combinedScoreCtes(counted,points)}
        ${rows} JOIN scores v ON v.game_id=g.id
        WHERE ${visible(preview)}${eligibleRanking} AND v.ranking_score>0${categoryFilter}
        ORDER BY v.ranking_score DESC,v.total_votes DESC,lower(g.title),g.slug LIMIT ?3 OFFSET ?4`;

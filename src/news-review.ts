@@ -7,20 +7,54 @@ import { esc, now, uuid, screen, fail, input, area, hidden, button, startForm, s
 type Review={id:string;article_id:string;game_id:string;account_id:string;title:string;body:string;image_url:string;source_url:string;article_type:string;status:string;reason:string;created_at:string;game_title:string;slug:string;email:string;notice_sent:number};
 const rowSelect="SELECT r.*,g.title AS game_title,g.slug,a.email FROM news_review r JOIN games g ON g.id=r.game_id JOIN accounts a ON a.id=r.account_id";
 const weekStart="date('now','-'||((CAST(strftime('%w','now') AS INTEGER)+6)%7)||' days')";
-export async function newsMember(request:Request,db:D1Database,a:HostedAccount,ownerOnly=false){
+const platformOption="__platform__";
+type PlatformNews={id:string;title:string;body:string;image_url:string;source_url:string;published_at:string;updated_at:string};
+// This route is reachable only via the gateway's verified administrator session.
+export async function platformNewsMember(request:Request,db:D1Database,administrator:boolean,form?:URLSearchParams){
+ if(!administrator)return fail("Administrator login required.",403);
+ if(request.method!=="GET"&&request.method!=="POST")return fail("Method not allowed.",405);
+ const u=new URL(request.url),path="/news/submit";
+ if(request.method==="POST"){
+  if(request.headers.get("origin")!==u.origin)return fail("Request blocked.",403);
+  const f=form??await readForm(request);
+  if(field(f,"game",80)!==platformOption||field(f,"id",36,false))return fail("Choose No game – Platform news for an independent article.");
+  const edit=field(f,"platform_id",36,false);
+  const title=field(f,"title",120),body=field(f,"body",5000),image=safeHttps(field(f,"image_url",1000,false)),source=safeHttps(field(f,"source_url",1000,false)),stamp=now();
+  const id=edit||crypto.randomUUID();
+  if(edit){
+   if(!uuid.test(edit))return fail("Article not found.",404);
+   const result=await db.prepare("UPDATE platform_news SET title=?,body=?,image_url=?,source_url=?,updated_at=? WHERE id=?").bind(title,body,image,source,stamp,id).run();
+   if(!result.meta.changes)return fail("Article not found.",404);
+  }else{
+   await db.prepare("INSERT INTO platform_news(id,title,body,image_url,source_url,published_at,updated_at) VALUES (?,?,?,?,?,?,?)").bind(id,title,body,image,source,stamp,stamp).run();
+  }
+  return go("/news?article="+encodeURIComponent(id));
+ }
+ const edit=u.searchParams.get("platform_edit")??"";
+ const old=edit&&uuid.test(edit)?await db.prepare("SELECT * FROM platform_news WHERE id=?").bind(edit).first<PlatformNews>():null;
+ if(edit&&!old)return fail("Article not found.",404);
+ const published=(await db.prepare("SELECT * FROM platform_news ORDER BY published_at DESC,id LIMIT 50").all<PlatformNews>()).results;
+ return screen("Submit game news",'<p>Administrator: publish platform announcements, partnerships and general news without associating a game. These articles are published directly.</p>'+startForm(path)+hidden("platform_id",old?.id??"")+'<label>Game<select name="game" required><option value="'+platformOption+'" selected>No game – Platform news</option></select></label>'+input("Headline","title",old?.title??"",120,"text",true)+area("Article","body",old?.body??"")+input("Image URL (optional)","image_url",old?.image_url??"",1000,"url")+input("Source URL (optional)","source_url",old?.source_url??"",1000,"url")+'<p>Type: Platform news</p>'+button(old?"Save published article":"Publish platform news")+'</form><h2>Published platform news</h2>'+published.map(r=>'<p><a href="/news?article='+esc(r.id)+'">'+esc(r.title)+'</a> · <a href="/news/submit?platform_edit='+esc(r.id)+'">Edit article</a></p>').join("")+'<p><a href="/review-admin?section=news">News moderation</a></p>');
+}
+export async function newsMember(request:Request,db:D1Database,a:HostedAccount,ownerOnly=false,administrator=false){
  const u=new URL(request.url),slug=u.searchParams.get("game")??"",id=u.searchParams.get("edit")??"";
  const action=ownerOnly?"/developer/news?game="+encodeURIComponent(slug):"/news/submit";
  if(ownerOnly)try{await selectedGame(db,a,slug,true);}catch{return fail("You do not manage this game.",403);}
  if(request.method==="GET"){
+  if(!ownerOnly&&administrator&&(u.searchParams.has("platform_edit")||u.searchParams.get("platform")==="1"))return platformNewsMember(request,db,administrator);
   const old=id&&uuid.test(id)?await db.prepare("SELECT n.*,g.slug FROM game_news n JOIN games g ON g.id=n.game_id WHERE n.id=? AND n.account_id=?").bind(id,a.id).first<Review>():null;
   if(id&&!old)return fail("Article not found.",404);
   if(old)try{await selectedGame(db,a,old.slug,true);}catch{return fail("You do not manage this game.",403);}
   const rows=(await db.prepare(rowSelect+" WHERE r.account_id=? ORDER BY r.created_at DESC LIMIT 50").bind(a.id).all<Review>()).results;
   const published=(await db.prepare("SELECT n.id,n.title,g.slug FROM game_news n JOIN games g ON g.id=n.game_id WHERE n.account_id=? ORDER BY n.published_at DESC LIMIT 50").bind(a.id).all<{id:string;title:string;slug:string}>()).results;
   const limits=await db.prepare("SELECT game_week,account_week FROM news_limits WHERE id=1").first<{game_week:number;account_week:number}>();
-  return screen("Submit game news",(u.searchParams.get("submitted")==="1"?'<p role="status">News submitted successfully. Awaiting administrator approval.</p>':'')+'<p>You can submit news only for games you manage. Every article and revision requires administrator approval. Limits: '+(limits?.game_week??2)+' per game and '+(limits?.account_week??5)+' per account per week (UTC).</p>'+startForm(action)+hidden("id",old?.id??"")+(ownerOnly?hidden("game",slug):await selectGames(db,a,true,old?.slug??slug))+input("Headline","title",old?.title??"",120,"text",true)+area("Article","body",old?.body??"")+input("Image URL (optional)","image_url",old?.image_url??"",1000,"url")+input("Source URL (optional)","source_url",old?.source_url??"",1000,"url")+'<label>Type<select name="article_type"><option value="community">Community news</option><option value="official"'+(!old||old.article_type==="official"?' selected':'')+'>Official developer update (owners only)</option></select></label>'+button("Submit for review")+'</form><h2>My submissions</h2>'+rows.map(r=>'<section class="card info-panel"><strong>'+esc(r.title)+'</strong><p>'+esc(r.status)+' · '+esc(r.game_title)+'</p><p>'+esc(r.reason)+'</p>'+(r.status==="pending"?startForm(action)+hidden("withdraw",r.id)+button("Withdraw pending submission")+'</form>':'')+'</section>').join("")+'<h2>My published articles</h2>'+published.map(r=>'<p>'+esc(r.title)+' · <a href="/news/submit?edit='+r.id+'">Submit revision</a></p>').join(""));
+  const gameSelect=ownerOnly?hidden("game",slug):await selectGames(db,a,true,old?.slug??slug);
+  const allowPlatform=administrator&&!ownerOnly&&!old;
+  const selector=allowPlatform?gameSelect.replace('<option value="">Select a game</option>','<option value="">Select a game</option><option value="'+platformOption+'">No game – Platform news</option>'):gameSelect;
+  return screen("Submit game news",(u.searchParams.get("submitted")==="1"?'<p role="status">News submitted successfully. Awaiting administrator approval.</p>':'')+(allowPlatform?'<p>Administrator: choose No game – Platform news for direct publication. <a href="/news/submit?platform=1">Manage platform news</a>.</p>':'')+'<p>Game-specific news is limited to games you manage and requires administrator approval. Limits: '+(limits?.game_week??2)+' per game and '+(limits?.account_week??5)+' per account per week (UTC).</p>'+startForm(action)+hidden("id",old?.id??"")+selector+input("Headline","title",old?.title??"",120,"text",true)+area("Article","body",old?.body??"")+input("Image URL (optional)","image_url",old?.image_url??"",1000,"url")+input("Source URL (optional)","source_url",old?.source_url??"",1000,"url")+'<label>Type<select name="article_type"><option value="community">Community news</option><option value="official"'+(!old||old.article_type==="official"?' selected':'')+'>Official developer update (owners only)</option></select></label>'+button(allowPlatform?"Submit for review / publish platform news":"Submit for review")+'</form><h2>My submissions</h2>'+rows.map(r=>'<section class="card info-panel"><strong>'+esc(r.title)+'</strong><p>'+esc(r.status)+' · '+esc(r.game_title)+'</p><p>'+esc(r.reason)+'</p>'+(r.status==="pending"?startForm(action)+hidden("withdraw",r.id)+button("Withdraw pending submission")+'</form>':'')+'</section>').join("")+'<h2>My published articles</h2>'+published.map(r=>'<p>'+esc(r.title)+' · <a href="/news/submit?edit='+r.id+'">Submit revision</a></p>').join(""));
  }
  const f=await readForm(request),withdraw=f.get("withdraw");
+ if(!ownerOnly&&f.get("game")===platformOption)return platformNewsMember(request,db,administrator,f);
  if(withdraw){await db.prepare("UPDATE news_review SET status='withdrawn',decided_at=? WHERE id=? AND account_id=? AND status='pending'").bind(now(),withdraw,a.id).run();return go(action);}
  const selectedSlug=ownerOnly?slug:field(f,"game",80);
  let game;try{game=await selectedGame(db,a,selectedSlug,true);}catch{return fail("You may submit news only for games you manage.",403);}
@@ -56,5 +90,5 @@ export async function newsAdmin(request:Request,db:D1Database,config?:GuestConfi
  }
  const limits=await db.prepare("SELECT game_week,account_week FROM news_limits WHERE id=1").first<{game_week:number;account_week:number}>();
  const rows=(await db.prepare(rowSelect+" ORDER BY CASE WHEN r.status='pending' THEN 0 ELSE 1 END,r.created_at DESC LIMIT 100").all<Review>()).results;
- return adminScreen("News moderation","news",startForm(path)+hidden("action","limits")+input("Per game / week","game_week",String(limits?.game_week??2),2,"number",true)+input("Per account / week","account_week",String(limits?.account_week??5),2,"number",true)+button("Save limits")+'</form>'+rows.map(r=>'<section class="card info-panel"><h2>'+esc(r.game_title)+' · '+esc(r.status)+'</h2><p>'+esc(r.article_type)+' · '+esc(r.email)+'</p>'+(r.image_url?'<img class="market-cover" src="'+esc(r.image_url)+'" alt="" referrerpolicy="no-referrer">':'')+(r.source_url?'<p><a href="'+esc(r.source_url)+'" rel="noopener noreferrer">Source</a></p>':'')+(r.status==="pending"?startForm(path)+hidden("id",r.id)+input("Headline","title",r.title,120,"text",true)+area("Article","body",r.body)+input("Decision note / rejection reason","reason","",1000)+'<button class="button primary" name="action" value="approve">Approve and publish</button><button class="button secondary" name="action" value="reject">Reject</button></form>':'<h3>'+esc(r.title)+'</h3><p>'+esc(r.body)+'</p><p>'+esc(r.reason)+'</p>')+'</section>').join(""));
+ return adminScreen("News moderation","news",'<p><a class="button primary" href="/news/submit?platform=1">Publish / manage platform news (no game)</a></p>'+startForm(path)+hidden("action","limits")+input("Per game / week","game_week",String(limits?.game_week??2),2,"number",true)+input("Per account / week","account_week",String(limits?.account_week??5),2,"number",true)+button("Save limits")+'</form>'+rows.map(r=>'<section class="card info-panel"><h2>'+esc(r.game_title)+' · '+esc(r.status)+'</h2><p>'+esc(r.article_type)+' · '+esc(r.email)+'</p>'+(r.image_url?'<img class="market-cover" src="'+esc(r.image_url)+'" alt="" referrerpolicy="no-referrer">':'')+(r.source_url?'<p><a href="'+esc(r.source_url)+'" rel="noopener noreferrer">Source</a></p>':'')+(r.status==="pending"?startForm(path)+hidden("id",r.id)+input("Headline","title",r.title,120,"text",true)+area("Article","body",r.body)+input("Decision note / rejection reason","reason","",1000)+'<button class="button primary" name="action" value="approve">Approve and publish</button><button class="button secondary" name="action" value="reject">Reject</button></form>':'<h3>'+esc(r.title)+'</h3><p>'+esc(r.body)+'</p><p>'+esc(r.reason)+'</p>')+'</section>').join(""));
 }

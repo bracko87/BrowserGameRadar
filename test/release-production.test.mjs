@@ -20,16 +20,16 @@ test("release verification requires health and both exact commit identifiers",()
 });
 
 import {assertHostedProduction,verifyHostedTarget} from "../scripts/netlify-build-guard.mjs";
-const env={NETLIFY:"true",CONTEXT:"production",COMMIT_REF:"a".repeat(40),BGR_NEON_CUTOVER:"approved",BGR_PUBLIC_INTAKE:"enabled",BGR_ACCOUNTS_LIVE:"enabled",BGR_GUEST_VOTING:"enabled",BGR_NEON_DAILY_POINTS:"enabled",BGR_NEON_DATABASE_URL:"postgresql://test:synthetic@ep-square-hall-bhib0clw.c-10.eu-central-1.aws.neon.tech/neondb"};
+const env={NETLIFY:"true",CONTEXT:"production",COMMIT_REF:"a".repeat(40),BGR_MANUAL_RELEASE_COMMIT:"a".repeat(40),BGR_NEON_CUTOVER:"approved",BGR_PUBLIC_INTAKE:"enabled",BGR_ACCOUNTS_LIVE:"enabled",BGR_GUEST_VOTING:"enabled",BGR_NEON_DAILY_POINTS:"enabled",BGR_NEON_DATABASE_URL:"postgresql://test:synthetic@ep-square-hall-bhib0clw.c-10.eu-central-1.aws.neon.tech/neondb"};
 test("hosted production requires explicit approval, exact commit and production endpoint",()=>{
  assert.equal(assertHostedProduction(env).host,"ep-square-hall-bhib0clw.c-10.eu-central-1.aws.neon.tech");
- for(const bad of [{BGR_NEON_CUTOVER:""},{COMMIT_REF:"bad"},{BGR_GUEST_VOTING:""},{BGR_NEON_DATABASE_URL:env.BGR_NEON_DATABASE_URL.replace("ep-square-hall-bhib0clw","ep-flat-cake-bh4l03wk")}])assert.throws(()=>assertHostedProduction({...env,...bad}));
+ for(const bad of [{BGR_MANUAL_RELEASE_COMMIT:""},{BGR_MANUAL_RELEASE_COMMIT:"b".repeat(40)},{BGR_NEON_CUTOVER:""},{COMMIT_REF:"bad"},{BGR_GUEST_VOTING:""},{BGR_NEON_DATABASE_URL:env.BGR_NEON_DATABASE_URL.replace("ep-square-hall-bhib0clw","ep-flat-cake-bh4l03wk")}])assert.throws(()=>assertHostedProduction({...env,...bad}));
  assert.equal(assertHostedProduction({}),null);
  assert.equal(assertHostedProduction({...env,CONTEXT:"deploy-preview"}),null);
 });
 test("hosted readiness check uses read-only transaction and rejects incomplete database",async()=>{
- const good={tables:46,triggers:14,games:true,details:true,guests:true,keys:true,totals:true,events:true,ballot:true};
- for(const [row,ok] of [[good,true],[{...good,guests:false},false],[{...good,games:false},false]]){
+ const good={tables:49,triggers:14,games:true,details:true,guests:true,keys:true,totals:true,events:true,ballot:true,adpayments:true,adevents:true,adexpiry:true,platformnews:true,accountballot:true};
+ for(const [row,ok] of [[good,true],[{...good,guests:false},false],[{...good,games:false},false],[{...good,platformnews:false},false],[{...good,accountballot:false},false],[{...good,tables:48},false]]){
   const calls=[];const client={query:async(sql)=>{calls.push(sql);return {rows:[row]};}};
   if(ok)await verifyHostedTarget(client);else await assert.rejects(verifyHostedTarget(client),/incomplete/);
   assert.equal(calls[0],"BEGIN READ ONLY");

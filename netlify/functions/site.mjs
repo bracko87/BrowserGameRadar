@@ -30,7 +30,7 @@ function secure(response){
 }
 const message=(text,status)=>new Response(text,{status,headers:{"Content-Type":"text/plain; charset=utf-8"}});
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{Location:path,...(cookie?{"Set-Cookie":cookie}:{})}});
-const nextPath=value=>value==="/submit"?"/submit":"/review-admin";
+const nextPath=value=>value==="/submit"?"/submit":value==="/news/submit"?"/news/submit":"/review-admin";
 const userCookie="__Host-bgr-user";
 const userPost=new Set(["/auth/google/start","/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/review","/game/vote","/game/guest-vote","/game/visit","/privacy/analytics","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request"]);
 const cookie=(value,age)=>COOKIE+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+age;
@@ -252,12 +252,16 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
  };
 }
 // Production serves only the canonical hostname, even if an old staging variable remains.
-const productionEnv={...process.env,BGR_PREVIEW_ORIGIN:undefined,BGR_RELEASE_COMMIT:buildRelease||process.env.BGR_RELEASE_COMMIT};
+const productionEnv={...process.env,BGR_PREVIEW_ORIGIN:undefined,BGR_AD_RETURN_ORIGIN:undefined,BGR_RELEASE_COMMIT:buildRelease||process.env.BGR_RELEASE_COMMIT};
 // No HTTP fallback to the old Cloudflare backend. The old origin is just an
 // internal routing identity. Until the explicit cutover, fail closed.
-export default createGateway(productionEnv,async(input,init)=>{
+const productionGateway=createGateway(productionEnv,async(input,init)=>{
  if(productionEnv.BGR_NEON_CUTOVER!=="approved")return message("Neon production cutover is not enabled.",503);
  const {productionNeonUpstream}=await import("../../server/netlify-neon.mjs");
  return productionNeonUpstream(productionEnv)(input,init);
 });
+export default function(request,context){
+ if(new URL(request.url).pathname==="/advertise/request"&&request.method==="POST"&&productionEnv.BGR_AD_STRIPE_MODE==="live"&&context?.deploy?.published!==true)return secure(message("Advertising payments require the published deployment.",503));
+ return productionGateway(request,context);
+}
 export const config={path:"/*",preferStatic:true};
