@@ -65,8 +65,8 @@ const complimentary=house.map(x=>({...x,description:x.message,short_description:
 const page=body=>new Response('<main id="main" tabindex="-1">'+body+'</main>',{headers:{"content-type":"text/html; charset=utf-8"}});
 test("homepage placements are below spotlight and distinct, sidebar pages wrap main content",async()=>{
  const db=fakeDb({ads:[active],houses:complimentary});
- const homepage=await sponsored(page('<section class="hero">Hero</section><section id="game-of-the-day">Day</section><section id="rankings">Top</section><!-- BGR_HOME_SPONSOR_START -->OLD<!-- BGR_HOME_SPONSOR_END --><section id="categories">Categories</section>'),db,"/");
- const html=await homepage.text();assert.match(html,/id="rankings"[\s\S]*paid-ad-home[\s\S]*id="categories"/);assert.doesNotMatch(html,/OLD/);
+ const homepage=await sponsored(page('<section class="hero">Hero</section><section id="game-of-the-day">Day</section><section id="rankings">Top</section><!-- BGR_HOME_SPONSOR_START --><!-- BGR_HOME_SPONSOR_END --><section id="categories">Categories</section><section id="recent">Recent</section><section id="coming-soon">Upcoming</section><section class="home-promotions-band">Original two promotional covers</section><section id="news">News</section>'),db,"/");
+ const html=await homepage.text();assert.match(html,/id="rankings"[\s\S]*paid-ad-home[\s\S]*id="categories"/);assert.match(html,/id="categories"[\s\S]*id="recent"[\s\S]*id="coming-soon"[\s\S]*class="home-promotions-band">Original two promotional covers[\s\S]*id="news"/);assert.equal((html.match(/Original two promotional covers/g)||[]).length,1);
  const banner=html.match(/data-sponsored-game="([^"]+)"/)[1],popup=html.match(/data-sponsored-dialog data-sponsored-game="([^"]+)"/)[1];assert.notEqual(banner,popup);
  for(const path of ["/news","/cross-promotion"]){
   const res=await sponsored(page('<div class="wrap interior"><h1>Title</h1><section>Editorial content</section></div>'),db,path);
@@ -77,4 +77,17 @@ test("homepage placements are below spotlight and distinct, sidebar pages wrap m
   assert.match(await res.text(),/<h1>Title<\/h1><aside[^>]*paid-ad-slim[\s\S]*Listings/);
   assert.equal(res.headers.get("cache-control"),"no-store");
  }
+});
+
+// The production homepage is the design baseline; the new advertising slot is additive.
+test("published homepage section order and original cover strip remain intact",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const source=await readFile(new URL("../src/pages.ts",import.meta.url),"utf8");
+ const home=source.slice(source.indexOf("export function homepage("),source.indexOf("export function directory("));
+ const order=['class="hero"','id="game-of-the-day"','id="rankings"','BGR_HOME_SPONSOR_START','BGR_HOME_SPONSOR_END','id="categories"','id="recent"','id="coming-soon"','class="home-promotions-band"','id="news"'];
+ let last=-1;for(const marker of order){const index=home.indexOf(marker);assert.ok(index>last,marker+" in published order");last=index;}
+ assert.match(home,/housePromotionCard\(games\.premiumPromotion,"premium",true\)/);
+ assert.match(home,/housePromotionCard\(games\.housePromotion,"sponsored",true\)/);
+ const css=await readFile(new URL("../public/styles.css",import.meta.url),"utf8");
+ assert.doesNotMatch(css,/\.home-discovery-band\{background:#fff\}/);
 });
