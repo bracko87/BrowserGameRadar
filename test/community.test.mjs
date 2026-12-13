@@ -264,6 +264,32 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(fullArticle,/class="news-detail-card"/);
  assert.match(fullArticle,/href="\/games\/community-test-game">View game:/);
  assert.equal((await get("/news?article=not-found")).status,404);
+ // General news is an administrator capability, not a member role or client-supplied flag.
+ const platformForm={game:"__platform__",title:"Platform partnership fixture",body:"Independent platform announcement.",image_url:"https://example.com/cover.png",source_url:"https://example.com/"};
+ assert.doesNotMatch(await text(get("/news/submit",developer)),/No game – Platform news/);
+ assert.equal((await post("/news/submit",platformForm,developer)).status,403);
+ assert.equal((await post("/news/submit",platformForm)).status,401);
+ assert.match(await text(get("/news/submit",admin)),/No game – Platform news/);
+ assert.match(await text(get("/news/submit",admin+"; "+developer)),/No game – Platform news/);
+ assert.equal((await post("/news/submit",platformForm,admin,"https://other.invalid")).status,403);
+ const platformPublished=await post("/news/submit",platformForm,admin);
+ assert.equal(platformPublished.status,303,await platformPublished.text());
+ const platformPath=platformPublished.headers.get("location");
+ assert.match(platformPath,/^\/news\?article=[a-f0-9-]{36}$/);
+ for(const path of ["/","/news",platformPath])assert.match(await text(get(path)),/Platform partnership fixture/);
+ const platformArticle=await text(get(platformPath));
+ assert.match(platformArticle,/Browser Game Radar · Platform news/);
+ assert.doesNotMatch(platformArticle,/View game:/);
+ assert.doesNotMatch(await text(get(profile)),/Platform partnership fixture/);
+ assert.match(await text(get("/news/submit?platform=1",admin)),/Platform partnership fixture/);
+ const platformId=platformPath.split("=")[1];
+ assert.equal((await post("/news/submit",{...platformForm,platform_id:platformId,title:"Edited partnership fixture"},developer)).status,403);
+ assert.equal((await post("/news/submit",{...platformForm,platform_id:platformId,title:"Edited partnership fixture"},admin)).status,303);
+ assert.match(await text(get(platformPath)),/Edited partnership fixture/);
+ await pilot.withDatabase(async db=>{
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM platform_news").first()).n,1);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM game_activity WHERE news_id=?").bind(platformId).first()).n,0);
+ });
  const communityNews={game:"community-test-game",title:"Pending community report",body:"A player report for moderation."};
  assert.equal((await post("/news/submit",communityNews)).status,401);
  assert.equal((await post("/news/submit",{...communityNews,article_type:"official"},reader)).status,403);
