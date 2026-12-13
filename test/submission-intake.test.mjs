@@ -21,7 +21,7 @@ test("isolated guest submission intake", { timeout: 90000 }, async t => {
     const submissionHtml=await (await fetch(origin+"/submit")).text();
     assert.match(submissionHtml,/Local test submission/);
     assert.equal((submissionHtml.match(/Max\. 1 MB/g)||[]).length,5);
-    assert.match(submissionHtml,/1 MB each \(1,000,000 bytes\)/);
+    assert.doesNotMatch(submissionHtml,/automatically compressed in your browser when needed/);
     assert.doesNotMatch(submissionHtml,/Max\. 5 MB/);
     assert.equal((await post(fields,"https://other.invalid")).status,403);
     const bad = new URLSearchParams(fields); bad.set("official_url","javascript:alert(1)");
