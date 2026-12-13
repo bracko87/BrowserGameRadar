@@ -396,7 +396,7 @@ function showVoteNotice(message,signIn=false){
  notice.append(dismiss);
 }
 async function refreshVisibleVoteTotals(votedGame=null){
- const selectors=["#rankings .home-ranking","main .ranked-banners",".profile .profile-facts"];
+ const selectors=["#rankings .home-ranking","main .ranked-banners",".profile .profile-facts",".hero-activity-stats"];
  if(!selectors.some(selector=>document.querySelector(selector)))return;
  try{
   const response=await fetch(location.href,{headers:{accept:"text/html"},credentials:"same-origin",redirect:"error",cache:"no-store"});
@@ -415,7 +415,7 @@ async function refreshVisibleVoteTotals(votedGame=null){
   }
  }catch{/* Vote is already committed; leave confirmation visible. */}
 }
-window.addEventListener("pageshow",event=>{if(event.persisted){if(/^\/vote\/[a-z0-9-]+$/.test(location.pathname))location.reload();else void refreshVisibleVoteTotals();}});
+window.addEventListener("pageshow",event=>{if(event.persisted){if(location.pathname==="/"||/^\/vote\/[a-z0-9-]+$/.test(location.pathname))location.reload();else void refreshVisibleVoteTotals();}});
 document.addEventListener("submit",async event=>{
  const form=event.target;
  if(!(form instanceof HTMLFormElement)||!form.matches("form[data-inline-vote]"))return;

@@ -67,3 +67,14 @@ test("single game public score uses the same votes view and daily point cutoff a
  const empty={prepare(){return {bind(){return this},async first(){return null}}}};
  assert.deepEqual(await gameRankingScore(empty,"empty"),{total_votes:0,platform_points:0,ranking_score:0});
 });
+
+test("aggregate homepage counters compile and votes include guest ballot views",async()=>{
+ const {homepageActivity,recordHomepageVisit}=await import("../src/homepage-activity.ts");
+ const calls=[];const row={visits_today:2,visits_total:9,votes_today:1,votes_total:3,points_today:2,points_total:7};
+ const fake={prepare(sql){const stmt={bind(...values){calls.push({sql:compileSql(convert(sql)),values});return this},async first(){return row},async run(){calls.push({sql:compileSql(convert(sql)),values:[]});return {meta:{changes:1}}}};return stmt}};
+ await recordHomepageVisit(fake);await recordHomepageVisit(fake);
+ assert.deepEqual(await homepageActivity(fake),row);
+ assert.match(calls[0].sql.text,/ON CONFLICT\(visit_day\) DO UPDATE SET visits=homepage_visit_daily.visits\+1/);
+ assert.equal(calls[1].sql.text,calls[0].sql.text);
+ assert.match(calls[2].sql.text,/bgr_public_vote_events/);assert.match(calls[2].sql.text,/bgr_public_vote_totals/);assert.equal(calls[2].sql.parameterCount,1);
+});
