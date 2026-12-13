@@ -29,7 +29,8 @@ if (gameSubmission instanceof HTMLFormElement) {
   const ownerEdit = gameSubmission.id === "owner-edit-form";
   const hosted = ownerEdit || gameSubmission.dataset.hosted === "true";
   const maxStored = 512 * 1024;
-  const maxOriginal = 5_000_000;
+  const maxOriginal = ownerEdit ? 5_000_000 : 1_000_000;
+  const maxOriginalLabel = ownerEdit ? "5 MB" : "1 MB";
   const mediaTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
   const fileInputs = [...gameSubmission.querySelectorAll('input[type="file"]')];
   const submitButton = gameSubmission.querySelector('button[type="submit"]');
@@ -154,7 +155,7 @@ if (gameSubmission instanceof HTMLFormElement) {
   const canvasBlob = (canvas, type, quality) => new Promise(resolve => canvas.toBlob(resolve, type, quality));
   async function fitImage(file) {
     if (!mediaTypes.has(file.type)) throw new Error("Choose a PNG, JPEG or WebP image.");
-    if (file.size > maxOriginal) throw new Error("Original image exceeds 5 MB. Choose a smaller file.");
+    if (file.size > maxOriginal) throw new Error("Original image exceeds " + maxOriginalLabel + ". Choose a smaller file.");
     if (file.size <= maxStored) return file;
     let bitmap;
     try {
@@ -195,7 +196,7 @@ if (gameSubmission instanceof HTMLFormElement) {
     prepared.delete(input);
     if (!original) { feedback(input, ""); refreshSubmit(); return; }
     if (original.size > maxOriginal || !mediaTypes.has(original.type)) {
-      feedback(input, original.size > maxOriginal ? "File is " + (original.size / 1000000).toFixed(2) + " MB. Maximum 5 MB. Select a smaller file." : "Choose PNG, JPEG or WebP.", true);
+      feedback(input, original.size > maxOriginal ? "File is " + (original.size / 1000000).toFixed(2) + " MB. Maximum " + maxOriginalLabel + ". Select a smaller file." : "Choose PNG, JPEG or WebP.", true);
       refreshSubmit();
       return;
     }
