@@ -18,7 +18,11 @@ test("isolated guest submission intake", { timeout: 90000 }, async t => {
   try {
     const origin = "http://127.0.0.1:" + worker.port;
     const post = (body, source=origin) => fetch(origin+"/submit",{method:"POST",headers:{origin:source},body});
-    assert.match(await (await fetch(origin+"/submit")).text(),/Local test submission/);
+    const submissionHtml=await (await fetch(origin+"/submit")).text();
+    assert.match(submissionHtml,/Local test submission/);
+    assert.equal((submissionHtml.match(/Max\. 1 MB/g)||[]).length,5);
+    assert.doesNotMatch(submissionHtml,/automatically compressed in your browser when needed/);
+    assert.doesNotMatch(submissionHtml,/Max\. 5 MB/);
     assert.equal((await post(fields,"https://other.invalid")).status,403);
     const bad = new URLSearchParams(fields); bad.set("official_url","javascript:alert(1)");
     assert.equal((await post(bad)).status,400);

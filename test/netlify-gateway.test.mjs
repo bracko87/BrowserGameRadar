@@ -252,3 +252,10 @@ test("Google redirect and cookies are confined to the OAuth routes",async()=>{
  assert.equal((await gateway(req("/games"))).status,502);
  assert.equal((await gateway(post("/auth/google/start",{},"",origin,"https://other.invalid"))).status,403);
 });
+
+test("aggregate homepage navigation counts repeat visits without tracking cookies",async()=>{
+ const calls=[];const gateway=createGateway(env,async(url,options)=>{calls.push(options.headers);return new Response("home",{headers:{"content-type":"text/html"}})});
+ const headers={accept:"text/html","user-agent":"Mozilla/5.0","sec-fetch-mode":"navigate"};
+ for(let i=0;i<2;i++){const res=await gateway(req("/",{headers}));assert.equal(calls.at(-1).get("x-bgr-home-visit"),"1");assert.equal(res.headers.get("set-cookie"),null);}
+ for(const [path,h] of [["/games",headers],["/",{...headers,"user-agent":"Googlebot"}],["/",{...headers,purpose:"prefetch"}],["/",{...headers,"sec-fetch-mode":"cors"}],["/",{accept:"text/html","x-bgr-home-visit":"1"}]]){await gateway(req(path,{headers:h}));assert.equal(calls.at(-1).has("x-bgr-home-visit"),false);}
+});

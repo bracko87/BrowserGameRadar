@@ -3,6 +3,7 @@ import worker from "./worker";
 import { awardPlatformPoints, platformPointsCron } from "./platform-points";
 import { googleConfigured, googleRoute, type GoogleEnv } from "./google-auth";
 import { recordVisitor, voteForGame, guestVoteForGame } from "./voting";
+import { recordHomepageVisit } from "./homepage-activity";
 import { recordOutboundClick } from "./monitoring";
 import { sponsored } from "./marketplace";
 import { stripeAdConfig, type StripeAdEnv } from "./stripe-ads";
@@ -98,6 +99,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   }
   const result=await hostedBeta(internal,env.DB,key);
   if(result)return secure(result);
+  if(live&&request.method==="GET"&&url.pathname==="/"&&request.headers.get("x-bgr-home-visit")==="1"){try{await recordHomepageVisit(env.DB);}catch{/* Aggregate metrics must not block browsing. */}}
   const community=live?await communityPublic(internal,env.DB,account,demoVotes,visitorAnalytics,request.headers.get("x-bgr-guest-enabled")==="1"&&!demoVotes?guestBallot:undefined):null;
   const response=community??await worker.fetch(internal,{DB:env.DB,PUBLIC_PREVIEW:"disabled",SUBMISSIONS_PILOT:"disabled",ACCOUNTS_PILOT:"disabled",LOCAL_REVIEW_ADMIN_KEY:"disabled",VOTES_LIVE:live?"enabled":"disabled"});
   return secure(await accountNavigation(live?await sponsored(response,env.DB,url.pathname):response,account));

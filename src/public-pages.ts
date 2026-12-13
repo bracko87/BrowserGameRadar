@@ -117,10 +117,9 @@ export function submissionPage(intake: boolean, registered = false, hosted = fal
       <label>Official website <input name="official_url" maxlength="1000" type="url" placeholder="https://"></label>
       <label>Store page (Steam, mobile store or other) <input name="store_url" maxlength="1000" type="url" placeholder="https://"></label>
       <small id="release-link-feedback" class="field-feedback" aria-live="polite"></small><label>Trailer or gameplay video URL <input name="video_url" maxlength="1000" type="url" placeholder="https://"></label>
-      <label>Game logo <small>PNG, JPEG or WebP · Max. 5 MB</small><input name="upload_logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
-      <label>Cover image <small>PNG, JPEG or WebP · Max. 5 MB · Recommended: 1600 × 700 px (16:7). Keep important text and artwork centered for homepage cropping.</small><input name="upload_cover" type="file" accept="image/png,image/jpeg,image/webp"></label>
-      ${[1,2,3].map(n=>`<label>Gameplay screenshot ${n} <small>PNG, JPEG or WebP · Max. 5 MB</small><input name="upload_screenshot_${n}" type="file" accept="image/png,image/jpeg,image/webp"></label>`).join("")}
-      <p>PNG, JPEG or WebP. Images up to 5 MB each (5,000,000 bytes) are automatically compressed in your browser when needed, to a maximum stored size of 512 KiB each. Without JavaScript, choose images under 512 KiB. You can also provide authorized HTTPS links.</p>
+      <label>Game logo <small>PNG, JPEG or WebP · Max. 1 MB</small><input name="upload_logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <label>Cover image <small>PNG, JPEG or WebP · Max. 1 MB · Recommended: 1600 × 700 px (16:7). Keep important text and artwork centered for homepage cropping.</small><input name="upload_cover" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      ${[1,2,3].map(n=>`<label>Gameplay screenshot ${n} <small>PNG, JPEG or WebP · Max. 1 MB</small><input name="upload_screenshot_${n}" type="file" accept="image/png,image/jpeg,image/webp"></label>`).join("")}
       <label>Logo URL <input name="logo_url" type="url" maxlength="1000"></label>
       <label>Cover URL <small>Recommended: 1600 × 700 px (16:7).</small><input name="cover_url" type="url" maxlength="1000"></label>
       ${[1,2,3].map(n => `<label>Screenshot ${n} URL <input name="screenshot_${n}" type="url" maxlength="1000"></label>`).join("")}
