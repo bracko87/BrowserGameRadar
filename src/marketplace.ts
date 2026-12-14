@@ -4,7 +4,7 @@ import {adminFocus,focusNotice} from "./admin-overview";
 import { homepageHousePromotions } from "./catalog";
 import { housePromotionCard } from "./pages";
 import {promotionCapacity,promotionPool,choosePromotions,type Promotion} from "./ad-rotation";
-import {beginAdvertisingCheckout,type StripeAdConfig} from "./stripe-ads";
+import {beginAdvertisingCheckout,reconcileExistingAdvertisingPayment,type StripeAdConfig} from "./stripe-ads";
 import { adminScreen } from "./admin-layout";
 import { field, go, type HostedAccount } from "./hosted-accounts";
 import { readForm, submissionInput, InvalidSubmission } from "./submissions";
@@ -105,7 +105,7 @@ function paymentStatus(r:Ad){return r.payment_state?(({creating:"Checkout being 
 function daysRemaining(r:Ad){return r.ends_at?Math.max(0,Math.ceil((Date.parse(r.ends_at)-Date.parse(day()))/86400000)):0;}
 export async function advertisePublic(db:D1Database,request?:Request){
  const returned=request?new URL(request.url).searchParams.get("payment"):null;
- const notice=returned==="returned"?'<p class="card info-panel" role="status">Returned from Stripe. Payment is confirmed separately. <a href="/advertise/request">Check my campaign status</a></p>':returned==="cancelled"?'<p class="card info-panel" role="status">Checkout closed. <a href="/advertise/request">Return to my campaigns</a></p>':"";
+ const notice=returned==="checked"?'<p class="card info-panel" role="status">Stripe payment status checked. See the latest campaign status below.</p>':returned==="returned"?'<p class="card info-panel" role="status">Returned from Stripe. Payment is confirmed separately. <a href="/advertise/request">Check my campaign status</a></p>':returned==="cancelled"?'<p class="card info-panel" role="status">Checkout closed. <a href="/advertise/request">Return to my campaigns</a></p>':"";
  const pool=await activePromotionPool(db);
  const n=await db.prepare("SELECT COUNT(*) AS n FROM advertising_requests WHERE status IN ('approved','active') AND starts_at<=date('now') AND ends_at>date('now')").first<{n:number}>();
  const house=await homepageHousePromotions(db,false);
@@ -123,7 +123,8 @@ function memberCampaignCard(r:Ad,managed:boolean,payments:StripeAdConfig|null|un
  const activeNote=r.status==="active"?(status==="Scheduled"?"30 days from scheduled start":status==="Expired"?"Campaign has ended.":daysRemaining(r)+" days remaining"):"";
  const note=campaignReason(r)+campaignNextStep(r,managed,!!payments)+(activeNote?'<p class="muted">'+esc(activeNote)+'</p>':"");
  const checkout=payments&&r.status==="approved"&&(!r.payment_state||["creating","open"].includes(r.payment_state))?startForm(path)+hidden("id",r.id)+hidden("action","checkout")+checkbox("terms","yes","I confirm the 30-day campaign, the reserved dates and €9 total price; I accept the advertising terms.")+'<p><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></p>'+button(r.payment_state==="open"?"Resume Stripe Checkout":"Pay €9 securely with Stripe")+'</form>':"";
- return '<article class="card info-panel ad-campaign member-campaign"><header class="member-campaign-header"><div><span class="member-campaign-eyebrow">Advertising campaign</span><h3>'+esc(r.title)+'</h3></div><span class="member-campaign-status member-campaign-status-'+tone+'">'+esc(status)+'</span></header><div class="member-campaign-body"><figure class="member-campaign-creative">'+cover(r.creative_url||r.artwork)+'<figcaption>'+(r.creative_url?"Custom advertising banner":"Game cover · default banner")+'</figcaption></figure><div class="member-campaign-info"><dl class="member-campaign-facts"><div class="member-campaign-period"><dt>'+dates+' (UTC)</dt><dd>'+campaignRange(r.starts_at??r.requested_start,r.ends_at)+'</dd></div><div><dt>Duration</dt><dd>30 days</dd></div><div><dt>Campaign price</dt><dd>€9.00</dd></div>'+(managed?'<div class="member-campaign-payment"><dt>Payment status</dt><dd>'+esc(payment)+(r.refunded_cents?' · Refunded €'+(r.refunded_cents/100).toFixed(2):"")+'</dd></div>':"")+'</dl>'+ (note?'<div class="member-campaign-note">'+note+'</div>':"")+'</div></div>'+(checkout?'<div class="member-campaign-checkout">'+checkout+'</div>':"")+'</article>';
+ const verify=payments&&r.status==="approved"&&["open","creating","review"].includes(r.payment_state??"")?startForm(path)+hidden("id",r.id)+hidden("action","verify-payment")+'<p class="muted">Already paid? Check the existing payment without charging again.</p><button class="button secondary" type="submit">Check payment status</button></form>':"";
+ return '<article class="card info-panel ad-campaign member-campaign"><header class="member-campaign-header"><div><span class="member-campaign-eyebrow">Advertising campaign</span><h3>'+esc(r.title)+'</h3></div><span class="member-campaign-status member-campaign-status-'+tone+'">'+esc(status)+'</span></header><div class="member-campaign-body"><figure class="member-campaign-creative">'+cover(r.creative_url||r.artwork)+'<figcaption>'+(r.creative_url?"Custom advertising banner":"Game cover · default banner")+'</figcaption></figure><div class="member-campaign-info"><dl class="member-campaign-facts"><div class="member-campaign-period"><dt>'+dates+' (UTC)</dt><dd>'+campaignRange(r.starts_at??r.requested_start,r.ends_at)+'</dd></div><div><dt>Duration</dt><dd>30 days</dd></div><div><dt>Campaign price</dt><dd>€9.00</dd></div>'+(managed?'<div class="member-campaign-payment"><dt>Payment status</dt><dd>'+esc(payment)+(r.refunded_cents?' · Refunded €'+(r.refunded_cents/100).toFixed(2):"")+'</dd></div>':"")+'</dl>'+ (note?'<div class="member-campaign-note">'+note+'</div>':"")+'</div></div>'+(checkout||verify?'<div class="member-campaign-checkout">'+checkout+verify+'</div>':"")+'</article>';
 }
 export async function advertisingMember(db:D1Database,a:HostedAccount,request:Request,payments?:StripeAdConfig|null,config?:GuestConfig){
  const path="/advertise/request",managed=payments!==undefined;
@@ -141,6 +142,14 @@ export async function advertisingMember(db:D1Database,a:HostedAccount,request:Re
  }
  if(request.method==="GET")return render();
  const {form:f,media}=await submissionInput(request,true);
+ if(f.get("action")==="verify-payment"){
+  if(media.length)return fail("Image uploads are only accepted when creating a campaign.");
+  if(!payments)return fail("Online advertising payments are not enabled.",503);
+  try{
+   if(!await reconcileExistingAdvertisingPayment(db,payments,field(f,"id",36),a.id))return go(path);
+   return go(path+"?payment=checked");
+  }catch{return screen("Payment status temporarily unavailable",'<p>We could not confirm the existing payment. Do not pay again. Please try checking its status later or contact support.</p><a href="'+path+'">My campaigns</a>',503);}
+ }
  if(f.get("action")==="checkout"){
   if(media.length)return fail("Image uploads are only accepted when creating a campaign.");
   if(!payments)return fail("Online advertising payments are not enabled.",503);
