@@ -247,7 +247,7 @@ test("Google redirect and cookies are confined to the OAuth routes",async()=>{
   if(path==="/auth/google/callback"){assert.match(options.headers.get("cookie"),new RegExp(state));const headers=new Headers({"Content-Type":"text/html"});headers.append("Set-Cookie","__Host-bgr-user="+session+"; Path=/; Secure; HttpOnly; SameSite=Strict");headers.append("Set-Cookie","__Host-bgr-google=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");return new Response("Continue",{headers});}
   return new Response(null,{status:303,headers:{Location:"https://accounts.google.com/o/oauth2/v2/auth"}});
  });
- const start=await gateway(post("/auth/google/start",{}));assert.equal(start.status,303);assert.match(start.headers.get("location"),/^https:\/\/accounts.google.com\//);assert.match(start.headers.get("set-cookie"),/SameSite=Lax/);
+ const start=await gateway(post("/auth/google/start",{}));assert.equal(start.status,200);assert.equal(start.headers.get("location"),null);assert.match(start.headers.get("set-cookie"),/SameSite=Lax/);assert.match(start.headers.get("content-security-policy"),/form-action 'self'/);const startHtml=await start.text();assert.match(startHtml,/id="google-oauth-start"[^>]+href="https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/);assert.match(startHtml,/src="\/google-oauth\.js"/);
  const cb=await gateway(req("/auth/google/callback",{headers:{cookie:"__Host-bgr-google="+state}}));assert.equal(cb.status,200);assert.equal(cb.headers.getSetCookie().length,2);
  assert.equal((await gateway(req("/games"))).status,502);
  assert.equal((await gateway(post("/auth/google/start",{},"",origin,"https://other.invalid"))).status,403);
