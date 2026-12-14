@@ -526,7 +526,8 @@ if(advertisingRequest instanceof HTMLFormElement){
    if(!date||!start.validity.valid){period.textContent="Choose a valid start date";return;}
    const timestamp=Date.parse(date+"T00:00:00Z");
    if(!Number.isFinite(timestamp)){period.textContent="Choose a valid start date";return;}
-   period.textContent=date+" – "+new Date(timestamp+29*86400000).toISOString().slice(0,10);
+   const display=iso=>iso.split("-").reverse().join(".");
+   period.textContent=display(date)+" – "+display(new Date(timestamp+29*86400000).toISOString().slice(0,10));
   };
   start.addEventListener("input",updatePeriod);updatePeriod();
  }

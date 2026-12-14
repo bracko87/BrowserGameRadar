@@ -169,3 +169,10 @@ test("member campaign cards group banner, status, dates and billing without chan
  const paidHtml=await (await advertisingMember(fakeDb({ads:[scheduled]}),account,req("/advertise/request"),null)).text();
  assert.match(paidHtml,/member-campaign-status-success[^>]*>Scheduled/);assert.match(paidHtml,/<dt>Payment status<\/dt><dd>Paid<\/dd>/);
 });
+
+test("campaign dates are displayed day.month.year but date input stays ISO",async()=>{
+ const pending={...game,id,status:"pending",reason:"",creative_url:"",requested_start:"2026-12-15",starts_at:null,ends_at:null};
+ const html=await (await advertisingMember(fakeDb({ads:[pending]}),account,req("/advertise/request"),null)).text();
+ assert.match(html,/15\.12\.2026 – 13\.01\.2027/);
+ assert.match(html,/name="requested_start" value="\d{4}-\d{2}-\d{2}"/);
+});
