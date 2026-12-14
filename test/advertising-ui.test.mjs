@@ -25,12 +25,12 @@ const game={id:"owned-game",slug:"owned-game",title:"Owned Game",description:"De
 const account={id:"owner",email:"owner@example.com",display_name:"Test owner",role:"developer",username:"testowner"};
 const id="11111111-2222-4333-8444-555555555555";
 const date=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
-function fakeDb({owned=true,inserted=true,ads=[],houses=[]}={}){
+function fakeDb({owned=true,inserted=true,ads=[],houses=[],current=null,daily=0}={}){
  const calls=[];
  return {calls,async batch(statements){return Promise.all(statements.map(s=>s.run()));},prepare(sql){
   let args=[];const stmt={bind(...values){args=values;return stmt;},
    async all(){calls.push({sql,args,op:"all"});if(sql.includes("FROM advertising_requests r"))return {results:ads};if(sql.includes("lower(trim(g.title))"))return {results:houses};if(sql.includes("g.slug,g.title"))return {results:[game]};throw Error("Unexpected all: "+sql);},
-   async first(){calls.push({sql,args,op:"first"});if(sql.includes("bgr_ad_approve"))return {ok:true};if(sql.includes("WHERE g.slug = ?"))return game;if(sql.startsWith("SELECT 1 FROM game_owners"))return owned?{yes:1}:null;throw Error("Unexpected first: "+sql);},
+   async first(){calls.push({sql,args,op:"first"});if(sql.includes("bgr_ad_approve"))return {ok:true};if(sql.startsWith("SELECT status FROM advertising_requests"))return current;if(sql.startsWith("SELECT COUNT(*) AS n FROM advertising_requests"))return {n:daily};if(sql.includes("WHERE g.slug = ?"))return game;if(sql.startsWith("SELECT 1 FROM game_owners"))return owned?{yes:1}:null;throw Error("Unexpected first: "+sql);},
    async run(){calls.push({sql,args,op:"run"});return {meta:{changes:inserted?1:0}};}
   };return stmt;
  }};
@@ -46,11 +46,14 @@ test("advertising request form renders and actual member handler submits pending
  const write=db.calls.find(x=>x.op==="run");assert.ok(write.sql.includes("'pending'"));assert.equal(write.args[1],game.id);assert.equal(write.args[2],account.id);assert.equal(write.args[4],form.message);
  assert.equal(db.calls.filter(x=>x.op==="run").length,1);
 });
-test("request rejects unowned game, invalid email, duplicate submission and disabled checkout",async()=>{
- const unowned=fakeDb({owned:false});await assert.rejects(advertisingMember(unowned,account,req("/advertise/request",form),null),/authorized to represent/);
+test("request rejects unowned game, ignores client billing email, reports duplicate and quota, and refuses disabled checkout",async()=>{
+ const unowned=fakeDb({owned:false});const denied=await advertisingMember(unowned,account,req("/advertise/request",form),null);assert.equal(denied.status,400);assert.match(await denied.text(),/authorized to represent/);
  assert.equal(unowned.calls.filter(x=>x.op==="run").length,0);
- const db=fakeDb();assert.equal((await advertisingMember(db,account,req("/advertise/request",{...form,email:"other@example.com"}),null)).status,400);
- assert.equal((await advertisingMember(fakeDb({inserted:false}),account,req("/advertise/request",form),null)).status,409);
+ const db=fakeDb();assert.equal((await advertisingMember(db,account,req("/advertise/request",{...form,email:"other@example.com"}),null)).status,303);
+ assert.equal(db.calls.find(x=>x.op==="run").args[5],account.email);
+ const noEmail={...form};delete noEmail.email;assert.equal((await advertisingMember(fakeDb(),account,req("/advertise/request",noEmail),null)).status,303);
+ const duplicate=await advertisingMember(fakeDb({inserted:false,current:{status:"pending"}}),account,req("/advertise/request",form),null);assert.equal(duplicate.status,409);assert.match(await duplicate.text(),/request awaiting review/);
+ const quota=await advertisingMember(fakeDb({inserted:false,daily:3}),account,req("/advertise/request",form),null);assert.equal(quota.status,429);assert.match(await quota.text(),/three advertising requests per UTC day/);
  assert.equal((await advertisingMember(db,account,req("/advertise/request",{action:"checkout",id,terms:"yes"}),null)).status,503);
 });
 test("admin approval reserves dates; manual paid activation is refused in managed mode",async()=>{
@@ -113,6 +116,18 @@ test("invalid advertising date displays specific feedback and retains draft",asy
  assert.equal(response.status,400);const html=await response.text();
  assert.match(html,/action-feedback-warning/);assert.match(html,/start date is too early or invalid/);
  assert.match(html,/A real form regression test/);assert.match(html,/https:\/\/example.com\/banner.png/);
- assert.match(html,/type="date" min="/);assert.match(html,/type="email" readonly/);
+ assert.match(html,/type="date" min="/);assert.doesNotMatch(html,/name="email"/);assert.match(html,/Automatically taken from your verified account/);assert.match(html,/30 days · €9 total/);
  assert.equal(db.calls.filter(x=>x.op==="run").length,0);
+});
+
+test("rejection requires an explanation and campaign shows it",async()=>{
+ const db=fakeDb(),path="/review-admin?section=ads";
+ const missing=await advertisingAdmin(db,req(path,{id,action:"reject",reason:"  "}),null);
+ assert.equal(missing.status,400);assert.match(await missing.text(),/clear rejection reason/);assert.equal(db.calls.length,0);
+ const reason="Banner does not match the game.";
+ assert.equal((await advertisingAdmin(db,req(path,{id,action:"reject",reason}),null)).status,303);
+ assert.deepEqual(db.calls[0].args,[reason,id]);
+ const rejected={...game,id,status:"rejected",reason,creative_url:"",requested_start:date,starts_at:null,ends_at:null};
+ const response=await advertisingMember(fakeDb({ads:[rejected]}),account,req("/advertise/request"),null);
+ assert.match(await response.text(),/Reason for rejection[\s\S]*Banner does not match the game/);
 });
