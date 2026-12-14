@@ -8,6 +8,22 @@ import {postgresApplicationSql} from "../server/postgres-application-sql.mjs";
 import {stripeAdConfig,advertisingWebhook} from "../src/stripe-ads.ts";
 
 export async function startNeonLocal({key,ownerEmail,ownerPassword,syntheticOrigin,localOrigin}){
+ const testStripe={BGR_AD_STRIPE_MODE:"test",BGR_AD_STRIPE_KEY:process.env.BGR_AD_STRIPE_KEY,BGR_AD_STRIPE_PRICE:process.env.BGR_AD_STRIPE_PRICE,BGR_AD_STRIPE_WEBHOOK:process.env.BGR_AD_STRIPE_WEBHOOK,BGR_AD_RETURN_ORIGIN:localOrigin};
+ const stripe=stripeAdConfig(testStripe,localOrigin);
+ const stripeEnabled=process.env.BGR_AD_STRIPE_MODE==="test"&&!!stripe;
+ if(process.env.BGR_AD_STRIPE_MODE==="test"&&!stripe){
+  const checks=[
+   ["BGR_AD_STRIPE_KEY",/^(?:sk_test_|rk_test_)[A-Za-z0-9_]+$/,"a sandbox secret key beginning sk_test_ or rk_test_"],
+   ["BGR_AD_STRIPE_PRICE",/^price_[A-Za-z0-9_]+$/,"a price ID beginning price_"],
+   ["BGR_AD_STRIPE_WEBHOOK",/^whsec_[A-Za-z0-9_]+$/,"the Stripe CLI signing secret beginning whsec_"]
+  ];
+  for(const [name,pattern,hint] of checks){
+   if(!pattern.test(testStripe[name]??""))console.error("Stripe local configuration: "+name+" is missing or invalid; expected "+hint+".");
+  }
+  console.error("Local Stripe preflight refused startup. No credentials printed; live keys are never accepted locally.");
+  throw Object.assign(Error("Local Stripe configuration invalid"),{code:"STRIPE_TEST_CONFIG_INVALID"});
+ }
+ if(stripeEnabled)console.log("Stripe sandbox configuration format verified (provider connection not yet tested).");
  const config=await connectionFromClipboard(); // importer pins the direct development endpoint
  const bundle=await build({entryPoints:["src/netlify-backend.ts"],bundle:true,platform:"node",target:"node24",format:"esm",write:false,logLevel:"silent"});
  const {backendFetch}=await import("data:text/javascript;base64,"+Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
@@ -17,10 +33,7 @@ export async function startNeonLocal({key,ownerEmail,ownerPassword,syntheticOrig
   const result=await pool.query("SELECT count(*)::int AS n FROM games");
   console.log("Neon development catalogue: "+result.rows[0].n+" games (no seed or import run).");
   const messages=[];
-  const testStripe={BGR_AD_STRIPE_MODE:"test",BGR_AD_STRIPE_KEY:process.env.BGR_AD_STRIPE_KEY,BGR_AD_STRIPE_PRICE:process.env.BGR_AD_STRIPE_PRICE,BGR_AD_STRIPE_WEBHOOK:process.env.BGR_AD_STRIPE_WEBHOOK,BGR_AD_RETURN_ORIGIN:localOrigin};
-  const stripe=stripeAdConfig(testStripe,localOrigin);
-  if(process.env.BGR_AD_STRIPE_MODE==="test"&&!stripe)throw Error("Local Stripe test configuration is incomplete. Live keys are never accepted locally.");
-  const stripeEnabled=process.env.BGR_AD_STRIPE_MODE==="test"&&!!stripe;
+
   const providerFetch=async(input,init)=>{
    const url=typeof input==="string"?input:input instanceof URL?input.href:input.url;
    if(stripeEnabled&&url.startsWith("https://api.stripe.com/v1/")&&new Headers(init?.headers).get("authorization")==="Bearer "+stripe.key)return fetch(input,init);
