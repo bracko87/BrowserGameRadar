@@ -14,9 +14,14 @@ export function stripeAdConfig(env:StripeAdEnv,origin:string,send:typeof fetch=f
  if(!(prefix(key,live?"sk_live_":"sk_test_")||prefix(key,live?"rk_live_":"rk_test_"))||!prefix(price,"price_")||!prefix(webhook,"whsec_"))return null;
  return {live,key,price,webhook,origin,send};
 }
-export function checkoutUrl(value:unknown){
- if(typeof value!=="string")return null;
- try{const u=new URL(value);return u.origin==="https://checkout.stripe.com"&&!u.username&&!u.password&&u.pathname.startsWith("/c/pay/")?u.href:null;}catch{return null;}
+export function checkoutUrl(value:unknown,sessionId:string){
+ // Stripe may change its hosted Checkout path. Bind the destination to the
+ // session independently verified by the Stripe API, not a single path prefix.
+ if(typeof value!=="string"||!/^cs_(?:test|live)_[A-Za-z0-9_]+$/.test(sessionId))return null;
+ try{
+  const u=new URL(value);
+  return u.protocol==="https:"&&u.origin==="https://checkout.stripe.com"&&!u.username&&!u.password&&u.pathname.split(/[^A-Za-z0-9_]+/).includes(sessionId)?u.href:null;
+ }catch{return null;}
 }
 async function api<T>(c:StripeAdConfig,path:string,body?:URLSearchParams,idempotency?:string):Promise<T>{
  const headers:Record<string,string>={Authorization:"Bearer "+c.key};
@@ -70,7 +75,10 @@ export async function beginAdvertisingCheckout(db:D1Database,c:StripeAdConfig,id
   s=await api<StripeSession>(c,"checkout/sessions",checkoutParams(p),"bgr-ad-"+p.request_id);
  }
  await sync(db,p,s);
- return stateOf(s)==="open"?checkoutUrl(s.url):null;
+ if(stateOf(s)!=="open")return null;
+ const url=checkoutUrl(s.url,s.id);
+ if(!url)throw Object.assign(Error("Stripe hosted checkout URL not accepted."),{code:"STRIPE_CHECKOUT_URL_REJECTED"});
+ return url;
 }
 export async function verifyStripeSignature(raw:string,header:string,secret:string,now=Math.floor(Date.now()/1000)){
  const parts=header.split(",").map(x=>x.split("="));
