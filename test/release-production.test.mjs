@@ -28,8 +28,8 @@ test("hosted production requires explicit approval, exact commit and production 
  assert.equal(assertHostedProduction({...env,CONTEXT:"deploy-preview"}),null);
 });
 test("hosted readiness check uses read-only transaction and rejects incomplete database",async()=>{
- const good={tables:50,triggers:14,games:true,details:true,guests:true,keys:true,totals:true,events:true,ballot:true,adpayments:true,adevents:true,adexpiry:true,platformnews:true,homevisits:true,autoreleases:true,accountballot:true};
- for(const [row,ok] of [[good,true],[{...good,guests:false},false],[{...good,games:false},false],[{...good,platformnews:false},false],[{...good,accountballot:false},false],[{...good,tables:49},false],[{...good,homevisits:false},false],[{...good,autoreleases:false},false]]){
+ const good={tables:51,triggers:14,games:true,details:true,guests:true,keys:true,totals:true,events:true,ballot:true,adpayments:true,adcreative:true,adevents:true,adexpiry:true,platformnews:true,homevisits:true,autoreleases:true,accountballot:true};
+ for(const [row,ok] of [[good,true],[{...good,guests:false},false],[{...good,games:false},false],[{...good,platformnews:false},false],[{...good,accountballot:false},false],[{...good,tables:50},false],[{...good,adcreative:false},false],[{...good,homevisits:false},false],[{...good,autoreleases:false},false]]){
   const calls=[];const client={query:async(sql)=>{calls.push(sql);return {rows:[row]};}};
   if(ok)await verifyHostedTarget(client);else await assert.rejects(verifyHostedTarget(client),/incomplete/);
   assert.equal(calls[0],"BEGIN READ ONLY");

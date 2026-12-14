@@ -31,13 +31,14 @@ export async function verifyHostedTarget(client){
    to_regclass('public.bgr_public_vote_events') IS NOT NULL AS events,
    to_regprocedure('public.bgr_cast_guest_vote(text,text,text,text)') IS NOT NULL AS ballot,
    to_regclass('public.advertising_payments') IS NOT NULL AS adpayments,
+   to_regclass('public.advertising_creative_media') IS NOT NULL AS adcreative,
    to_regclass('public.advertising_payment_events') IS NOT NULL AS adevents,
    to_regprocedure('public.bgr_ad_expire_unpaid()') IS NOT NULL AS adexpiry,
    to_regclass('public.platform_news') IS NOT NULL AS platformnews,
    to_regclass('public.homepage_visit_daily') IS NOT NULL AS homevisits,
    (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='public_game_details' AND column_name IN ('auto_release_eligible','auto_release_date','auto_released_on'))=3 AS autoreleases,
    to_regprocedure('public.bgr_cast_account_vote(text,text,text,text)') IS NOT NULL AS accountballot`);
-  if(!r||r.tables<50||r.triggers<14||!r.games||!r.details||!r.guests||!r.keys||!r.totals||!r.events||!r.ballot||!r.adpayments||!r.adevents||!r.adexpiry||!r.platformnews||!r.homevisits||!r.autoreleases||!r.accountballot)throw Error("Neon production schema or imported catalogue is incomplete.");
+  if(!r||r.tables<51||r.triggers<14||!r.games||!r.details||!r.guests||!r.keys||!r.totals||!r.events||!r.ballot||!r.adpayments||!r.adcreative||!r.adevents||!r.adexpiry||!r.platformnews||!r.homevisits||!r.autoreleases||!r.accountballot)throw Error("Neon production schema or imported catalogue is incomplete.");
   await client.query("COMMIT");
  }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
 }
