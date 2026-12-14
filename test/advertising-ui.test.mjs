@@ -131,3 +131,11 @@ test("rejection requires an explanation and campaign shows it",async()=>{
  const response=await advertisingMember(fakeDb({ads:[rejected]}),account,req("/advertise/request"),null);
  assert.match(await response.text(),/Reason for rejection[\s\S]*Banner does not match the game/);
 });
+
+test("approved campaign explains payment is still required and is not activated",async()=>{
+ const approved={...game,id,status:"approved",reason:"",creative_url:"",requested_start:date,starts_at:date,ends_at:new Date(Date.parse(date)+30*86400000).toISOString().slice(0,10)};
+ const member=await advertisingMember(fakeDb({ads:[approved]}),account,req("/advertise/request"),null);
+ assert.match(await member.text(),/dates have been approved, but online payment is currently unavailable/);
+ const admin=await advertisingAdmin(fakeDb({ads:[approved]}),req("/review-admin?section=ads&focus="+id+"&decision=approve"),null);
+ const html=await admin.text();assert.match(html,/Advertising request approved/);assert.match(html,/complete the €9 payment/);assert.match(html,/Back to pending requests/);
+});

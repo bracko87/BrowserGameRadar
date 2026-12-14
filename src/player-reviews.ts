@@ -1,5 +1,6 @@
 import { escapeHtml as esc } from "./pages";
 import { adminScreen } from "./admin-layout";
+import {adminFocus,focusNotice} from "./admin-overview";
 import { getGame, type Game } from "./catalog";
 import { field, go, communityLimit, type HostedAccount } from "./hosted-accounts";
 import { readForm } from "./submissions";
@@ -39,6 +40,7 @@ export async function reviewsAdmin(db:D1Database,request:Request){
   const changed=await db.prepare("UPDATE player_reviews SET status=?,published_at=? WHERE id=? AND updated_at=? AND (status='pending' OR (?='rejected' AND status='approved')) RETURNING id").bind(status,status==="approved"?now():null,id,revision,status).first();
   return changed?go(path):error("Review changed or already decided. Refresh the queue.",409);
  }
- const {results}=await db.prepare("SELECT r.id,r.body,r.status,r.updated_at,g.title,g.slug,a.display_name FROM player_reviews r JOIN games g ON g.id=r.game_id JOIN accounts a ON a.id=r.account_id WHERE r.status IN ('pending','approved') ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END,r.updated_at DESC LIMIT 100").all<{id:string;body:string;status:string;updated_at:string;title:string;slug:string;display_name:string}>();
- return adminScreen("Player reviews","reviews",'<p>Review short player comments before publishing. Approved comments can be removed here.</p>'+(results.map(r=>'<article class="card info-panel"><h3><a href="/games/'+esc(r.slug)+'">'+esc(r.title)+'</a></h3><p>'+esc(r.display_name)+' · '+esc(r.status)+'</p><p class="community-copy">'+esc(r.body)+'</p><form method="post" action="'+path+'">'+hidden("id",r.id)+hidden("revision",r.updated_at)+(r.status==="pending"?'<button class="button primary" name="action" value="approve">Approve</button> ':'')+'<button class="button secondary" name="action" value="reject">'+(r.status==="pending"?"Reject":"Remove")+'</button></form></article>').join("")||'<p>No reviews awaiting moderation.</p>'));
+ const focus=adminFocus(request);
+ const {results}=await db.prepare("SELECT r.id,r.body,r.status,r.updated_at,g.title,g.slug,a.display_name FROM player_reviews r JOIN games g ON g.id=r.game_id JOIN accounts a ON a.id=r.account_id WHERE r.status IN ('pending','approved')"+(focus?" AND r.id=?":"")+" ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END,r.updated_at DESC LIMIT 100").bind(...(focus?[focus]:[])).all<{id:string;body:string;status:string;updated_at:string;title:string;slug:string;display_name:string}>();
+ return adminScreen("Player reviews","reviews",focusNotice(focus)+'<p>Review short player comments before publishing. Approved comments can be removed here.</p>'+(results.map(r=>'<article class="card info-panel"><h3><a href="/games/'+esc(r.slug)+'">'+esc(r.title)+'</a></h3><p>'+esc(r.display_name)+' · '+esc(r.status)+'</p><p class="community-copy">'+esc(r.body)+'</p><form method="post" action="'+path+'">'+hidden("id",r.id)+hidden("revision",r.updated_at)+(r.status==="pending"?'<button class="button primary" name="action" value="approve">Approve</button> ':'')+'<button class="button secondary" name="action" value="reject">'+(r.status==="pending"?"Reject":"Remove")+'</button></form></article>').join("")||'<p>No reviews awaiting moderation.</p>'));
 }

@@ -364,8 +364,12 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const startDate=new Date().toISOString().slice(0,10),ad={game:"community-test-game",message:"Sponsored test placement",requested_start:startDate,email:"developer@example.com"};
  assert.equal((await post("/advertise/request",ad,developer)).status,303);
  assert.doesNotMatch(await text(get("/")),/Sponsored test placement/);
+ const overview=await text(get("/review-admin?section=overview",admin));
+ assert.match(overview,/Overview &amp; pending requests/);assert.match(overview,/Advertising requests/);assert.match(overview,/Requested start:/);assert.match(overview,/section=ads&amp;focus=/);
+ assert.equal((await get("/review-admin?section=overview",developer)).status,303);
  const adQueue=await text(get("/review-admin?section=ads",admin));
  const adId=adQueue.match(/name="id" value="([a-f0-9-]{36})"/)[1];
+ const focusedAd=await text(get("/review-admin?section=ads&focus="+adId,admin));assert.match(focusedAd,/Showing selected request only/);assert.match(focusedAd,/Sponsored test placement/);
  assert.equal((await post("/review-admin?section=ads",{id:adId,action:"activate",start:startDate,paid:"yes"},admin)).status,409);
  assert.equal((await post("/review-admin?section=ads",{id:adId,action:"approve"},admin)).status,303);
  assert.equal((await post("/review-admin?section=ads",{id:adId,action:"activate",start:startDate},admin)).status,400);
