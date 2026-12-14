@@ -3,6 +3,7 @@ import worker from "./worker";
 import { awardPlatformPoints, platformPointsCron } from "./platform-points";
 import { googleConfigured, googleRoute, type GoogleEnv } from "./google-auth";
 import { recordVisitor, voteForGame, guestVoteForGame } from "./voting";
+import { tennisReceiptsEnabled,type TennisReceiptEnv } from "./tennis-vote-receipts";
 import { recordHomepageVisit } from "./homepage-activity";
 import { recordOutboundClick } from "./monitoring";
 import { sponsored } from "./marketplace";
@@ -31,7 +32,7 @@ async function equal(a:string,b:string) {
  let diff=0;for(let i=0;i<x.length;i++)diff|=x.charCodeAt(i)^y.charCodeAt(i);
  return diff===0;
 }
-type BackendEnv={DB:D1Database;BGR_GATEWAY_KEY?:string;BGR_ACCOUNTS_LIVE?:string;BGR_RELEASE_COMMIT?:string}&GuestEnv&GoogleEnv&StripeAdEnv&{BGR_AD_RETURN_ORIGIN?:string};
+type BackendEnv={DB:D1Database;BGR_GATEWAY_KEY?:string;BGR_ACCOUNTS_LIVE?:string;BGR_RELEASE_COMMIT?:string}&GuestEnv&GoogleEnv&StripeAdEnv&TennisReceiptEnv&{BGR_AD_RETURN_ORIGIN?:string};
 export async function backendFetch(request:Request,env:BackendEnv,providerFetch:typeof fetch=(input,init)=>fetch(input,init), demoVotes=false) {
  const url=new URL(request.url);
  if(url.origin!=="https://api.browsergameradar.com")return secure(new Response("Not found",{status:404}));
@@ -78,9 +79,10 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
    if(!visitorAnalytics||request.headers.get("x-bgr-analytics-consent")!=="yes")return secure(new Response(null,{status:204}));
    return secure(await recordOutboundClick(internal,env.DB,request.headers.get("x-bgr-outbound-key")??""));
   }
+  const tennisEnabled=live&&!demoVotes&&tennisReceiptsEnabled(env);
   const guestBallot={browser:request.headers.get("x-bgr-guest-browser")??"",network:request.headers.get("x-bgr-guest-network")??"",day:request.headers.get("x-bgr-guest-day")??""};
-  if(route==="/game/guest-vote")return secure(live&&!demoVotes?(account?await voteForGame(internal,env.DB,account,false,true,guestBallot):await guestVoteForGame(internal,env.DB,guestBallot)):new Response("Voting unavailable.",{status:503}));
-  if(route==="/game/vote")return secure(live?await voteForGame(internal,env.DB,account,demoVotes,request.headers.get("x-bgr-guest-enabled")==="1",guestBallot):new Response("Voting unavailable",{status:503}));
+  if(route==="/game/guest-vote")return secure(live&&!demoVotes?(account?await voteForGame(internal,env.DB,account,false,true,guestBallot,tennisEnabled):await guestVoteForGame(internal,env.DB,guestBallot,tennisEnabled)):new Response("Voting unavailable.",{status:503}));
+  if(route==="/game/vote")return secure(live?await voteForGame(internal,env.DB,account,demoVotes,request.headers.get("x-bgr-guest-enabled")==="1",guestBallot,tennisEnabled):new Response("Voting unavailable",{status:503}));
   if((demoVotes||visitorAnalytics&&request.headers.get("x-bgr-analytics-consent")==="yes")&&request.method==="GET"&&request.headers.has("x-bgr-visitor-key")){try{await recordVisitor(env.DB,request.headers.get("x-bgr-visitor-key")??"");}catch{ /* Analytics must not block browsing. */ }}
   if(live&&guest&&hostedAuthPaths.has(route))return secure(await accountNavigation(await hostedAuth(internal,env.DB,guest,googleEnabled),account));
   if(live&&guest&&communityPaths.has(route))return secure(await accountNavigation(await communityRoute(internal,env.DB,account,guest,googleEnabled,adPayments,isOwner),account));
@@ -100,7 +102,7 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   const result=await hostedBeta(internal,env.DB,key);
   if(result)return secure(result);
   if(live&&request.method==="GET"&&url.pathname==="/"&&request.headers.get("x-bgr-home-visit")==="1"){try{await recordHomepageVisit(env.DB);}catch{/* Aggregate metrics must not block browsing. */}}
-  const community=live?await communityPublic(internal,env.DB,account,demoVotes,visitorAnalytics,request.headers.get("x-bgr-guest-enabled")==="1"&&!demoVotes?guestBallot:undefined):null;
+  const community=live?await communityPublic(internal,env.DB,account,demoVotes,visitorAnalytics,request.headers.get("x-bgr-guest-enabled")==="1"&&!demoVotes?guestBallot:undefined,tennisEnabled):null;
   const response=community??await worker.fetch(internal,{DB:env.DB,PUBLIC_PREVIEW:"disabled",SUBMISSIONS_PILOT:"disabled",ACCOUNTS_PILOT:"disabled",LOCAL_REVIEW_ADMIN_KEY:"disabled",VOTES_LIVE:live?"enabled":"disabled"});
   return secure(await accountNavigation(live?await sponsored(response,env.DB,url.pathname):response,account));
  }catch{return secure(new Response("Backend temporarily unavailable",{status:503}));}
