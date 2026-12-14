@@ -80,6 +80,16 @@ export async function beginAdvertisingCheckout(db:D1Database,c:StripeAdConfig,id
  if(!url)throw Object.assign(Error("Stripe hosted checkout URL not accepted."),{code:"STRIPE_CHECKOUT_URL_REJECTED"});
  return url;
 }
+// Recovery path for a delayed or missed webhook. Never creates a Checkout
+// Session, takes a payment, or trusts the browser's claimed payment state.
+export async function reconcileExistingAdvertisingPayment(db:D1Database,c:StripeAdConfig,id:string,account:string){
+ if(!/^[a-f0-9-]{36}$/.test(id))return false;
+ const p=await db.prepare("SELECT p.* FROM advertising_payments p JOIN advertising_requests r ON r.id=p.request_id WHERE p.request_id=? AND r.account_id=?").bind(id,account).first<Row>();
+ if(!p||p.live_mode!==c.live||p.return_origin!==c.origin||!p.session_id||!prefix(p.session_id,c.live?"cs_live_":"cs_test_")||!["creating","open","review"].includes(p.state))return false;
+ const s=await api<StripeSession>(c,"checkout/sessions/"+p.session_id);
+ await sync(db,p,s);
+ return true;
+}
 export async function verifyStripeSignature(raw:string,header:string,secret:string,now=Math.floor(Date.now()/1000)){
  const parts=header.split(",").map(x=>x.split("="));
  const times=parts.filter(x=>x[0]==="t").map(x=>x[1]);
