@@ -1,29 +1,64 @@
 // Localhost-only Node backend; never read production environment credentials.
 import pg from "pg";
 import {build} from "esbuild";
+import {emitKeypressEvents} from "node:readline";
+import {spawnSync} from "node:child_process";
 import {connectionFromClipboard} from "./neon-import-d1.mjs";
 import {createNeonUpstream} from "../server/neon-runtime.mjs";
 import {createPostgresDatabase} from "../server/postgres-d1.mjs";
 import {postgresApplicationSql} from "../server/postgres-application-sql.mjs";
 import {stripeAdConfig,advertisingWebhook} from "../src/stripe-ads.ts";
 
+// Accept clipboard values without printing them or persisting them. This avoids
+// CMD set /p paste and quoting issues on Windows. The mode still refuses live keys.
+const stripeFields=[
+ ["BGR_AD_STRIPE_KEY",/^(?:sk_test_|rk_test_)[A-Za-z0-9_]+$/,"Stripe sandbox SECRET key (sk_test_ or rk_test_)"],
+ ["BGR_AD_STRIPE_PRICE",/^price_[A-Za-z0-9_]+$/,"Stripe sandbox Price ID (price_)"],
+ ["BGR_AD_STRIPE_WEBHOOK",/^whsec_[A-Za-z0-9_]+$/,"Stripe CLI webhook signing secret (whsec_)"]
+];
+async function stripeClipboardValue(name,pattern,hint){
+ const input=process.stdin;
+ if(process.platform!=="win32"||!input.isTTY)throw Object.assign(Error("Interactive Windows CMD required for clipboard setup"),{code:"STRIPE_CLIPBOARD_UNAVAILABLE"});
+ emitKeypressEvents(input);
+ for(;;){
+  process.stdout.write("Copy "+hint+", return here and press Enter ONLY (Ctrl+C cancels): ");
+  await new Promise((ok,fail)=>{
+   input.setRawMode(true);input.resume();
+   function cleanup(){input.off("keypress",listener);input.setRawMode(false);input.pause();process.stdout.write("\n");}
+   function listener(str,key){
+    if(key?.ctrl&&key.name==="c"){cleanup();fail(Object.assign(Error("Cancelled"),{code:"STRIPE_SETUP_CANCELLED"}));return;}
+    if(key?.name==="return"||key?.name==="enter"||str==="\r"||str==="\n"){cleanup();ok();}
+   }
+   input.on("keypress",listener);
+  });
+  const result=spawnSync("powershell.exe",["-NoProfile","-NonInteractive","-Command","[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Clipboard -Raw"],{encoding:"utf8",windowsHide:true,timeout:10000,maxBuffer:16384});
+  const value=result.status===0&&!result.error?String(result.stdout??"").replace(/^\uFEFF/,"").trim():"";
+  if(pattern.test(value)){console.log(name+": accepted (format only; value hidden).");return value;}
+  console.log(name+": clipboard does not contain the expected value. Copy ONLY the "+hint+" and try again. No secret printed.");
+ }
+}
 export async function startNeonLocal({key,ownerEmail,ownerPassword,syntheticOrigin,localOrigin}){
+ const clipboardSetup=process.argv.includes("--stripe-sandbox");
+ const requested=clipboardSetup||process.env.BGR_AD_STRIPE_MODE==="test";
  const testStripe={BGR_AD_STRIPE_MODE:"test",BGR_AD_STRIPE_KEY:process.env.BGR_AD_STRIPE_KEY,BGR_AD_STRIPE_PRICE:process.env.BGR_AD_STRIPE_PRICE,BGR_AD_STRIPE_WEBHOOK:process.env.BGR_AD_STRIPE_WEBHOOK,BGR_AD_RETURN_ORIGIN:localOrigin};
+ if(clipboardSetup){
+  console.log("Stripe sandbox clipboard setup: values are held in memory only. Do not paste them into CMD.");
+  for(const [name,pattern,hint] of stripeFields){
+   if(name==="BGR_AD_STRIPE_PRICE"&&pattern.test(testStripe[name]??"")){console.log(name+": existing Price ID accepted.");continue;}
+   testStripe[name]=await stripeClipboardValue(name,pattern,hint);
+  }
+ }
  const stripe=stripeAdConfig(testStripe,localOrigin);
- const stripeEnabled=process.env.BGR_AD_STRIPE_MODE==="test"&&!!stripe;
- if(process.env.BGR_AD_STRIPE_MODE==="test"&&!stripe){
-  const checks=[
-   ["BGR_AD_STRIPE_KEY",/^(?:sk_test_|rk_test_)[A-Za-z0-9_]+$/,"a sandbox secret key beginning sk_test_ or rk_test_"],
-   ["BGR_AD_STRIPE_PRICE",/^price_[A-Za-z0-9_]+$/,"a price ID beginning price_"],
-   ["BGR_AD_STRIPE_WEBHOOK",/^whsec_[A-Za-z0-9_]+$/,"the Stripe CLI signing secret beginning whsec_"]
-  ];
-  for(const [name,pattern,hint] of checks){
+ const stripeEnabled=requested&&!!stripe;
+ if(requested&&!stripe){
+  for(const [name,pattern,hint] of stripeFields){
    if(!pattern.test(testStripe[name]??""))console.error("Stripe local configuration: "+name+" is missing or invalid; expected "+hint+".");
   }
   console.error("Local Stripe preflight refused startup. No credentials printed; live keys are never accepted locally.");
   throw Object.assign(Error("Local Stripe configuration invalid"),{code:"STRIPE_TEST_CONFIG_INVALID"});
  }
  if(stripeEnabled)console.log("Stripe sandbox configuration format verified (provider connection not yet tested).");
+ else console.log("Stripe sandbox checkout disabled for this local session.");
  const config=await connectionFromClipboard(); // importer pins the direct development endpoint
  const bundle=await build({entryPoints:["src/netlify-backend.ts"],bundle:true,platform:"node",target:"node24",format:"esm",write:false,logLevel:"silent"});
  const {backendFetch}=await import("data:text/javascript;base64,"+Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
