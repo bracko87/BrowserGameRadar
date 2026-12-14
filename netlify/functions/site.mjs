@@ -30,7 +30,7 @@ function secure(response){
 }
 const message=(text,status)=>new Response(text,{status,headers:{"Content-Type":"text/plain; charset=utf-8"}});
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{Location:path,...(cookie?{"Set-Cookie":cookie}:{})}});
-const nextPath=value=>value==="/submit"?"/submit":value==="/news/submit"?"/news/submit":"/review-admin";
+const nextPath=value=>value==="/submit"?"/submit":value==="/news/submit"?"/news/submit":value==="/review-admin"?"/review-admin":"/review-admin?section=overview";
 const userCookie="__Host-bgr-user";
 const userPost=new Set(["/auth/google/start","/register","/login","/forgot-password","/account/confirm","/logout","/developer/submit","/developer/edit","/developer/news","/account/notifications","/account/settings","/game/reaction","/game/review","/game/vote","/game/guest-vote","/game/visit","/privacy/analytics","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/advertise/request"]);
 const cookie=(value,age)=>COOKIE+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+age;
@@ -238,7 +238,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    }
    if(owner&&(privateRoute||path==="/submit")&&response.headers.get("content-type")?.startsWith("text/html")){
     const html=await response.text();
-    const adminNav='<a href="/review-admin" class="register">Administrator</a><form class="header-logout" method="post" action="/owner-logout"><button type="submit">Sign out</button></form>';
+    const adminNav='<a href="/review-admin?section=overview" class="register">Administrator</a><form class="header-logout" method="post" action="/owner-logout"><button type="submit">Sign out</button></form>';
     return secure(new Response(html.replaceAll('<a href="/submit">Submit Game</a><a href="/login">Login</a><a class="register" href="/register">Register</a>',adminNav),{status:response.status,headers:out}));
    }
    if(analyticsEnabled&&request.method==="GET"&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html")&&!privateRoute){
