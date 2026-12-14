@@ -507,7 +507,7 @@ export function advertisePage() {
 }
 
 export function partnersPage() {
-  return page("Our Partners", '<div class="wrap interior partners-page"><header class="partners-heading"><h1>Our Partners</h1></header><div class="partners-grid"><a class="card partner-card" href="https://www.nextqueststudio.net/" target="_blank" rel="noopener noreferrer"><div class="partner-card-art"><img src="/brand/next-quest-partner.svg" alt="" width="480" height="233"></div><div class="partner-card-caption"><h2>Next Quest Studio</h2><span class="partner-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg></span></div></a></div></div>');
+  return page("Our Partners", '<div class="wrap interior partners-page"><header class="partners-heading"><h1>Our Partners</h1><p class="partners-subtitle">Meet the partners who support Browser Game Radar and the independent gaming community.</p></header><div class="partners-grid"><a class="card partner-card" href="https://www.nextqueststudio.net/" target="_blank" rel="noopener noreferrer"><div class="partner-card-art"><img src="/brand/next-quest-partner.svg" alt="" width="480" height="233"></div><div class="partner-card-caption"><h2>Next Quest Studio</h2><span class="partner-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg></span></div></a></div></div>');
 }
 
 export function languagePage() {
