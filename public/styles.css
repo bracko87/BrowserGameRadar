@@ -714,3 +714,5 @@ p { overflow-wrap: anywhere; }
 
 /* Compact second statistics row; existing hero layout is untouched. */
 .hero-activity-stats{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:.35rem 0;margin:.55rem 0 0;padding:0;width:fit-content;max-width:100%}.hero-activity-stats div{display:flex;flex:0 0 auto;flex-direction:column-reverse;border-left:1px solid #ffffff25;padding:0 .6rem;min-width:0}.hero-activity-stats div:first-child{border:0;padding-left:0}.hero-activity-stats div:last-child{padding-right:0}.hero-activity-stats dt{color:#b9c9d4;font-size:.625rem;letter-spacing:.025em;white-space:nowrap}.hero-activity-stats dd{color:#fff;font-size:.8rem;line-height:1.1;font-weight:550;font-variant-numeric:tabular-nums;margin:0 0 .15rem}@media(max-width:520px){.hero-activity-stats{gap:.4rem 0}.hero-activity-stats div{padding-inline:.4rem}.hero-activity-stats div:first-child{padding-left:0}}
+
+[data-automatic-release][hidden]{display:none!important}

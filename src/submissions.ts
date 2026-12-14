@@ -1,4 +1,5 @@
 import { escapeHtml, page } from "./pages";
+import { isUnreleased, requestedSchedule, validReleaseDate } from "./automatic-releases";
 import { notifyAdministrator, guestPage, type GuestConfig } from "./guest-intake";
 
 export const submissionGenres = ["Management","Sports","Simulation","Strategy","RPG","MMO","Action","Adventure","Racing","Puzzle","Survival","Casual","Sandbox","Other"] as const;
@@ -128,6 +129,9 @@ export function validateSubmission(form: URLSearchParams, hosted = false) {
   const officialUrl = link("official_url");
   const storeUrl = link("store_url");
   if (status === "Released" && !officialUrl && !storeUrl) throw new InvalidSubmission("Released games need an official website or store page.");
+  const autoReleaseEligible=isUnreleased(status);
+  const autoReleaseDate=requestedSchedule(form,status,autoReleaseEligible);
+  if(autoReleaseDate&&(!validReleaseDate(autoReleaseDate)||(!officialUrl&&!storeUrl)))throw new InvalidSubmission("Automatic release requires an exact valid date and an official website or store page.");
   const details = {
     shortDescription: field("short_description",300,true),
     description: field("description",5000),
@@ -137,7 +141,8 @@ export function validateSubmission(form: URLSearchParams, hosted = false) {
     modes: choices("mode",submissionModes),
     languages: field("languages",250),
     status,
-    releasePeriod: field("release_period",100),
+    releasePeriod: autoReleaseDate||field("release_period",100),
+    autoReleaseEligible, autoReleaseDate,
     officialUrl, storeUrl, videoUrl: link("video_url"),
     logoUrl: link("logo_url"), coverUrl: link("cover_url"),
     screenshots: [link("screenshot_1"),link("screenshot_2"),link("screenshot_3")].filter(Boolean),
@@ -167,6 +172,7 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     // Account identity is taken exclusively from the authenticated session.
     if (identity) form.set("email", identity.email);
     const input = validateSubmission(form, hosted);
+    if(input.details.autoReleaseDate&&input.details.autoReleaseDate<new Date().toISOString().slice(0,10))throw new InvalidSubmission("Choose today or a future automatic release date.");
     if(identity?.role==="player"&&input.details.submissionRole!=="community")throw new InvalidSubmission("Choose Player / community member for this account, or contact the administrator to verify developer status.");
     const keyBytes = new TextEncoder().encode(JSON.stringify([...(guest ? identity ? ["registered",identity.id] : ["public_guest"] : hosted ? ["owner_beta"] : []),input.email,input.title.normalize("NFKC").toLowerCase()]));
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",keyBytes));

@@ -10,6 +10,9 @@ export interface Game {
   upcoming: number;
   development_status: string;
   planned_release_date: string | null;
+  auto_release_eligible?: number | null;
+  auto_release_date?: string | null;
+  auto_released_on?: string | null;
   listing_status: string | null;
   website_verification_status: string | null;
   last_verified_at: string | null;
@@ -70,7 +73,7 @@ function gameRows(preview: boolean) {
     d.logo, ${preview ? "p.kind" : "NULL"} AS kind,
     ${preview ? "COALESCE(d.upcoming, p.upcoming)" : "d.upcoming"} AS upcoming,
     ${preview ? "COALESCE(d.development_status, CASE WHEN p.upcoming = 1 THEN 'Coming Soon' ELSE 'Released' END)" : "d.development_status"} AS development_status,
-    d.planned_release_date, d.listing_status, d.website_verification_status, d.last_verified_at,
+    d.planned_release_date, d.auto_release_eligible, d.auto_release_date, d.auto_released_on, d.listing_status, d.website_verification_status, d.last_verified_at,
     d.registration_required, d.guest_access, d.multiplayer_availability, d.platform_owned,
     d.developer, d.business_model, d.official_url, d.verified_release_date,
     (SELECT c.slug FROM categories c JOIN game_categories gc ON gc.category_id = c.id
@@ -108,7 +111,7 @@ export async function listGames(db: D1Database, preview: boolean, filters: Catal
     "coming-soon": `${lifecycle} IN ('Coming Soon', 'In Development', 'Alpha', 'Beta', 'Early Access')`,
   }[scope];
   const order = filters.sort === "name" ? "lower(g.title), g.slug"
-    : scope === "released" ? "d.verified_release_date IS NULL, d.verified_release_date DESC, g.slug"
+    : scope === "released" ? "COALESCE(d.verified_release_date,d.auto_released_on) IS NULL, COALESCE(d.verified_release_date,d.auto_released_on) DESC, g.slug"
     : scope === "upcoming" || scope === "coming-soon" ? "d.planned_release_date IS NULL, d.planned_release_date, g.slug"
     : "listing_date DESC, g.slug";
   const { results } = await db.prepare(`${gameRows(preview)}
@@ -272,7 +275,7 @@ export async function homepageGames(db: D1Database, preview: boolean, _query: st
   const lifecycle = preview ? "COALESCE(d.development_status, CASE WHEN p.upcoming = 1 THEN 'Coming Soon' ELSE 'Released' END)" : "d.development_status";
   const [editorial, released, comingSoon, recent, counts, members, ranked, housePromotions] = await Promise.all([
     editorialGames(db, preview),
-    db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} = 'Released' ORDER BY listing_date DESC, g.slug LIMIT 3`).all<Game>(),
+    db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} = 'Released' ORDER BY COALESCE(d.auto_released_on,substr(COALESCE(d.published_at,g.created_at),1,10)) DESC, listing_date DESC, g.slug LIMIT 3`).all<Game>(),
     db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} IN ('Coming Soon', 'In Development', 'Alpha', 'Beta', 'Early Access') ORDER BY d.planned_release_date IS NULL, d.planned_release_date, g.slug LIMIT 10`).all<Game>(),
     db.prepare(`${rows} WHERE ${visible(preview)} ORDER BY listing_date DESC, g.slug LIMIT 10`).all<Game>(),
     db.prepare(`SELECT count(*) AS total, count(CASE WHEN ${lifecycle}='Released' THEN 1 END) AS released, count(CASE WHEN ${lifecycle} IN ('Coming Soon','In Development','Alpha','Beta','Early Access') THEN 1 END) AS upcoming FROM games g LEFT JOIN public_game_details d ON g.id=d.game_id ${preview ? "LEFT JOIN game_preview_details p ON g.id=p.game_id" : ""} WHERE ${visible(preview)}`).first<{total:number;released:number;upcoming:number}>(),

@@ -27,6 +27,17 @@ menu?.addEventListener("keydown", (event) => {
 const gameSubmission = document.querySelector("#submission-preview, #owner-edit-form");
 if (gameSubmission instanceof HTMLFormElement) {
   const ownerEdit = gameSubmission.id === "owner-edit-form";
+  const scheduleInput=gameSubmission.elements.namedItem("auto_release_date");
+  const scheduleStatus=gameSubmission.elements.namedItem("status");
+  if(scheduleInput instanceof HTMLInputElement && scheduleStatus instanceof HTMLSelectElement){
+    const refreshSchedule=()=>{
+      const available=["Coming Soon","In Development","Alpha","Beta","Early Access"].includes(scheduleStatus.value);
+      scheduleInput.closest("[data-automatic-release]").hidden=!available;
+      scheduleInput.disabled=!available;
+    };
+    scheduleStatus.addEventListener("change",refreshSchedule);
+    refreshSchedule();
+  }
   const hosted = ownerEdit || gameSubmission.dataset.hosted === "true";
   const maxStored = 512 * 1024;
   const maxOriginal = ownerEdit ? 5_000_000 : 1_000_000;
@@ -121,10 +132,10 @@ if (gameSubmission instanceof HTMLFormElement) {
     const status = gameSubmission.elements.namedItem("status");
     const releaseFeedback = gameSubmission.querySelector("#release-link-feedback");
     function checkRelease(warn = false) {
-      const missing = status.value === "Released" && !website.value.trim() && !store.value.trim();
+      const missing = (status.value === "Released" || (scheduleInput && !scheduleInput.disabled && !!scheduleInput.value)) && !website.value.trim() && !store.value.trim();
       // Keep native URL validation separate from this cross-field requirement.
       if (missing && warn) {
-        releaseFeedback.textContent = "Released games require an official website or store page.";
+        releaseFeedback.textContent = "Released games and scheduled releases require an official website or store page.";
         releaseFeedback.classList.add("field-error");
       } else {
         releaseFeedback.textContent = "";
@@ -136,6 +147,7 @@ if (gameSubmission instanceof HTMLFormElement) {
       field.addEventListener("change", () => checkRelease(true));
       field.addEventListener("input", () => checkRelease(false));
     }
+    scheduleInput?.addEventListener("change",()=>checkRelease(true));
     website.addEventListener("blur", () => checkRelease(true));
     store.addEventListener("blur", () => checkRelease(true));
     const relationship = gameSubmission.elements.namedItem("submission_role");

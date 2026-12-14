@@ -1,3 +1,4 @@
+import { scheduledReleaseField } from "./automatic-releases";
 import { rankingPageNumber, type Category, type Game, type RankedGame } from "./catalog";
 import { escapeHtml, gameCard, gameHref, page, homeGameBanners, voteFeedback } from "./pages";
 import { hasSiteInformation, siteInformationPage } from "./site-information";
@@ -113,6 +114,7 @@ export function submissionPage(intake: boolean, registered = false, hosted = fal
       <label>Supported languages <small>Maximum 250 characters</small><input name="languages" maxlength="250" placeholder="English, German, ..."></label>
       <label>Release status * <select name="status">${options(submissionStatuses)}</select></label>
       <label>Release date or expected period <small>Maximum 100 characters; e.g. Q2 2027 or TBA</small><input name="release_period" maxlength="100" placeholder="e.g. March 2027, Q2 2027 or TBA"></label>
+      ${scheduledReleaseField(null,true)}
       <h2>Links and media</h2><p class="muted">Use HTTPS links, maximum 1,000 characters each. Released games require an official website or store page.</p>
       <label>Official website <input name="official_url" maxlength="1000" type="url" placeholder="https://"></label>
       <label>Store page (Steam, mobile store or other) <input name="store_url" maxlength="1000" type="url" placeholder="https://"></label>
