@@ -43,3 +43,5 @@ Run npm run build:netlify, node --test test/homepage.test.mjs, and npm run dev:n
 ## Local visual feedback — 14.12.2026
 
 Owner confirmed the Reddit main navigation link, the initial Partners page and the presence of the Google login/registration buttons in localhost. Real Google login could not be tested because the canonical HTTPS origin is required. Owner requested a more professional Partners page, retaining only the single linked logo and name card. Updated the layout with a larger logo panel, a restrained navy caption, accessible external-link cue, responsive spacing and keyboard/hover styling. Final visual review of this revision and automated build output remain pending. Stripe configuration remains pending; no deployment approved.
+
+Owner reviewed the improved Partners card and requested a short subtitle under the page heading. Added: "Meet the partners who support Browser Game Radar and the independent gaming community." Existing card, logo, link and navigation remain unchanged. Proceed with Stripe checkout preparation; live charging remains gated by tax confirmation, credentials and testing.
