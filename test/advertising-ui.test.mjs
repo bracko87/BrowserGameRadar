@@ -176,3 +176,12 @@ test("campaign dates are displayed day.month.year but date input stays ISO",asyn
  assert.match(html,/15\.12\.2026 – 13\.01\.2027/);
  assert.match(html,/name="requested_start" value="\d{4}-\d{2}-\d{2}"/);
 });
+
+ test("valid live configuration exposes a €9 checkout only for an approved unpaid campaign",async()=>{
+ const {stripeAdConfig}=await import("../src/stripe-ads.ts");
+ const config=stripeAdConfig({BGR_AD_STRIPE_MODE:"live",BGR_AD_STRIPE_KEY:"sk_live_fixture",BGR_AD_STRIPE_PRICE:"price_fixture",BGR_AD_STRIPE_WEBHOOK:"whsec_fixture"},"https://www.browsergameradar.com",async()=>{throw Error("Rendering must not contact Stripe");});
+ assert.ok(config);const campaign={...game,id,game_id:game.id,account_id:account.id,status:"approved",reason:"",creative_url:"",message:form.message,billing_email:account.email,requested_start:date,starts_at:date,ends_at:new Date(Date.parse(date)+30*86400000).toISOString().slice(0,10),payment_state:null};
+ const render=async row=>await (await advertisingMember(fakeDb({ads:[row]}),account,req("/advertise/request"),config)).text();
+ assert.match(await render(campaign),/Pay €9 securely with Stripe/);assert.match(await render({...campaign,payment_state:"open"}),/Resume Stripe Checkout/);
+ for(const row of [{...campaign,status:"pending"},{...campaign,status:"active",payment_state:"paid"},{...campaign,payment_state:"review"}])assert.doesNotMatch(await render(row),/Pay €9 securely with Stripe/);
+ });
