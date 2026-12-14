@@ -33,7 +33,7 @@ test("homepage, navigation and local catalog", async (t) => {
     assert.match(html, /aria-label="Main navigation"[^>]*>[\s\S]*?class="nav-reddit"[^>]*href="https:\/\/www\.reddit\.com\/r\/BrowserGameRadar\//);
     assert.match(html, /aria-label="Mobile navigation"[^>]*>[\s\S]*?href="\/partners"/);
     const partners=await worker.fetch("/partners");assert.equal(partners.status,200);
-    const partnerHtml=await partners.text();assert.match(partnerHtml,/class="card partner-card" href="https:\/\/www\.nextqueststudio\.net\//);assert.match(partnerHtml,/src="\/brand\/next-quest-partner\.svg"/);assert.equal((partnerHtml.match(/class="card partner-card"/g)||[]).length,1);assert.match(partnerHtml,/class="partner-card-art"/);assert.match(partnerHtml,/class="partner-card-caption"><h2>Next Quest Studio<\/h2>/);
+    const partnerHtml=await partners.text();assert.match(partnerHtml,/class="card partner-card" href="https:\/\/www\.nextqueststudio\.net\//);assert.match(partnerHtml,/src="\/brand\/next-quest-partner\.svg"/);assert.equal((partnerHtml.match(/class="card partner-card"/g)||[]).length,1);assert.match(partnerHtml,/class="partners-subtitle">Meet the partners who support Browser Game Radar and the independent gaming community\./);assert.match(partnerHtml,/class="partner-card-art"/);assert.match(partnerHtml,/class="partner-card-caption"><h2>Next Quest Studio<\/h2>/);
     for (const heading of ["Game of the Day", "Top Games", "Browse by Category",
       "Recently Added Games", "Coming Soon", "Latest Game News"]) assert.ok(html.includes(heading));
     for (const category of ["sports", "management", "strategy", "simulation", "rpg", "multiplayer"]) {
