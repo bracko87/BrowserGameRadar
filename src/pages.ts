@@ -82,7 +82,7 @@ export function page(title: string, content: string, status = 200) {
   <footer class="site-footer">
     <div class="wrap footer-inner">
       ${wordmark()}
-      <nav aria-label="Footer"><a href="/about">About</a><a href="/contact">Contact</a><a href="/submit">Submit Game</a><a href="/privacy">Privacy</a><a href="/impressum">Impressum</a><a href="/terms">Terms</a></nav>
+      <nav aria-label="Footer"><a href="/about">About</a><a href="/contact">Contact</a><a href="/submit">Submit Game</a><a href="https://www.reddit.com/r/BrowserGameRadar/" target="_blank" rel="noopener noreferrer">Reddit Community</a><a href="/privacy">Privacy</a><a href="/impressum">Impressum</a><a href="/terms">Terms</a></nav>
       <div class="footer-meta"><a class="language" href="/language">Language <strong>${english.label}</strong></a></div>
     </div>
   </footer>
