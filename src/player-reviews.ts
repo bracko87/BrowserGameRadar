@@ -1,3 +1,4 @@
+import {displayDate} from "./display-date";
 import { escapeHtml as esc } from "./pages";
 import { adminScreen } from "./admin-layout";
 import {adminFocus,focusNotice} from "./admin-overview";
@@ -11,7 +12,7 @@ const error=(message:string,status:number)=>new Response(message,{status,headers
 export async function reviewSection(db:D1Database,game:Game,account:HostedAccount|null){
  if(game.development_status!=="Released")return '<p>Player reviews open when this game is released.</p>';
  const {results}=await db.prepare("SELECT r.body,r.published_at,a.display_name FROM player_reviews r JOIN accounts a ON a.id=r.account_id WHERE r.game_id=? AND r.status='approved' AND a.disabled_at IS NULL ORDER BY r.published_at DESC,r.id DESC LIMIT 5").bind(game.id).all<{body:string;published_at:string;display_name:string}>();
- const list=results.length?results.map(r=>'<article class="player-review"><strong>'+esc(r.display_name)+'</strong> <time datetime="'+esc(r.published_at)+'">'+esc(r.published_at.slice(0,10))+'</time><p class="community-copy">'+esc(r.body)+'</p></article>').join(""):'<p>No player reviews yet.</p>';
+ const list=results.length?results.map(r=>'<article class="player-review"><strong>'+esc(r.display_name)+'</strong> <time datetime="'+esc(r.published_at)+'">'+esc(displayDate(r.published_at))+'</time><p class="community-copy">'+esc(r.body)+'</p></article>').join(""):'<p>No player reviews yet.</p>';
  if(!account)return list+'<p><a href="/login">Sign in</a> to leave a short review.</p>';
  if(await db.prepare("SELECT 1 FROM game_owners WHERE game_id=? AND account_id=?").bind(game.id,account.id).first())return list+'<p>Game owners cannot review their own game.</p>';
  const own=await db.prepare("SELECT body,status FROM player_reviews WHERE game_id=? AND account_id=?").bind(game.id,account.id).first<{body:string;status:string}>();

@@ -405,7 +405,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(await text(get(saved.headers.get("location"),admin)),/Game changes saved successfully/);
  const edited=await text(get("/games/airlinerra"));
  assert.match(edited,/Administrator updated the published catalogue/);
- assert.match(edited,/Listing date \(corrected\)<\/dt><dd>2026-11-20/);
+ assert.match(edited,/Listing date \(corrected\)<\/dt><dd>20\\.11\\.2026/);
  assert.match(await text(get(adminEdit,admin)),/Correct verified fixture listing date/);
  await pilot.withDatabase(async db=>{const row=await db.prepare("SELECT published_at FROM public_game_details WHERE game_id=?").bind("owner-airlinerra").first();assert.equal(row.published_at,"2026-12-06T00:00:00Z");assert.equal((await db.prepare("SELECT count(*) AS n FROM listing_date_corrections WHERE game_id=?").bind("owner-airlinerra").first()).n,1);});
  changes.delete("listing_date");changes.delete("listing_date_reason");
@@ -415,8 +415,8 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.equal((await post(dateEdit,dateFields,admin,"https://other.invalid")).status,403);
  assert.equal((await post(dateEdit,{...dateFields,listing_date_reason:""},admin)).status,400);
  const dateSaved=await post(dateEdit,dateFields,admin);assert.equal(dateSaved.status,303,await dateSaved.text());
- assert.match(await text(get(dateSaved.headers.get("location"),admin)),/Listing date saved successfully: <strong>2026-11-21/);
- assert.match(await text(get("/games/airlinerra")) ,/Listing date \(corrected\)<\/dt><dd>2026-11-21/);
+ assert.match(await text(get(dateSaved.headers.get("location"),admin)),/Listing date saved successfully: <strong>21\\.11\\.2026/);
+ assert.match(await text(get("/games/airlinerra")) ,/Listing date \(corrected\)<\/dt><dd>21\\.11\\.2026/);
  assert.match(await text(get("/games?q=Airlinerra")),/Listed \(corrected\) <time datetime="2026-11-21">/);
  assert.equal((await post(dateEdit,dateFields,admin)).status,400);
  // Actual launch date is independently editable without a listing-date correction reason.
@@ -430,7 +430,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const savedLaunch=await post(launchEdit,launchFields,admin);
  assert.equal(savedLaunch.status,303,await savedLaunch.text());
  assert.match(await text(get(savedLaunch.headers.get("location"),admin)),/Actual release date saved successfully/);
- assert.match(await text(get("/games/tennis-legacy-rise-to-glory")),/2026-11-15.*verified/);
+ assert.match(await text(get("/games/tennis-legacy-rise-to-glory")),/15\\.11\\.2026.*verified/);
 
  const adminMedia=edited.match(/src="(\/review-media\/[a-f0-9-]{36})"/)[1];
  assert.equal((await get(adminMedia)).headers.get("content-type"),"image/png");

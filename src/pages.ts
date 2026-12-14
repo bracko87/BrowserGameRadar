@@ -1,3 +1,4 @@
+import {displayDate} from "./display-date";
 import { pageSize, platformOptions, type CatalogFilters, type Category, type Game, type RankedGame, type GameLanguage, type GamePlatform, type Scope } from "./catalog";
 import { radar } from "./radar";
 
@@ -374,16 +375,16 @@ export function directory(
 function dateText(game: Game, scope: Scope) {
   if (scope === "released") {
     const date = game.verified_release_date;
-    return date ? `Verified release date <time datetime="${escapeHtml(date)}">${escapeHtml(date)}</time>` : "Release date not confirmed";
+    return date ? `Verified release date <time datetime="${escapeHtml(date)}">${escapeHtml(displayDate(date))}</time>` : "Release date not confirmed";
   }
   if (scope === "upcoming" || scope === "coming-soon") {
     const date = game.planned_release_date;
-    if (!date && game.release_period) return `Planned release ${escapeHtml(game.release_period)}`;
-    return date ? `Planned release <time datetime="${escapeHtml(date)}">${escapeHtml(date)}</time>` : "To be announced";
+    if (!date && game.release_period) return `Planned release ${escapeHtml(displayDate(game.release_period))}`;
+    return date ? `Planned release <time datetime="${escapeHtml(date)}">${escapeHtml(displayDate(date))}</time>` : "To be announced";
   }
   const original=game.listing_date.slice(0,10), shown=game.corrected_listing_date??original;
   const date=escapeHtml(shown);
-  return `Listed${shown!==original?" (corrected)":""} <time datetime="${date}">${date}</time>`;
+  return `Listed${shown!==original?" (corrected)":""} <time datetime="${date}">${escapeHtml(displayDate(shown))}</time>`;
 }
 
 export function profile(game: Game, details: { categories: Category[]; languages: GameLanguage[]; related: Game[]; platforms: GamePlatform[] }, community?:{social:string;news:string;reviews?:string;awards?:string;platformPoints?:number;playerVotes?:number;voteStatus?:string}) {
@@ -402,16 +403,16 @@ export function profile(game: Game, details: { categories: Category[]; languages
           <dt>Developer</dt><dd>${escapeHtml(game.developer ?? "Unavailable")}</dd>
           <dt>Platforms</dt><dd>${escapeHtml(details.platforms.map(platform => platform.name).join(", ") || "Not specified")}</dd>
           <dt>Development status</dt><dd>${escapeHtml(game.development_status)}</dd>
-          <dt>${game.development_status==="Released"?"Reported release":"Planned release"}</dt><dd>${game.release_period ? escapeHtml(game.release_period) : game.planned_release_date ? `<time datetime="${escapeHtml(game.planned_release_date)}">${escapeHtml(game.planned_release_date)}</time>` : "To be announced"}</dd>
+          <dt>${game.development_status==="Released"?"Reported release":"Planned release"}</dt><dd>${game.release_period ? escapeHtml(displayDate(game.release_period)) : game.planned_release_date ? `<time datetime="${escapeHtml(game.planned_release_date)}">${escapeHtml(displayDate(game.planned_release_date))}</time>` : "To be announced"}</dd>
           <dt>Platform ownership</dt><dd>${game.platform_owned === 1 ? "Operator-owned game; promotional listing" : "Independent listing"}</dd>
           <dt>Registration</dt><dd>${game.registration_required === null ? "Unavailable" : game.registration_required ? "Required to play" : "Not required to play"}</dd>
           <dt>Guest access</dt><dd>${game.guest_access === null ? "Unavailable" : game.guest_access ? "Available" : "Not available"}</dd>
           <dt>Multiplayer</dt><dd>${game.multiplayer_availability === null ? "Unavailable" : game.multiplayer_availability ? "Available" : "Not available"}</dd>
           <dt>Business model</dt><dd>${escapeHtml(game.business_model ?? "Unavailable")}</dd>
           <dt>Supported languages</dt><dd>${escapeHtml(details.languages.map(language => language.name).join(", ") || "Unavailable")}</dd>
-          <dt>Release date</dt><dd>${game.verified_release_date ? `<time datetime="${escapeHtml(game.verified_release_date)}">${escapeHtml(game.verified_release_date)}</time> (verified)` : "Not verified"}</dd>
-          <dt>Website verification</dt><dd>${game.website_verification_status === "verified" ? `Verified${game.last_verified_at ? ` on ${escapeHtml(game.last_verified_at.slice(0, 10))}` : ""}` : "Pending"}</dd>
-          <dt>Listing date${game.corrected_listing_date&&game.corrected_listing_date!==game.listing_date.slice(0,10)?" (corrected)":""}</dt><dd>${escapeHtml(game.corrected_listing_date??game.listing_date.slice(0,10))}</dd>
+          <dt>Release date</dt><dd>${game.verified_release_date ? `<time datetime="${escapeHtml(game.verified_release_date)}">${escapeHtml(displayDate(game.verified_release_date))}</time> (verified)` : "Not verified"}</dd>
+          <dt>Website verification</dt><dd>${game.website_verification_status === "verified" ? `Verified${game.last_verified_at ? ` on ${escapeHtml(displayDate(game.last_verified_at))}` : ""}` : "Pending"}</dd>
+          <dt>Listing date${game.corrected_listing_date&&game.corrected_listing_date!==game.listing_date.slice(0,10)?" (corrected)":""}</dt><dd>${escapeHtml(displayDate(game.corrected_listing_date??game.listing_date))}</dd>
           ${community?.platformPoints!==undefined?`<dt>Ranking score</dt><dd><strong>${((community.playerVotes??0)+community.platformPoints).toLocaleString("en")}</strong></dd><dt>Player votes</dt><dd>${(community.playerVotes??0).toLocaleString("en")}</dd><dt>Platform points</dt><dd><strong>${community.platformPoints.toLocaleString("en")}</strong> <small>(Random daily awards, not player votes or a popularity measure.)</small></dd>`:""}
           <dt>Official website</dt><dd>${website ? `<a data-outbound-game="${escapeHtml(game.slug)}" href="${escapeHtml(website)}" rel="external">${escapeHtml(new URL(website).hostname)}</a>` : "Unavailable"}</dd>
         </dl>
