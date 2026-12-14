@@ -1,0 +1,34 @@
+name: Tennis receipt integration (disposable, no deploy)
+on:
+  push:
+    branches: [feat/tennis-vote-receipts]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_fixture_only
+          POSTGRES_DB: radar_vote_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PGPASSWORD: local_fixture_only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: node --test test/tennis-vote-receipts.test.mjs test/guest-voting-gateway.test.mjs test/postgres-d1.test.mjs
+      - run: psql -h 127.0.0.1 -U postgres -d radar_vote_fixture -v ON_ERROR_STOP=1 -f test/tennis-vote-receipts.sql
