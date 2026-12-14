@@ -9,6 +9,7 @@
   "packageManager": "npm@11.21.3",
   "scripts": {
     "dev": "node scripts/dev-local.mjs",
+    "releases:dev": "node scripts/automatic-releases-dev.mjs",
     "db:migrate": "wrangler d1 migrations apply DB --local --persist-to .wrangler/local",
     "typecheck": "wrangler types worker-configuration.d.ts && tsc --noEmit",
     "build": "wrangler deploy --env=\"\" --dry-run --outdir dist",

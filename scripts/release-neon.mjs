@@ -44,7 +44,7 @@ async function check(){
  const sha=checkout();
  npm(["run","typecheck"]);
  run(process.execPath,["--test",...tests]);
- await build({entryPoints:["netlify/functions/site.mjs","netlify/functions/daily-points.mjs"],outdir:"dist/neon-preflight",bundle:true,platform:"node",target:"node24",format:"esm",packages:"external",write:false,logLevel:"silent"});
+ await build({entryPoints:["netlify/functions/site.mjs","netlify/functions/daily-points.mjs","netlify/functions/automatic-releases.mjs"],outdir:"dist/neon-preflight",bundle:true,platform:"node",target:"node24",format:"esm",packages:"external",write:false,logLevel:"silent"});
  console.log("PASS: both Netlify function dependency graphs");
  const site=siteId();
  nf(["functions:build","--src","netlify/functions","--functions",".wrangler/neon-functions"],false,180000);
