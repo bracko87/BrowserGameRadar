@@ -1,5 +1,5 @@
 import { catalogFilters, findCategory, getGame, homepageGames, listCategories, listGames, listLanguages, profileDetails, rankingPageGames, type Scope } from "./catalog";
-import { advertisePage, crossPromotionPage, directory, homepage, info, languagePage, newsPage, profile } from "./pages";
+import { advertisePage, crossPromotionPage, directory, homepage, info, languagePage, newsPage, partnersPage, profile } from "./pages";
 import { categoriesPage, hasPublicInformation, publicInformationPage, rankingsPage } from "./public-pages";
 import { receiveSubmission, submissionPilot } from "./submissions";
 import { accountPaths, accountRoute } from "./accounts";
@@ -24,7 +24,7 @@ export default {
     const catalogRoute = catalogRoutes.get(pathname);
     const information = hasPublicInformation(pathname);
     const known = ["/", "/health", "/news", "/language", "/cross-promotion", "/advertise",
-      "/rankings", "/categories", "/game-of-the-day", "/coming-soon"].includes(pathname)
+      "/rankings", "/categories", "/game-of-the-day", "/coming-soon", "/partners"].includes(pathname)
       || Boolean(gameRoute || categoryRoute || catalogRoute || information);
 
     const intake = submissionPilot(request, String(env.PUBLIC_PREVIEW), String(env.SUBMISSIONS_PILOT));
@@ -46,6 +46,7 @@ export default {
     if (pathname === "/advertise") return advertisePage();
     if (pathname === "/news") return newsPage();
     if (pathname === "/language") return languagePage();
+    if (pathname === "/partners") return partnersPage();
 
     const preview = String(env.PUBLIC_PREVIEW) === "enabled";
     try {
