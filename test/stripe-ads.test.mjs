@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHmac} from "node:crypto";
-import {stripeAdConfig,verifyAdvertisingPrice,checkoutUrl,checkoutParams,validSession,beginAdvertisingCheckout,verifyStripeSignature,advertisingWebhook} from "../src/stripe-ads.ts";
+import {stripeAdConfig,verifyAdvertisingPrice,checkoutUrl,checkoutParams,validSession,beginAdvertisingCheckout,reconcileExistingAdvertisingPayment,verifyStripeSignature,advertisingWebhook} from "../src/stripe-ads.ts";
 const id="11111111-2222-4333-8444-555555555555",origin="http://127.0.0.1:8787";
 const env={BGR_AD_STRIPE_MODE:"test",BGR_AD_STRIPE_KEY:"sk_test_fixture",BGR_AD_STRIPE_PRICE:"price_fixture",BGR_AD_STRIPE_WEBHOOK:"whsec_fixture"};
 const p={request_id:id,stripe_price:"price_fixture",live_mode:false,return_origin:origin,billing_email:"test@example.com",checkout_expires:Math.floor(Date.now()/1000)+3600,session_id:null,state:"creating"};
@@ -89,4 +89,14 @@ test("existing open session on alternate hosted path is resumed without creating
  assert.equal(await beginAdvertisingCheckout(mockDb({row:{...p,session_id:session.id,state:"open"}}),config(send),id,"owner"),alternate.url);assert.equal(posts,0);
  const invalid=async(url)=>Response.json(url.includes("/prices/")?price:{...alternate,url:"https://checkout.stripe.com/c/session/cs_test_other"});
  await assert.rejects(beginAdvertisingCheckout(mockDb({row:{...p,session_id:session.id,state:"open"}}),config(invalid),id,"owner"),{code:"STRIPE_CHECKOUT_URL_REJECTED"});
+});
+
+test("payment status recovery retrieves only an owned existing session and never creates another checkout",async()=>{
+ const paid={...session,status:"complete",payment_status:"paid",payment_intent:"pi_fixture",url:null};
+ const row={...p,session_id:session.id,state:"open"};const calls=[];const queries=[];
+ const db={prepare(sql){return {bind(...args){queries.push({sql,args});return {async first(){return sql.includes("SELECT p.*")?(args[1]==="owner"?row:null):{ok:true};}};}};}};
+ const c=config(async(url,init)=>{calls.push({url,method:init.method});return Response.json(paid);});
+ assert.equal(await reconcileExistingAdvertisingPayment(db,c,id,"other"),false);assert.equal(calls.length,0);
+ assert.equal(await reconcileExistingAdvertisingPayment(db,c,id,"owner"),true);assert.equal(calls.length,1);assert.equal(calls[0].method,"GET");assert.ok(calls[0].url.endsWith("/checkout/sessions/"+session.id));
+ assert.deepEqual(queries.at(-1).args,[id,session.id,"pi_fixture","paid",false,""]);
 });
