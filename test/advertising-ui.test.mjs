@@ -42,7 +42,7 @@ test("advertising request form renders and actual member handler submits pending
  const get=await advertisingMember(db,account,req("/advertise/request"),null);
  assert.equal(get.status,200);const html=await get.text();assert.match(html,/Submit advertising request/);assert.match(html,/name="upload_banner"/);assert.match(html,/multipart\/form-data/);
  const post=await advertisingMember(db,account,req("/advertise/request",form),null);
- assert.equal(post.status,303);assert.equal(post.headers.get("location"),"/advertise/request");
+ assert.equal(post.status,303);assert.match(post.headers.get("location"),/^\/advertise\/request\?submitted=[a-f0-9-]{36}$/);
  const write=db.calls.find(x=>x.op==="run");assert.ok(write.sql.includes("'pending'"));assert.equal(write.args[1],game.id);assert.equal(write.args[2],account.id);assert.equal(write.args[4],form.message);
  assert.equal(db.calls.filter(x=>x.op==="run").length,1);
 });
@@ -105,4 +105,14 @@ test("custom uploaded banner is saved with pending request; URL conflict is reje
  assert.equal(writes[1].args[0],writes[0].args[0]);assert.equal(writes[1].args[1],"image/png");
  const conflict=fakeDb();assert.equal((await advertisingMember(conflict,account,make("https://example.com/banner.png"),null)).status,400);
  assert.equal(conflict.calls.filter(c=>c.op==="run").length,0);
+});
+
+test("invalid advertising date displays specific feedback and retains draft",async()=>{
+ const db=fakeDb();
+ const response=await advertisingMember(db,account,req("/advertise/request",{...form,requested_start:"2000-01-01",creative_url:"https://example.com/banner.png"}),null);
+ assert.equal(response.status,400);const html=await response.text();
+ assert.match(html,/action-feedback-warning/);assert.match(html,/start date is too early or invalid/);
+ assert.match(html,/A real form regression test/);assert.match(html,/https:\/\/example.com\/banner.png/);
+ assert.match(html,/type="date" min="/);assert.match(html,/type="email" readonly/);
+ assert.equal(db.calls.filter(x=>x.op==="run").length,0);
 });

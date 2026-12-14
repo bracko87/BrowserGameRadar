@@ -718,3 +718,11 @@ p { overflow-wrap: anywhere; }
 [data-automatic-release][hidden]{display:none!important}
 
 .advertising-upload-preview[hidden],#advertising-upload-feedback[hidden]{display:none!important}.advertising-upload-preview{max-width:560px}.advertising-upload-preview img{display:block;width:100%;height:auto;max-height:300px;object-fit:contain;background:var(--surface,#fff);border:1px solid var(--border);border-radius:8px}#advertising-upload-feedback{color:#a12727}.ad-campaign .market-cover{max-width:460px;width:100%;height:auto;object-fit:contain}
+
+/* Consistent action feedback across account, submission and authentication pages. */
+.action-feedback{display:flex;align-items:flex-start;gap:18px;padding:24px;max-width:760px;margin:0 0 24px;border:1px solid var(--border);border-left:4px solid #5b7788;border-radius:10px;background:var(--surface,#fff);box-shadow:0 2px 8px #1028380a}
+.action-feedback-warning{border-left-color:#ac7624}.action-feedback-error{border-left-color:#ac4343}.action-feedback-success{border-left-color:#247b52}
+.action-feedback-icon{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:50%;background:#e8eef2;color:#435e70;font-size:1.25rem;font-weight:650}
+.action-feedback-warning .action-feedback-icon{background:#f7ecd9;color:#8a5a17}.action-feedback-error .action-feedback-icon{background:#f6e5e5;color:#953737}.action-feedback-success .action-feedback-icon{background:#e3f1e8;color:#236c49}
+.action-feedback-content{min-width:0;flex:1}.action-feedback-label{display:block;color:#526373;font-size:.73rem;font-weight:650;letter-spacing:.045em;text-transform:uppercase;margin-bottom:6px}.action-feedback h2{font-size:1.18rem;line-height:1.35;margin:0 0 8px}.action-feedback-message{font-size:1rem;line-height:1.6;margin:0;overflow-wrap:anywhere}.action-feedback-next{color:#536574;font-size:.9rem;line-height:1.55;margin:9px 0 0}.action-feedback-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.action-feedback-actions .button{width:auto}.ad-date-help{font-size:.84rem;margin:-6px 0 0}.submission-preview input[readonly]{background:#e9eef1;color:#405262}
+@media(max-width:600px){.action-feedback{padding:16px;gap:12px}.action-feedback-icon{width:32px;height:32px;flex-basis:32px}.action-feedback-actions .button{flex:1 1 auto;text-align:center}}

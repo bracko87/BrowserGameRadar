@@ -1,4 +1,5 @@
 import { escapeHtml, page } from "./pages";
+import { feedbackPage } from "./action-feedback";
 import { isUnreleased, requestedSchedule, validReleaseDate } from "./automatic-releases";
 import { notifyAdministrator, guestPage, type GuestConfig } from "./guest-intake";
 
@@ -153,9 +154,8 @@ export function validateSubmission(form: URLSearchParams, hosted = false) {
   return { title, developer, email, details };
 }
 
-function result(title: string, message: string, status: number) {
-  // All messages passed here are fixed server-controlled strings.
-  return page(title, '<div class="wrap interior"><h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(message)+'</p><p>Use your browser Back button to return to the completed form. Check the selected files before trying again.</p><a href="/submit">Start a new submission</a></div>', status);
+function result(title: string, message: string, status: number, registered=false) {
+  return feedbackPage(title,message,status,{next:"Use your browser Back button to return to the form. Check your selected files before trying again.",actions:[{label:"Open submission form",href:registered?"/developer/submit":"/submit"},{label:registered?"My submissions":"Browse games",href:registered?"/developer/games":"/games"}]});
 }
 
 export type SubmissionIdentity = { id: string; email: string; role?:string };
@@ -183,7 +183,7 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     if(existing){
       if(guest){
         await notifyAdministrator(db,guest,existing.id);
-        return guestPage("Submission already received",identity?"Your matching submission has already been received. View its status in My Game Radar.":"Thank you. Your submission has already been received. Our administrator will contact you by email about the review if needed.",202);
+        return guestPage("Submission already received",identity?"Your matching submission has already been received. View its status in My Game Radar.":"Thank you. Your submission has already been received. Our administrator will contact you by email about the review if needed.",202,"",!!identity);
       }
       return result("Submission already received","A matching submission already exists.",409);
     }
@@ -197,14 +197,14 @@ export async function receiveSubmission(request: Request, db: D1Database, identi
     if(guest){
       // The private queue is authoritative. Email failure must not make a visitor resubmit.
       await notifyAdministrator(db,guest,id);
-      return guestPage("Submission received",identity?"Thank you for submitting a game. Our administrator will review it. You can track the decision in My Game Radar; no additional email verification is required. Once approved, you will receive the game’s voting link and website banner by email. For games you manage, these are also available under My Game Radar → My games.":"Thank you for submitting a game. Our administrator will review your submission and contact you by email about the decision. No email verification or account is required.",201);
+      return guestPage("Submission received",identity?"Thank you for submitting a game. Our administrator will review it. You can track the decision in My Game Radar; no additional email verification is required. Once approved, you will receive the game’s voting link and website banner by email. For games you manage, these are also available under My Game Radar → My games.":"Thank you for submitting a game. Our administrator will review your submission and contact you by email about the decision. No email verification or account is required.",201,"",!!identity);
     }
     if(hosted) return page("Submission received", '<div class="wrap interior"><h1>Submission received</h1><p>Your game and images were saved to the hosted database. Your contact address is private. No verification email has been sent; owner review is required before publication.</p><p><a class="button primary" href="/review-admin">Review submission</a> <a href="/games">Browse games</a></p></div>',201);
     const message = "Your synthetic submission is stored privately and is pending email verification. No email was sent and no game was published. You can now review and publish it locally using the local review administrator.";
     if (receipt) return page("Test submission received", '<div class="wrap interior"><h1>Test submission received</h1><p>'+message+'</p><p>Save this one-time claim receipt privately. It allows a developer to request a claim, not to gain ownership.</p><code id="claim-receipt" style="overflow-wrap:anywhere">'+receipt+'</code><p><a href="/review-admin">Local review administrator</a> · <a href="/submit">Return to submission</a></p></div>',201);
     return page("Test submission received", '<div class="wrap interior"><h1>Test submission received</h1><p>'+message+'</p><a href="/developer/games">My submissions</a></div>',201);
   } catch (error) {
-    if (error instanceof InvalidSubmission) return result("Check your submission",error.message,400);
-    return result("Submission unavailable","The submission could not be stored. Try again later.",503);
+    if (error instanceof InvalidSubmission) return result("Check your submission",error.message,400,!!identity);
+    return result("Submission unavailable","The submission could not be stored. Try again later.",503,!!identity);
   }
 }
