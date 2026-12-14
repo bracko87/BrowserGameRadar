@@ -5,7 +5,7 @@ import { radar } from "./radar";
 const navigation = [
   ["Games", "/games"], ["Rankings", "/rankings"],
   ["New Games", "/new-games"], ["Coming Soon", "/coming-soon"], ["News", "/news"],
-  ["Cross-Promotion", "/cross-promotion"], ["Advertise", "/advertise"], ["Game Awards", "/awards"],
+  ["Cross-Promotion", "/cross-promotion"], ["Advertise", "/advertise"], ["Game Awards", "/awards"], ["Our Partners", "/partners"],
 ] as const;
 
 
@@ -41,7 +41,7 @@ function wordmark() {
 }
 
 function navLinks() {
-  return navigation.map(([label, href]) => `<a href="${href}">${label}</a>`).join("");
+  return navigation.map(([label, href]) => `<a href="${href}">${label}</a>`).join("") + '<a class="nav-reddit" href="https://www.reddit.com/r/BrowserGameRadar/" target="_blank" rel="noopener noreferrer">Reddit Community</a>';
 }
 
 function accountLinks() {
@@ -82,7 +82,7 @@ export function page(title: string, content: string, status = 200) {
   <footer class="site-footer">
     <div class="wrap footer-inner">
       ${wordmark()}
-      <nav aria-label="Footer"><a href="/about">About</a><a href="/contact">Contact</a><a href="/submit">Submit Game</a><a href="https://www.reddit.com/r/BrowserGameRadar/" target="_blank" rel="noopener noreferrer">Reddit Community</a><a href="/privacy">Privacy</a><a href="/impressum">Impressum</a><a href="/terms">Terms</a></nav>
+      <nav aria-label="Footer"><a href="/about">About</a><a href="/contact">Contact</a><a href="/partners">Our Partners</a><a href="/submit">Submit Game</a><a href="https://www.reddit.com/r/BrowserGameRadar/" target="_blank" rel="noopener noreferrer">Reddit Community</a><a href="/privacy">Privacy</a><a href="/impressum">Impressum</a><a href="/terms">Terms</a></nav>
       <div class="footer-meta"><a class="language" href="/language">Language <strong>${english.label}</strong></a></div>
     </div>
   </footer>
@@ -504,6 +504,10 @@ export function advertisePage() {
       <p>The proposed workflow reserves a placement for a calendar month after availability, artwork and destination review. Any future paid placement will remain separate from organic rankings and votes.</p>
     </section>
   </div>`);
+}
+
+export function partnersPage() {
+  return page("Our Partners", '<div class="wrap interior partners-page"><h1>Our Partners</h1><div class="partners-grid"><a class="card partner-card" href="https://www.nextqueststudio.net/" target="_blank" rel="noopener noreferrer"><img src="/brand/next-quest-partner.svg" alt="" width="480" height="233"><h2>Next Quest Studio</h2></a></div></div>');
 }
 
 export function languagePage() {
