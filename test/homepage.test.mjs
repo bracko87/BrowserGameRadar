@@ -29,6 +29,7 @@ test("homepage, navigation and local catalog", async (t) => {
     const home = await worker.fetch("/");
     assert.equal(home.status, 200);
     const html = await home.text();
+    assert.ok(html.includes('<a href="https://www.reddit.com/r/BrowserGameRadar/" target="_blank" rel="noopener noreferrer">Reddit Community</a>'));
     for (const heading of ["Game of the Day", "Top Games", "Browse by Category",
       "Recently Added Games", "Coming Soon", "Latest Game News"]) assert.ok(html.includes(heading));
     for (const category of ["sports", "management", "strategy", "simulation", "rpg", "multiplayer"]) {
