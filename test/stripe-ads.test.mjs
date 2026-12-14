@@ -19,8 +19,8 @@ test("Stripe mode, host and keys cannot cross production and development",()=>{
  assert.ok(config(fetch));assert.equal(stripeAdConfig(env,"https://www.browsergameradar.com"),null);
  assert.equal(stripeAdConfig({...env,BGR_AD_STRIPE_KEY:"sk_live_fixture"},origin),null);
  assert.equal(stripeAdConfig({...env,BGR_AD_STRIPE_MODE:"live",BGR_AD_STRIPE_KEY:"sk_live_fixture"},origin),null);
- assert.equal(checkoutUrl("https://checkout.stripe.com.evil.invalid/c/pay/cs_test_fixture"),null);
- assert.equal(checkoutUrl("https://checkout.stripe.com/c/pay/cs_test_fixture#test"),"https://checkout.stripe.com/c/pay/cs_test_fixture#test");
+ assert.equal(checkoutUrl("https://checkout.stripe.com.evil.invalid/c/pay/cs_test_fixture",session.id),null);
+ assert.equal(checkoutUrl("https://checkout.stripe.com/c/pay/cs_test_fixture#test",session.id),"https://checkout.stripe.com/c/pay/cs_test_fixture#test");
 });
 test("checkout parameters fixed to one price, one purchase and stable reservation",()=>{
  const form=checkoutParams(p);assert.equal(form.get("mode"),"payment");assert.equal(form.get("line_items[0][price]"),p.stripe_price);assert.equal(form.get("line_items[0][quantity]"),"1");assert.equal(form.get("client_reference_id"),id);assert.equal(form.get("expires_at"),String(p.checkout_expires));assert.equal(form.get("success_url"),origin+"/advertise?payment=returned");
@@ -77,4 +77,16 @@ test("sandbox price preflight rejects incorrect tax behavior and provider access
  await assert.rejects(verifyAdvertisingPrice(config(async()=>Response.json({...price,tax_behavior:"exclusive"}))),{code:"STRIPE_PRICE_TAX_BEHAVIOR"});
  await assert.rejects(verifyAdvertisingPrice(config(async()=>Response.json({...price,type:"recurring"}))),{code:"STRIPE_PRICE_TYPE"});
  await assert.rejects(verifyAdvertisingPrice(config(async()=>new Response("private provider response",{status:404}))),{code:"STRIPE_PRICE_READ_HTTP_404",message:"Stripe operation not confirmed."});
+});
+
+test("hosted checkout accepts path variants only for the verified session on the exact HTTPS Stripe origin",()=>{
+ for(const path of ["/c/pay/","/c/session/","/some-new-path/"]){const url="https://checkout.stripe.com"+path+session.id+"#fixture";assert.equal(checkoutUrl(url,session.id),url);}
+ for(const url of ["https://checkout.stripe.com/c/session/cs_test_other","https://checkout.stripe.com/c/session/cs_test_fixture_extra","https://checkout.stripe.com/c/session/?id=cs_test_fixture","https://checkout.stripe.com/c/session/#cs_test_fixture","https://checkout.stripe.com.evil.invalid/c/session/cs_test_fixture","http://checkout.stripe.com/c/session/cs_test_fixture","https://checkout.stripe.com:444/c/session/cs_test_fixture","https://user@checkout.stripe.com/c/session/cs_test_fixture","blob:https://checkout.stripe.com/c/session/cs_test_fixture"])assert.equal(checkoutUrl(url,session.id),null,url);
+});
+test("existing open session on alternate hosted path is resumed without creating another payment",async()=>{
+ const alternate={...session,url:"https://checkout.stripe.com/c/session/"+session.id+"#fixture"};
+ let posts=0;const send=async(url,init)=>{if(init.method==="POST")posts++;return Response.json(url.includes("/prices/")?price:alternate);};
+ assert.equal(await beginAdvertisingCheckout(mockDb({row:{...p,session_id:session.id,state:"open"}}),config(send),id,"owner"),alternate.url);assert.equal(posts,0);
+ const invalid=async(url)=>Response.json(url.includes("/prices/")?price:{...alternate,url:"https://checkout.stripe.com/c/session/cs_test_other"});
+ await assert.rejects(beginAdvertisingCheckout(mockDb({row:{...p,session_id:session.id,state:"open"}}),config(invalid),id,"owner"),{code:"STRIPE_CHECKOUT_URL_REJECTED"});
 });
