@@ -7,7 +7,7 @@ import {connectionFromClipboard} from "./neon-import-d1.mjs";
 import {createNeonUpstream} from "../server/neon-runtime.mjs";
 import {createPostgresDatabase} from "../server/postgres-d1.mjs";
 import {postgresApplicationSql} from "../server/postgres-application-sql.mjs";
-import {stripeAdConfig,advertisingWebhook} from "../src/stripe-ads.ts";
+import {stripeAdConfig,advertisingWebhook,verifyAdvertisingPrice} from "../src/stripe-ads.ts";
 
 // Accept clipboard values without printing them or persisting them. This avoids
 // CMD set /p paste and quoting issues on Windows. The mode still refuses live keys.
@@ -57,7 +57,15 @@ export async function startNeonLocal({key,ownerEmail,ownerPassword,syntheticOrig
   console.error("Local Stripe preflight refused startup. No credentials printed; live keys are never accepted locally.");
   throw Object.assign(Error("Local Stripe configuration invalid"),{code:"STRIPE_TEST_CONFIG_INVALID"});
  }
- if(stripeEnabled)console.log("Stripe sandbox configuration format verified (provider connection not yet tested).");
+ if(stripeEnabled){
+  console.log("Stripe sandbox configuration format verified. Checking the actual Stripe price (read-only)...");
+  try{await verifyAdvertisingPrice(stripe);console.log("Stripe sandbox price verified: active, EUR 9.00, one-off, tax inclusive, test mode.");}
+  catch(error){
+   const code=typeof error?.code==="string"&&/^STRIPE_PRICE_[A-Z0-9_]+$/.test(error.code)?error.code:"STRIPE_PRICE_CONNECTION_ERROR";
+   console.error("Stripe sandbox price check failed: "+code+". No secret printed. No payment or database operation performed.");
+   throw Object.assign(Error("Stripe sandbox price preflight failed"),{code});
+  }
+ }
  else console.log("Stripe sandbox checkout disabled for this local session.");
  const config=await connectionFromClipboard(); // importer pins the direct development endpoint
  const bundle=await build({entryPoints:["src/netlify-backend.ts"],bundle:true,platform:"node",target:"node24",format:"esm",write:false,logLevel:"silent"});
