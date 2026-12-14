@@ -519,6 +519,17 @@ if(stripeCheckoutContinue instanceof HTMLAnchorElement&&stripeCheckoutContinue.o
 
 const advertisingRequest=document.querySelector("#advertising-request-form");
 if(advertisingRequest instanceof HTMLFormElement){
+ const start=advertisingRequest.elements.namedItem("requested_start"),period=advertisingRequest.querySelector("#ad-campaign-period");
+ if(start instanceof HTMLInputElement&&period){
+  const updatePeriod=()=>{
+   const date=start.value;
+   if(!date||!start.validity.valid){period.textContent="Choose a valid start date";return;}
+   const timestamp=Date.parse(date+"T00:00:00Z");
+   if(!Number.isFinite(timestamp)){period.textContent="Choose a valid start date";return;}
+   period.textContent=date+" – "+new Date(timestamp+29*86400000).toISOString().slice(0,10);
+  };
+  start.addEventListener("input",updatePeriod);updatePeriod();
+ }
  const file=advertisingRequest.elements.namedItem("upload_banner"),url=advertisingRequest.elements.namedItem("creative_url"),preview=advertisingRequest.querySelector(".advertising-upload-preview"),img=preview.querySelector("img"),feedback=advertisingRequest.querySelector("#advertising-upload-feedback");
  let objectUrl="";
  function validateBanner(){
