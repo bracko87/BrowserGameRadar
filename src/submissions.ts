@@ -50,21 +50,21 @@ export async function readForm(request: Request) {
 }
 
 type UploadedMedia = {id:string;slot:string;mime:string;data:ArrayBuffer};
-export async function submissionInput(request:Request) {
+export async function submissionInput(request:Request,advertising=false) {
   const type=request.headers.get("content-type")??"";
   if(!type.toLowerCase().startsWith("multipart/form-data;")) return {form:await readForm(request),media:[] as UploadedMedia[]};
   const bytes=await boundedBody(request,3*1024*1024,"Combined image upload exceeds 3 MiB. Enable JavaScript for automatic image compression, or reduce the image sizes.");
   let input:FormData;
   try { input=await new Response(bytes,{headers:{"Content-Type":type}}).formData(); } catch {throw new InvalidSubmission("Invalid upload format.");}
   const form=new URLSearchParams(),media:UploadedMedia[]=[];
-  const slots=["logo","cover","screenshot_1","screenshot_2","screenshot_3"];
+  const slots=advertising?["banner"]:["logo","cover","screenshot_1","screenshot_2","screenshot_3"];
   for(const [name,value] of input.entries()) {
     if(typeof value==="string"){form.append(name,value);continue;}
     if(!value.size)continue;
     const slot=name.startsWith("upload_")?name.slice(7):"";
-    if(!slots.includes(slot)||media.some(m=>m.slot===slot))throw new InvalidSubmission("Upload one image in each of the five available image fields.");
-    const label=slot.startsWith("screenshot_")?"Gameplay screenshot "+slot.slice(-1):slot==="logo"?"Game logo":"Cover image";
-    if(value.size>524288)throw new InvalidSubmission(label+" exceeds 512 KiB after compression. Please choose a smaller image.");
+    if(!slots.includes(slot)||media.some(m=>m.slot===slot))throw new InvalidSubmission(advertising?"Upload only one banner image.":"Upload one image in each of the five available image fields.");
+    const label=advertising?"Advertising banner":slot.startsWith("screenshot_")?"Gameplay screenshot "+slot.slice(-1):slot==="logo"?"Game logo":"Cover image";
+    if(value.size>(advertising?2097152:524288))throw new InvalidSubmission(advertising?"Advertising banner exceeds 2 MiB. Please choose a smaller image.":label+" exceeds 512 KiB after compression. Please choose a smaller image.");
     const data=await value.arrayBuffer(),b=new Uint8Array(data);
     const png=b.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v);
     const jpg=b.length>=3&&b[0]===255&&b[1]===216&&b[2]===255;

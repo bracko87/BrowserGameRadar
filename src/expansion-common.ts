@@ -34,7 +34,7 @@ export async function selectedGame(db:D1Database,a:HostedAccount,slug:string,own
  return g;
 }
 export function cover(value:string|null){
- const src=value&&(/^\/review-media\/[a-f0-9-]{36}$/.test(value)||/^https:\/\/[^\s]+$/.test(value))?value:value==="tennis"?"/art/tennis.svg":value==="cycling"?"/art/cycling.svg":"/brand/hero-radar.svg";
+ const src=value&&(/^\/(?:review-media|ad-media)\/[a-f0-9-]{36}$/.test(value)||/^https:\/\/[^\s]+$/.test(value))?value:value==="tennis"?"/art/tennis.svg":value==="cycling"?"/art/cycling.svg":"/brand/hero-radar.svg";
  return '<img class="market-cover" src="'+esc(src)+'" alt="" referrerpolicy="no-referrer" loading="lazy">';
 }
 export function validDate(s:string){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;}

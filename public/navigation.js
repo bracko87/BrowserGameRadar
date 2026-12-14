@@ -516,3 +516,23 @@ if(sponsoredDialog instanceof HTMLDialogElement&&location.pathname==="/"){
 // A same-origin handoff preserves strict session and form-action security.
 const stripeCheckoutContinue=document.getElementById("stripe-ad-checkout-continue");
 if(stripeCheckoutContinue instanceof HTMLAnchorElement&&stripeCheckoutContinue.origin==="https://checkout.stripe.com"&&stripeCheckoutContinue.pathname.startsWith("/c/pay/"))location.replace(stripeCheckoutContinue.href);
+
+const advertisingRequest=document.querySelector("#advertising-request-form");
+if(advertisingRequest instanceof HTMLFormElement){
+ const file=advertisingRequest.elements.namedItem("upload_banner"),url=advertisingRequest.elements.namedItem("creative_url"),preview=advertisingRequest.querySelector(".advertising-upload-preview"),img=preview.querySelector("img"),feedback=advertisingRequest.querySelector("#advertising-upload-feedback");
+ let objectUrl="";
+ function validateBanner(){
+  const selected=file.files[0];
+  const error=selected&&(url.value.trim()?"Choose either an uploaded image or a banner URL.":selected.size>2097152?"Banner must be 2 MiB or smaller.":!["image/png","image/jpeg","image/webp"].includes(selected.type)?"Choose PNG, JPEG or WebP.":"");
+  file.setCustomValidity(error||"");
+  feedback.textContent=error||"";feedback.hidden=!error;
+  return !error;
+ }
+ file.addEventListener("change",()=>{
+  if(objectUrl)URL.revokeObjectURL(objectUrl);
+  objectUrl="";preview.hidden=true;img.removeAttribute("src");
+  if(validateBanner()&&file.files[0]){objectUrl=URL.createObjectURL(file.files[0]);img.src=objectUrl;preview.hidden=false;}
+ });
+ url.addEventListener("input",validateBanner);
+ advertisingRequest.addEventListener("submit",event=>{if(!validateBanner()){event.preventDefault();file.reportValidity();}});
+}

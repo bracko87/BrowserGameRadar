@@ -6,6 +6,7 @@ import { recordVisitor, voteForGame, guestVoteForGame } from "./voting";
 import { recordHomepageVisit } from "./homepage-activity";
 import { recordOutboundClick } from "./monitoring";
 import { sponsored } from "./marketplace";
+import { advertisingMedia } from "./advertising-media";
 import { stripeAdConfig, type StripeAdEnv } from "./stripe-ads";
 import { hostedBeta } from "./hosted-beta";
 import { receiptDigest, receiveSubmission } from "./submissions";
@@ -70,6 +71,8 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   const live=env.BGR_ACCOUNTS_LIVE==="enabled"&&!!guest;
   if(route==="/internal/credential-preflight")return secure(live&&request.method==="POST"?await credentialPreflight(internal,env.DB):new Response("Not found",{status:404}));
   const account=live?await hostedAccount(internal,env.DB):null;
+  const adMedia=/^\/ad-media\/([a-f0-9-]{36})$/.exec(route);
+  if(adMedia)return secure(request.method==="GET"||request.method==="HEAD"?await advertisingMedia(env.DB,adMedia[1],account?.id??null,isOwner,request.method==="HEAD"):new Response(null,{status:405}));
   const googleEnabled=live&&googleConfigured(env,request.headers.get("x-bgr-public-origin")??"");
   if(route==="/auth/google/start"||route==="/auth/google/callback")return secure(googleEnabled?await googleRoute(internal,env.DB,env,account,providerFetch):new Response("Google sign-in is not configured.",{status:503}));
   const visitorAnalytics=request.headers.get("x-bgr-analytics-enabled")==="1";

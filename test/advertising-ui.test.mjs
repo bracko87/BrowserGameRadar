@@ -27,7 +27,7 @@ const id="11111111-2222-4333-8444-555555555555";
 const date=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
 function fakeDb({owned=true,inserted=true,ads=[],houses=[]}={}){
  const calls=[];
- return {calls,prepare(sql){
+ return {calls,async batch(statements){return Promise.all(statements.map(s=>s.run()));},prepare(sql){
   let args=[];const stmt={bind(...values){args=values;return stmt;},
    async all(){calls.push({sql,args,op:"all"});if(sql.includes("FROM advertising_requests r"))return {results:ads};if(sql.includes("lower(trim(g.title))"))return {results:houses};if(sql.includes("g.slug,g.title"))return {results:[game]};throw Error("Unexpected all: "+sql);},
    async first(){calls.push({sql,args,op:"first"});if(sql.includes("bgr_ad_approve"))return {ok:true};if(sql.includes("WHERE g.slug = ?"))return game;if(sql.startsWith("SELECT 1 FROM game_owners"))return owned?{yes:1}:null;throw Error("Unexpected first: "+sql);},
@@ -40,7 +40,7 @@ const form={game:game.slug,creative_url:"",message:"A real form regression test"
 test("advertising request form renders and actual member handler submits pending reservation only",async()=>{
  const db=fakeDb();
  const get=await advertisingMember(db,account,req("/advertise/request"),null);
- assert.equal(get.status,200);assert.match(await get.text(),/Submit advertising request/);
+ assert.equal(get.status,200);const html=await get.text();assert.match(html,/Submit advertising request/);assert.match(html,/name="upload_banner"/);assert.match(html,/multipart\/form-data/);
  const post=await advertisingMember(db,account,req("/advertise/request",form),null);
  assert.equal(post.status,303);assert.equal(post.headers.get("location"),"/advertise/request");
  const write=db.calls.find(x=>x.op==="run");assert.ok(write.sql.includes("'pending'"));assert.equal(write.args[1],game.id);assert.equal(write.args[2],account.id);assert.equal(write.args[4],form.message);
@@ -90,4 +90,19 @@ test("published homepage section order and original cover strip remain intact",a
  assert.match(home,/housePromotionCard\(games\.housePromotion,"sponsored",true\)/);
  const css=await readFile(new URL("../public/styles.css",import.meta.url),"utf8");
  assert.doesNotMatch(css,/\.home-discovery-band\{background:#fff\}/);
+});
+
+test("custom uploaded banner is saved with pending request; URL conflict is rejected",async()=>{
+ const make=(url="")=>{
+  const data=new FormData();for(const [k,v] of Object.entries({...form,creative_url:url}))data.set(k,v);
+  data.set("upload_banner",new Blob([Uint8Array.from([137,80,78,71,13,10,26,10,0])],{type:"image/png"}),"banner.png");
+  return new Request("https://www.browsergameradar.com/advertise/request",{method:"POST",headers:{origin:"https://www.browsergameradar.com"},body:data});
+ };
+ const db=fakeDb();
+ assert.equal((await advertisingMember(db,account,make(),null)).status,303);
+ const writes=db.calls.filter(c=>c.op==="run");assert.equal(writes.length,2);
+ assert.match(writes[0].args[3],/^\/ad-media\/[a-f0-9-]{36}$/);
+ assert.equal(writes[1].args[0],writes[0].args[0]);assert.equal(writes[1].args[1],"image/png");
+ const conflict=fakeDb();assert.equal((await advertisingMember(conflict,account,make("https://example.com/banner.png"),null)).status,400);
+ assert.equal(conflict.calls.filter(c=>c.op==="run").length,0);
 });

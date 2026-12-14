@@ -1,0 +1,2 @@
+# Advertising banner upload
+Campaign submitters may upload one PNG/JPEG/WebP image (2 MiB maximum) instead of supplying a public HTTPS URL. Neither is required; the game cover remains the fallback. Pending creative is accessible only to the requesting account and admin. Public creative is served only during the approved active campaign dates and for a published game. File and campaign are written atomically, and existing approval, Stripe, price and rotation logic is unchanged. Apply migration 10 before testing/deploying. No production deployment is automatic.
