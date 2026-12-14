@@ -233,7 +233,15 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    if(guestCookie&&response.status===200&&response.headers.get("content-type")?.startsWith("text/html"))out.append("set-cookie",guestCookie);
    if(out.has("location")){
     const dest=new URL(out.get("location"),CANONICAL);
-    if(googleStart&&dest.origin==="https://accounts.google.com"&&dest.pathname==="/o/oauth2/v2/auth"&&!dest.username&&!dest.password&&!dest.hash){out.set("location",dest.href);}
+    if(googleStart&&dest.origin==="https://accounts.google.com"&&dest.pathname==="/o/oauth2/v2/auth"&&!dest.username&&!dest.password&&!dest.hash){
+     // A form-action self policy can block a cross-origin redirect after POST in Chromium.
+     // Finish the POST on our own origin, then navigate using a validated link and local script.
+     out.delete("location");
+     out.set("Content-Type","text/html; charset=utf-8");
+     out.set("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+     const href=dest.href.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+     return secure(new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Continue to Google | Browser Game Radar</title><link rel="stylesheet" href="/styles.css"><script src="/google-oauth.js" defer></script><main class="wrap interior"><section class="card info-panel"><h1>Continue to Google</h1><p>Choose your Google account to continue securely.</p><a id="google-oauth-start" class="button primary" href="'+href+'">Continue to Google</a><p><a href="/login">Back to sign in</a></p></section></main></html>',{status:200,headers:out}));
+    }
     else{if(dest.origin!==CANONICAL&&dest.origin!==BACKEND)return secure(message("Invalid backend redirect",502));out.set("location",dest.pathname+dest.search+dest.hash);}
    }
    if(owner&&(privateRoute||path==="/submit")&&response.headers.get("content-type")?.startsWith("text/html")){
