@@ -23,7 +23,12 @@ async function api<T>(c:StripeAdConfig,path:string,body?:URLSearchParams,idempot
  if(body)headers["Content-Type"]="application/x-www-form-urlencoded";
  if(idempotency)headers["Idempotency-Key"]=idempotency;
  const res=await c.send("https://api.stripe.com/v1/"+path,{method:body?"POST":"GET",headers,body,redirect:"error",signal:AbortSignal.timeout(12000)});
- if(!res.ok)throw Error("Stripe operation not confirmed.");
+ if(!res.ok){
+  // Report only a fixed operation name and status; never provider messages, keys,
+  // email addresses, request payloads, or response bodies.
+  const operation=path.startsWith("prices/")?"PRICE_READ":path.startsWith("checkout/sessions")?"SESSION":path.startsWith("charges/")?"CHARGE_READ":"API";
+  throw Object.assign(Error("Stripe operation not confirmed."),{code:"STRIPE_"+operation+"_HTTP_"+res.status});
+ }
  return await res.json() as T;
 }
 export function checkoutParams(p:Row){
@@ -44,12 +49,18 @@ async function sync(db:D1Database,p:Row,s:StripeSession,event=""){
  const r=await db.prepare("SELECT bgr_ad_sync(?,?,?,?,?,?) AS ok").bind(p.request_id,s.id,s.payment_intent??"",stateOf(s),p.live_mode,event).first<{ok:boolean}>();
  if(!r?.ok)throw Error("Payment synchronization unavailable.");
 }
+export async function verifyAdvertisingPrice(c:StripeAdConfig){
+ const price=await api<{id:string;active:boolean;currency:string;unit_amount:number;type:string;livemode:boolean;tax_behavior:string}>(c,"prices/"+c.price);
+ const mismatch=price.id!==c.price?"ID":!price.active?"INACTIVE":price.currency!=="eur"?"CURRENCY":price.unit_amount!==900?"AMOUNT":price.type!=="one_time"?"TYPE":price.livemode!==c.live?"MODE":price.tax_behavior!=="inclusive"?"TAX_BEHAVIOR":null;
+ if(mismatch)throw Object.assign(Error("Advertising price configuration unavailable."),{code:"STRIPE_PRICE_"+mismatch});
+}
 export async function beginAdvertisingCheckout(db:D1Database,c:StripeAdConfig,id:string,account:string){
  if(!/^[a-f0-9-]{36}$/.test(id))return null;
  // Validate the configured price before reserving a checkout attempt.
- const price=await api<{id:string;active:boolean;currency:string;unit_amount:number;type:string;livemode:boolean;tax_behavior:string}>(c,"prices/"+c.price);
- if(price.id!==c.price||!price.active||price.currency!=="eur"||price.unit_amount!==900||price.type!=="one_time"||price.livemode!==c.live||price.tax_behavior!=="inclusive")throw Error("Advertising price configuration unavailable.");
- const p=await db.prepare("SELECT * FROM bgr_ad_begin(?,?,?,?,?)").bind(id,account,c.price,c.live,c.origin).first<Row>();
+ await verifyAdvertisingPrice(c);
+ let p:Row|null;
+ try{p=await db.prepare("SELECT * FROM bgr_ad_begin(?,?,?,?,?)").bind(id,account,c.price,c.live,c.origin).first<Row>();}
+ catch(error){const code=(error as {code?:unknown})?.code;throw Object.assign(Error("Advertising payment reservation unavailable."),{code:typeof code==="string"&&/^[0-9A-Z]{5}$/.test(code)?"STRIPE_RESERVATION_DB_"+code:"STRIPE_RESERVATION_DB_ERROR"});}
  if(!p)return null;
  let s:StripeSession;
  if(p.session_id)s=await api<StripeSession>(c,"checkout/sessions/"+p.session_id);
