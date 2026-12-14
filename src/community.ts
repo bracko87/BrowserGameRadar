@@ -1,3 +1,4 @@
+import { isUnreleased, requestedSchedule, scheduledReleaseField, validReleaseDate } from "./automatic-releases";
 import { escapeHtml, page, homepage, profile, newsPage } from "./pages";
 import { homepageActivity } from "./homepage-activity";
 import { reviewSection, submitReview } from "./player-reviews";
@@ -115,7 +116,7 @@ async function editGame(db:D1Database,a:HostedAccount,request:Request){
  const media=gameMedia(game);
  if(request.method==="GET"){
   return view("Edit "+game.title,'<p>Changes to descriptions, release status and media are published to your own approved listing. For an official website or ownership change, contact the administrator.</p><form method="post" enctype="multipart/form-data" action="/developer/edit?game='+encodeURIComponent(slug)+'" class="card info-panel submission-preview" id="owner-edit-form">'+area("Short description","short_description",game.short_description??"",300)+area("Description","description",game.description,5000)+
-  '<label>Release status<select name="status">'+submissionStatuses.map(s=>'<option'+(s===game.development_status?" selected":"")+'>'+esc(s)+'</option>').join("")+'</select></label>'+input("Release date or expected period","release_period",game.release_period??game.planned_release_date??"",100)+
+  '<label>Release status<select name="status">'+submissionStatuses.map(s=>'<option'+(s===game.development_status?" selected":"")+'>'+esc(s)+'</option>').join("")+'</select></label>'+input("Release date or expected period","release_period",game.release_period??game.planned_release_date??"",100)+(game.auto_release_eligible===1&&isUnreleased(game.development_status)?scheduledReleaseField(game.auto_release_date):"")+
   input("Video URL","video_url",media.videoUrl??"",1000,"url")+input("Logo URL (optional)","logo_url",media.logoUrl??"",1000,"url")+input("Cover URL (optional)","cover_url",media.coverUrl??"",1000,"url")+
   [1,2,3].map(n=>input("Screenshot "+n+" URL (optional)","screenshot_"+n,media.screenshots?.[n-1]?.startsWith("https://")?media.screenshots[n-1]:"",1000,"url")).join("")+
   '<p>Optional replacement images: PNG, JPEG or WebP, up to 5 MB each, compressed to 512 KiB. Existing images are retained when no replacement is selected.</p>'+["logo","cover","screenshot_1","screenshot_2","screenshot_3"].map(s=>'<label>'+esc(s.replaceAll("_"," "))+'<input type="file" name="upload_'+s+'" accept="image/png,image/jpeg,image/webp"></label>').join("")+
@@ -137,8 +138,11 @@ async function editGame(db:D1Database,a:HostedAccount,request:Request){
   steps.push(db.prepare("DELETE FROM submission_media WHERE submission_id=? AND slot=?").bind(source!.submission_id,m.slot),db.prepare("INSERT INTO submission_media(id,submission_id,slot,mime,data) VALUES (?,?,?,?,?)").bind(m.id,source!.submission_id,m.slot,m.mime,m.data));
  }
  const screenshots=[1,2,3].map(n=>asset("screenshot_"+n)||newScreens[n-1]||((media.screenshots?.[n-1]??"").startsWith("/review-media/")?media.screenshots![n-1]:"")).filter(Boolean);
- const date=/^\d{4}-\d{2}-\d{2}$/.test(period)?period:null;
- steps.push(db.prepare("UPDATE public_game_details SET short_description=?,description=?,development_status=?,upcoming=?,planned_release_date=?,release_period=?,media_links_json=?,artwork=?,logo=?,verified_release_date=CASE WHEN ?='Released' THEN verified_release_date ELSE NULL END WHERE game_id=? AND EXISTS(SELECT 1 FROM game_owners WHERE game_id=? AND account_id=?)").bind(short,description,status,status==="Released"?0:1,status==="Released"?null:date,period||null,JSON.stringify({...media,videoUrl:video,logoUrl:logo,coverUrl:cover,screenshots}),asset("cover")||cover||game.artwork,asset("logo")||logo||game.logo,status,game.id,game.id,a.id));
+ const schedule=requestedSchedule(form,status,game.auto_release_eligible===1,game.auto_release_date);
+ if(schedule&&(!validReleaseDate(schedule)||!game.official_url))return fail("Automatic release requires a valid date and approved official destination.");
+ const effectivePeriod=schedule||period;
+ const date=/^\d{4}-\d{2}-\d{2}$/.test(effectivePeriod)?effectivePeriod:null;
+ steps.push(db.prepare("UPDATE public_game_details SET short_description=?,description=?,development_status=?,upcoming=?,planned_release_date=?,release_period=?,auto_release_date=?,auto_release_eligible=CASE WHEN ?='Released' THEN 0 ELSE auto_release_eligible END,media_links_json=?,artwork=?,logo=?,verified_release_date=CASE WHEN ?='Released' THEN verified_release_date ELSE NULL END WHERE game_id=? AND EXISTS(SELECT 1 FROM game_owners WHERE game_id=? AND account_id=?)").bind(short,description,status,status==="Released"?0:1,status==="Released"?null:date,effectivePeriod||null,schedule||null,status,JSON.stringify({...media,videoUrl:video,logoUrl:logo,coverUrl:cover,screenshots}),asset("cover")||cover||game.artwork,asset("logo")||logo||game.logo,status,game.id,game.id,a.id));
  await db.batch(steps);
  return go(link(slug));
 }

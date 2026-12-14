@@ -1,3 +1,4 @@
+import { isUnreleased, requestedSchedule, scheduledReleaseField, validReleaseDate } from "./automatic-releases";
 import { escapeHtml as esc } from "./pages";
 import { adminScreen } from "./admin-layout";
 import { catalogFilters, getGame, listCategories, listGames, platformOptions, profileDetails, type Game } from "./catalog";
@@ -99,7 +100,7 @@ export async function adminEditGame(request:Request,db:D1Database){
    '<fieldset><legend>Platforms</legend><div class="submission-options">'+platformOptions.map(([key,label])=>check("platform",key,label,details.platforms.some(p=>p.slug===key))).join("")+'</div></fieldset>'+
    '<label>Business model<select name="model">'+models.map(m=>option(m,m||"Not specified",m===(game.business_model??""))).join("")+'</select></label>'+
    '<label>Release status<select name="status" required>'+submissionStatuses.map(s=>option(s,s,s===game.development_status)).join("")+'</select></label>'+
-   input("Release date or expected period","release_period",game.release_period??game.planned_release_date??"",100)+
+   input("Release date or expected period","release_period",game.release_period??game.planned_release_date??"",100)+(game.auto_release_eligible===1&&isUnreleased(game.development_status)?scheduledReleaseField(game.auto_release_date):"")+
 
    '<h2>Links</h2>'+input("Official website","official_url",game.official_url??"",1000,false,"url")+check("verify_link","yes","I verified the official destination (required when changing it).")+
    input("Store page","store_url",media.storeUrl??"",1000,false,"url")+input("Video / trailer URL","video_url",media.videoUrl??"",1000,false,"url")+
@@ -142,10 +143,13 @@ export async function adminEditGame(request:Request,db:D1Database){
   }
   media.screenshots=[next.screenshot_1??"",next.screenshot_2??"",next.screenshot_3??""];
   media.storeUrl=store;media.videoUrl=video;
-  const date=/^\d{4}-\d{2}-\d{2}$/.test(period)?period:null;
+  const schedule=requestedSchedule(form,status,game.auto_release_eligible===1,game.auto_release_date);
+ if(schedule&&(!validReleaseDate(schedule)||!destination))throw new InvalidSubmission("Automatic release requires a valid date and official destination.");
+ const effectivePeriod=schedule||period;
+ const date=/^\d{4}-\d{2}-\d{2}$/.test(effectivePeriod)?effectivePeriod:null;
   if(date&&(!Number.isFinite(Date.parse(date+"T00:00:00Z"))||new Date(date+"T00:00:00Z").toISOString().slice(0,10)!==date))throw new InvalidSubmission("Enter a valid release date.");
   steps.push(db.prepare("UPDATE games SET title=? WHERE id=?").bind(title,game.id),
-   db.prepare("UPDATE public_game_details SET developer=?,short_description=?,description=?,business_model=?,development_status=?,upcoming=?,planned_release_date=?,release_period=?,official_url=?,website_verification_status=?,last_verified_at=?,primary_category_id=(SELECT id FROM categories WHERE slug=?),artwork=?,logo=?,media_links_json=?,verified_release_date=? WHERE game_id=? AND listing_status='published'").bind(developer||null,short||null,description,model||null,status,status==="Released"?0:1,status==="Released"?null:date,period||null,destination||null,linkChanged?(destination?"verified":"unverified"):game.website_verification_status,linkChanged?(destination?new Date().toISOString():null):game.last_verified_at,category,next.cover,next.logo,JSON.stringify(media),status,game.id),
+   db.prepare("UPDATE public_game_details SET developer=?,short_description=?,description=?,business_model=?,development_status=?,upcoming=?,planned_release_date=?,release_period=?,auto_release_date=?,auto_release_eligible=CASE WHEN ?='Released' THEN 0 ELSE auto_release_eligible END,official_url=?,website_verification_status=?,last_verified_at=?,primary_category_id=(SELECT id FROM categories WHERE slug=?),artwork=?,logo=?,media_links_json=?,verified_release_date=? WHERE game_id=? AND listing_status='published'").bind(developer||null,short||null,description,model||null,status,status==="Released"?0:1,status==="Released"?null:date,effectivePeriod||null,schedule||null,status,destination||null,linkChanged?(destination?"verified":"unverified"):game.website_verification_status,linkChanged?(destination?new Date().toISOString():null):game.last_verified_at,category,next.cover,next.logo,JSON.stringify(media),status==="Released"?game.verified_release_date:null,game.id),
    db.prepare("DELETE FROM game_categories WHERE game_id=?").bind(game.id),
    ...[...new Set([category,...additional])].map(v=>db.prepare("INSERT INTO game_categories(game_id,category_id) SELECT ?,id FROM categories WHERE slug=?").bind(game.id,v)),
    db.prepare("DELETE FROM game_platforms WHERE game_id=?").bind(game.id),
