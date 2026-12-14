@@ -141,11 +141,31 @@ test("approved campaign explains payment is still required and is not activated"
  const db=fakeDb({ads:[approved]});
  const member=await advertisingMember(db,account,req("/advertise/request"),null);
  assert.equal(member.status,200);
- assert.match(await member.text(),/dates have been approved, but online payment is currently unavailable/);
+ const memberHtml=await member.text();assert.match(memberHtml,/dates have been approved, but online payment is currently unavailable/);assert.match(memberHtml,/member-campaign-status-warning[^>]*>Approved · awaiting payment/);assert.match(memberHtml,/Confirmed campaign \(UTC\)/);assert.doesNotMatch(memberHtml,/Pay €9 securely with Stripe/);
  const admin=await advertisingAdmin(db,req("/review-admin?section=ads&focus="+id+"&decision=approve"),null);
  assert.equal(admin.status,200);
  const html=await admin.text();assert.match(html,/Advertising request approved/);assert.match(html,/complete the €9 payment/);assert.match(html,/Back to pending requests/);
  assert.match(html,/A real form regression test/);assert.match(html,/owner@example\.com/);
  assert.doesNotMatch(html,/Activate paid promotion/);
  assert.equal(db.calls.filter(c=>c.op==="run").length,0);
+});
+
+test("member campaign cards group banner, status, dates and billing without changing campaign state",async()=>{
+ const pending={...game,id,status:"pending",reason:"",creative_url:"/ad-media/"+id,requested_start:date,starts_at:null,ends_at:null,message:form.message,billing_email:account.email};
+ const db=fakeDb({ads:[pending]});
+ const result=await advertisingMember(db,account,req("/advertise/request"),null);
+ assert.equal(result.status,200);const html=await result.text();
+ assert.match(html,/member-campaign-list-heading[\s\S]*1 campaign/);
+ assert.match(html,/member-campaign-status-warning[^>]*>Awaiting review/);
+ assert.match(html,/member-campaign-creative[\s\S]*Custom advertising banner/);
+ assert.match(html,/Requested campaign \(UTC\)/);
+ assert.match(html,/<dt>Duration<\/dt><dd>30 days<\/dd>/);
+ assert.match(html,/<dt>Campaign price<\/dt><dd>€9\.00<\/dd>/);
+ assert.match(html,/<dt>Payment status<\/dt><dd>Not paid<\/dd>/);
+ assert.match(html,/No payment is due yet/);
+ assert.doesNotMatch(html,/Pay €9 securely with Stripe/);
+ assert.equal(db.calls.filter(c=>c.op==="run").length,0);
+ const scheduled={...pending,status:"active",starts_at:date,ends_at:new Date(Date.parse(date)+30*86400000).toISOString().slice(0,10),payment_state:"paid"};
+ const paidHtml=await (await advertisingMember(fakeDb({ads:[scheduled]}),account,req("/advertise/request"),null)).text();
+ assert.match(paidHtml,/member-campaign-status-success[^>]*>Scheduled/);assert.match(paidHtml,/<dt>Payment status<\/dt><dd>Paid<\/dd>/);
 });
