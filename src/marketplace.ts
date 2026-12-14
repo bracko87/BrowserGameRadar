@@ -98,7 +98,7 @@ function campaignNextStep(r:Ad,managed:boolean,paymentsEnabled:boolean,administr
  if(!managed)return "";
  if(r.payment_state==="review")return '<p class="muted"><strong>Next step:</strong> '+(administrator?"Reconcile the payment with Stripe before making any change.":"Contact support. Your payment requires administrator review.")+'</p>';
  if(r.status!=="approved")return "";
- const note=administrator?"The advertiser must complete the €9 Stripe payment. Do not activate or mark this campaign as paid manually.":paymentsEnabled?"Complete the €9 Stripe checkout before the reserved start date. Once payment is verified, your banner is scheduled automatically.":"Your dates have been approved, but online payment is currently unavailable. No payment is due until checkout is available. If the reservation expires, request new dates.";
+ const note=administrator?(paymentsEnabled?"The advertiser must complete the €9 Stripe payment. Do not activate or mark this campaign as paid manually.":"Stripe checkout is disabled. Configure live Stripe credentials before asking the advertiser to pay. Do not mark the campaign as paid manually."):paymentsEnabled?"Complete the €9 Stripe checkout before the reserved start date. Once payment is verified, your banner is scheduled automatically.":"Your dates have been approved, but online payment is currently unavailable. No payment is due until checkout is available. If the reservation expires, request new dates.";
  return '<p class="muted"><strong>Next step:</strong> '+esc(note)+'</p>';
 }
 function paymentStatus(r:Ad){return r.payment_state?(({creating:"Checkout being prepared",open:"Awaiting Stripe payment",paid:"Paid",expired:"Checkout expired",refunded:"Refunded",review:"Payment needs administrator review"} as Record<string,string>)[r.payment_state]??r.payment_state):"Not paid";}
@@ -145,7 +145,7 @@ export async function advertisingMember(db:D1Database,a:HostedAccount,request:Re
   if(media.length)return fail("Image uploads are only accepted when creating a campaign.");
   if(!payments)return fail("Online advertising payments are not enabled.",503);
   if(f.get("terms")!=="yes")return fail("Confirm the campaign terms and price.");
-  const url=await beginAdvertisingCheckout(db,payments,field(f,"id",36),a.id);
+  let url:string|null;try{url=await beginAdvertisingCheckout(db,payments,field(f,"id",36),a.id);}catch{return screen("Checkout temporarily unavailable",'<p>We could not prepare your payment. No new charge is requested from this page. Please retry from My campaigns or contact support if the problem persists.</p><a href="/advertise/request">My campaigns</a>',503);}
   return url?screen("Secure Stripe Checkout",'<section class="card info-panel"><h2>€9.00 · 30-day advertising campaign</h2><p>Your reservation is ready. Continue to Stripe to confirm payment. You will not be charged until you complete checkout.</p><p><a id="stripe-ad-checkout-continue" class="button primary" href="'+esc(url)+'">Continue to Stripe →</a></p><p><a href="/advertise/request">Back to my campaigns</a></p></section>'):screen("Checkout unavailable",'<p>The reservation is no longer available for a new checkout, or payment has already been confirmed. Check your campaign status or contact support.</p><a href="'+path+'">My campaigns</a>',409);
  }
  let date:string,creative:string,message:string,g:Awaited<ReturnType<typeof selectedGame>>;
