@@ -133,9 +133,19 @@ test("rejection requires an explanation and campaign shows it",async()=>{
 });
 
 test("approved campaign explains payment is still required and is not activated",async()=>{
- const approved={...game,id,status:"approved",reason:"",creative_url:"",requested_start:date,starts_at:date,ends_at:new Date(Date.parse(date)+30*86400000).toISOString().slice(0,10)};
- const member=await advertisingMember(fakeDb({ads:[approved]}),account,req("/advertise/request"),null);
+ // Match the real advertising SELECT row: campaign ID is not the game ID.
+ const approved={...game,id,game_id:game.id,account_id:account.id,status:"approved",reason:"",
+  creative_url:"",message:form.message,billing_email:account.email,requested_start:date,
+  starts_at:date,ends_at:new Date(Date.parse(date)+30*86400000).toISOString().slice(0,10),
+  payment_state:null,payment_intent:null,refunded_cents:0,live_mode:null};
+ const db=fakeDb({ads:[approved]});
+ const member=await advertisingMember(db,account,req("/advertise/request"),null);
+ assert.equal(member.status,200);
  assert.match(await member.text(),/dates have been approved, but online payment is currently unavailable/);
- const admin=await advertisingAdmin(fakeDb({ads:[approved]}),req("/review-admin?section=ads&focus="+id+"&decision=approve"),null);
+ const admin=await advertisingAdmin(db,req("/review-admin?section=ads&focus="+id+"&decision=approve"),null);
+ assert.equal(admin.status,200);
  const html=await admin.text();assert.match(html,/Advertising request approved/);assert.match(html,/complete the €9 payment/);assert.match(html,/Back to pending requests/);
+ assert.match(html,/A real form regression test/);assert.match(html,/owner@example\.com/);
+ assert.doesNotMatch(html,/Activate paid promotion/);
+ assert.equal(db.calls.filter(c=>c.op==="run").length,0);
 });
