@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHmac} from "node:crypto";
-import {stripeAdConfig,checkoutUrl,checkoutParams,validSession,beginAdvertisingCheckout,verifyStripeSignature,advertisingWebhook} from "../src/stripe-ads.ts";
+import {stripeAdConfig,verifyAdvertisingPrice,checkoutUrl,checkoutParams,validSession,beginAdvertisingCheckout,verifyStripeSignature,advertisingWebhook} from "../src/stripe-ads.ts";
 const id="11111111-2222-4333-8444-555555555555",origin="http://127.0.0.1:8787";
 const env={BGR_AD_STRIPE_MODE:"test",BGR_AD_STRIPE_KEY:"sk_test_fixture",BGR_AD_STRIPE_PRICE:"price_fixture",BGR_AD_STRIPE_WEBHOOK:"whsec_fixture"};
 const p={request_id:id,stripe_price:"price_fixture",live_mode:false,return_origin:origin,billing_email:"test@example.com",checkout_expires:Math.floor(Date.now()/1000)+3600,session_id:null,state:"creating"};
@@ -70,4 +70,11 @@ test("refund reconciles exact paid campaign and rejects unrelated payment events
  assert.deepEqual(db.calls.at(-1).args,["pi_fixture",false,900,"evt_refund"]);
  const before=db.calls.length;
  assert.equal((await advertisingWebhook(signed(e).request(),db,config(async()=>Response.json({...charge,metadata:{}})))).status,204);assert.equal(db.calls.length,before);
+});
+
+test("sandbox price preflight rejects incorrect tax behavior and provider access without exposing secrets",async()=>{
+ await verifyAdvertisingPrice(config(async()=>Response.json(price)));
+ await assert.rejects(verifyAdvertisingPrice(config(async()=>Response.json({...price,tax_behavior:"exclusive"}))),{code:"STRIPE_PRICE_TAX_BEHAVIOR"});
+ await assert.rejects(verifyAdvertisingPrice(config(async()=>Response.json({...price,type:"recurring"}))),{code:"STRIPE_PRICE_TYPE"});
+ await assert.rejects(verifyAdvertisingPrice(config(async()=>new Response("private provider response",{status:404}))),{code:"STRIPE_PRICE_READ_HTTP_404",message:"Stripe operation not confirmed."});
 });
