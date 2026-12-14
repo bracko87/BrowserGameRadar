@@ -1,3 +1,4 @@
+import { feedbackPanel } from "./action-feedback";
 import { isUnreleased, requestedSchedule, scheduledReleaseField, validReleaseDate } from "./automatic-releases";
 import { escapeHtml, page, homepage, profile, newsPage } from "./pages";
 import { homepageActivity } from "./homepage-activity";
@@ -32,7 +33,7 @@ async function memberWorkspace(response:Response){
  const wrapped=html.replace(/(<main id="main" tabindex="-1"><div class="wrap interior">\s*<h1>[^<]*<\/h1>)([\s\S]*?)(<\/div>\s*<\/main>)/,(_,heading,content,end)=>heading+'<div class="workspace">'+menu+'<div class="workspace-body">'+content+'</div></div>'+end);
  return new Response(wrapped,{status:response.status,headers:response.headers});
 }
-function fail(message:string,status=400){return view("Game Radar",'<p role="alert">'+esc(message)+'</p>',status);}
+function fail(message:string,status=400,returnTo="/account"){return view("Request not completed",feedbackPanel(message,status,{actions:[{label:returnTo==="/account"?"My Game Radar":"Return to the form",href:returnTo},{label:"Browse games",href:"/games"}]}),status);}
 function safeLink(value:string){
  if(!value)return "";
  try{const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.port||!u.hostname.includes(".")||u.hostname.endsWith(".")||/^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(u.hostname))throw Error();return u.href;}catch{throw new InvalidSubmission("Use a public HTTPS media link.");}
@@ -162,7 +163,7 @@ export async function communityRoute(request:Request,db:D1Database,account:Hoste
   if(path==="/developer/games")return myGames(db,account,request);
   if(path==="/developer/submit"){
    if(!["developer","player"].includes(account.role))return fail("Verified member account required.",403);
-   return request.method==="GET"?memberWorkspace(submissionPage(true,true,true,true,true,account.role==="player")):receiveSubmission(request,db,account,true,config);
+   return request.method==="GET"?memberWorkspace(submissionPage(true,true,true,true,true,account.role==="player")):memberWorkspace(await receiveSubmission(request,db,account,true,config));
   }
   if(path==="/developer/edit")return editGame(db,account,request);
   if(path==="/developer/news"||path==="/news/submit")return memberWorkspace(await newsMember(request,db,account,path==="/developer/news",administrator));
@@ -181,7 +182,7 @@ export async function communityRoute(request:Request,db:D1Database,account:Hoste
    if(request.method==="GET"){
     const google=await db.prepare("SELECT 1 FROM google_identities WHERE account_id=?").bind(account.id).first();
     const meta=await db.prepare("SELECT created_at FROM accounts WHERE id=?").bind(account.id).first<{created_at:string}>();
-    return view("Account settings",(new URL(request.url).searchParams.get("saved")==="1"?'<p role="status" class="card info-panel">Settings saved.</p>':"")+'<section class="card info-panel account-profile-header">'+avatar(account,p)+'<div><h2>'+esc(account.display_name)+'</h2><p>'+esc(account.username??"Username not set")+'</p></div></section><section class="card info-panel"><h2>Account details</h2><dl class="profile-facts"><dt>Email</dt><dd>'+esc(account.email)+' (verified)</dd><dt>Username</dt><dd>'+esc(account.username??"Not configured")+'</dd><dt>Member since</dt><dd>'+esc(meta?.created_at.slice(0,10)??"")+'</dd></dl><p><a href="/forgot-password">'+(account.username?"Change password":"Set up username and password")+'</a></p></section><section class="card info-panel"><h2>Connected accounts</h2><p>'+(google?"Google connected":googleEnabled?"Connect Google to use the same account for sign-in.":"Google sign-in is not configured yet.")+'</p>'+(!google&&googleEnabled?googleButton("",true):"")+'</section><form class="card info-panel submission-preview" method="post" enctype="multipart/form-data" action="/account/settings"><h2>Personal profile</h2><p>Optional information is private. Leave it blank if you prefer.</p>'+input("Display name","display_name",account.display_name,80)+input("Country / region (optional)","country",p.country,80)+area("About me (optional)","bio",p.bio,500,false)+input("Website (optional)","website",p.website,1000,"url")+'<label>Profile image (optional, PNG/JPEG/WebP, max. 512 KiB)<input type="file" name="upload_logo" accept="image/png,image/jpeg,image/webp"></label>'+(p.has_avatar?'<label><input type="checkbox" name="remove_avatar" value="yes"> Remove profile image</label>':"")+button("Save settings")+'</form>');
+    return view("Account settings",(new URL(request.url).searchParams.get("saved")==="1"?feedbackPanel("Your profile changes have been saved.",200,{heading:"Settings saved.",kind:"success"}):"")+'<section class="card info-panel account-profile-header">'+avatar(account,p)+'<div><h2>'+esc(account.display_name)+'</h2><p>'+esc(account.username??"Username not set")+'</p></div></section><section class="card info-panel"><h2>Account details</h2><dl class="profile-facts"><dt>Email</dt><dd>'+esc(account.email)+' (verified)</dd><dt>Username</dt><dd>'+esc(account.username??"Not configured")+'</dd><dt>Member since</dt><dd>'+esc(meta?.created_at.slice(0,10)??"")+'</dd></dl><p><a href="/forgot-password">'+(account.username?"Change password":"Set up username and password")+'</a></p></section><section class="card info-panel"><h2>Connected accounts</h2><p>'+(google?"Google connected":googleEnabled?"Connect Google to use the same account for sign-in.":"Google sign-in is not configured yet.")+'</p>'+(!google&&googleEnabled?googleButton("",true):"")+'</section><form class="card info-panel submission-preview" method="post" enctype="multipart/form-data" action="/account/settings"><h2>Personal profile</h2><p>Optional information is private. Leave it blank if you prefer.</p>'+input("Display name","display_name",account.display_name,80)+input("Country / region (optional)","country",p.country,80)+area("About me (optional)","bio",p.bio,500,false)+input("Website (optional)","website",p.website,1000,"url")+'<label>Profile image (optional, PNG/JPEG/WebP, max. 512 KiB)<input type="file" name="upload_logo" accept="image/png,image/jpeg,image/webp"></label>'+(p.has_avatar?'<label><input type="checkbox" name="remove_avatar" value="yes"> Remove profile image</label>':"")+button("Save settings")+'</form>');
    }
    const {form,media}=await submissionInput(request),name=field(form,"display_name",80);
    if(/[\r\n\t]/.test(name)||media.some(m=>m.slot!=="logo"))throw new InvalidSubmission("Check profile details.");
@@ -206,7 +207,7 @@ export async function communityRoute(request:Request,db:D1Database,account:Hoste
    return go(back==="following"?"/account/following":back==="likes"?"/account/likes":link(slug));
   }
   return fail("Page not found.",404);
- }catch(e){if(e instanceof InvalidSubmission)return fail(e.message);return fail("This action could not be completed. Please try again.",503);}
+ }catch(e){const back=["/advertise/request","/developer/submit","/developer/edit","/developer/news","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/account/settings"].includes(path)?path+new URL(request.url).search:"/account";if(e instanceof InvalidSubmission)return fail(e.message,400,back);return fail("This action could not be completed. Please try again.",503,back);}
 }
 export async function communityPublic(request:Request,db:D1Database,account:HostedAccount|null,demoVotes=false,visitorAnalytics=false,ballot?:GuestBallot):Promise<Response|null>{
  if(request.method!=="GET")return null;

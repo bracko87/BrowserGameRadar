@@ -1,5 +1,6 @@
 // Hosted verified password accounts; email links are only for setup and recovery.
 import { escapeHtml, page } from "./pages";
+import { feedbackPage } from "./action-feedback";
 import { receiptDigest, readForm, InvalidSubmission } from "./submissions";
 import { mail, type GuestConfig } from "./guest-intake";
 export const userCookie="__Host-bgr-user";
@@ -24,7 +25,10 @@ export function hostedView(title:string,html:string,status=200) {
  return page(title,'<div class="wrap interior"><h1>'+escapeHtml(title)+'</h1>'+html+'</div>',status);
 }
 export function hostedMessage(title:string,message:string,status=200) {
- return hostedView(title,'<p>'+escapeHtml(message)+'</p><p><a href="/account">My Game Radar</a> · <a href="/games">Browse games</a></p>',status);
+ const login=title==="Sign-in unsuccessful"||title==="Login required";
+ const recovery=title==="Check your email"||/link expired|invalid link/i.test(title);
+ const actions=login?[{label:"Try signing in again",href:"/login"},{label:"Forgot password?",href:"/forgot-password"}]:recovery?[{label:"Sign in",href:"/login"},{label:"Request a new link",href:"/forgot-password"}]:[{label:"My Game Radar",href:"/account"},{label:"Browse games",href:"/games"}];
+ return feedbackPage(title,message,status,{actions});
 }
 export function go(location:string,setCookie?:string) {
  return new Response(null,{status:303,headers:{Location:location,...(setCookie?{"Set-Cookie":setCookie}:{})}});

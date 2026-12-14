@@ -1,4 +1,5 @@
 import { escapeHtml, page } from "./pages";
+import { feedbackPage } from "./action-feedback";
 import { getGame } from "./catalog";
 import { InvalidSubmission } from "./submissions";
 import { type HostedAccount } from "./hosted-accounts";
@@ -9,7 +10,7 @@ export const uuid=/^[a-f0-9-]{36}$/;
 export const visible="d.listing_status='published' AND d.published_at IS NOT NULL AND d.published_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now')";
 export const eligible=visible+" AND d.development_status='Released' AND d.website_verification_status='verified'";
 export const screen=(title:string,html:string,status=200)=>page(title,'<div class="wrap interior"><h1>'+esc(title)+'</h1>'+html+'</div>',status);
-export const fail=(msg:string,status=400)=>screen("Request not completed",'<p role="alert">'+esc(msg)+'</p><p><a href="/account">My Game Radar</a> · <a href="/">Homepage</a></p>',status);
+export const fail=(msg:string,status=400)=>feedbackPage("Request not completed",msg,status,{next:status>=500?"Please try again later.":undefined,actions:[{label:"My Game Radar",href:"/account"},{label:"Homepage",href:"/"}]});
 export const input=(label:string,name:string,value="",max=120,type="text",required=false)=>'<label>'+esc(label)+'<input type="'+type+'" name="'+name+'" value="'+esc(value)+'" maxlength="'+max+'"'+(required?' required':'')+'></label>';
 export const area=(label:string,name:string,value="",max=5000)=>'<label>'+esc(label)+'<textarea name="'+name+'" maxlength="'+max+'" rows="5" required>'+esc(value)+'</textarea></label>';
 export const hidden=(name:string,value:string)=>'<input type="hidden" name="'+esc(name)+'" value="'+esc(value)+'">';

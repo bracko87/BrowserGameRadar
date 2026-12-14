@@ -1,4 +1,5 @@
 import { escapeHtml, page } from "./pages";
+import { feedbackPage } from "./action-feedback";
 import { receiptDigest } from "./submissions";
 import { emailHtml, type MailDesign } from "./email-design";
 export type GuestEnv={BGR_RESEND_API_KEY?:string;BGR_MAIL_PROVIDER?:string;BGR_MAILERSEND_API_KEY?:string;BGR_BREVO_API_KEY?:string;BGR_MAIL_FROM?:string;BGR_ADMIN_EMAIL?:string;BGR_SUPPORT_EMAIL?:string;BGR_PUBLIC_INTAKE?:string};
@@ -29,8 +30,8 @@ export function guestConfig(env:GuestEnv,origin:string,signingKey:string,send:ty
  if(/@nextqueststudio\.net$/i.test(from))return null;
  return {provider,mailKey,from,admin,support:emailPattern.test(support)?support:undefined,origin,signingKey,send:(input,init)=>send(input,init)};
 }
-export function guestPage(title:string,message:string,status=200,extra=""){
- return page(title,'<div class="wrap interior"><h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(message)+'</p>'+extra+'<p><a href="/games">Browse games</a></p></div>',status);
+export function guestPage(title:string,message:string,status=200,extra="",registered=false){
+ return feedbackPage(title,message,status,{extra,actions:registered?[{label:"My games and submissions",href:"/developer/games"},{label:"Submit another game",href:"/developer/submit"}]:[{label:"Browse games",href:"/games"},{label:"Submit a game",href:"/submit"}]});
 }
 export async function quota(db:D1Database,email:string) {
  const day=new Date().toISOString().slice(0,10);
