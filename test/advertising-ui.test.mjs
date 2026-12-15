@@ -30,7 +30,7 @@ function fakeDb({owned=true,inserted=true,ads=[],houses=[],current=null,daily=0}
  return {calls,async batch(statements){return Promise.all(statements.map(s=>s.run()));},prepare(sql){
   let args=[];const stmt={bind(...values){args=values;return stmt;},
    async all(){calls.push({sql,args,op:"all"});if(sql.includes("FROM advertising_requests r"))return {results:ads};if(sql.includes("lower(trim(g.title))"))return {results:houses};if(sql.includes("g.slug,g.title"))return {results:[game]};throw Error("Unexpected all: "+sql);},
-   async first(){calls.push({sql,args,op:"first"});if(sql.includes("bgr_ad_approve"))return {ok:true};if(sql.startsWith("SELECT status FROM advertising_requests"))return current;if(sql.startsWith("SELECT COUNT(*) AS n FROM advertising_requests"))return {n:daily};if(sql.includes("WHERE g.slug = ?"))return game;if(sql.startsWith("SELECT 1 FROM game_owners"))return owned?{yes:1}:null;throw Error("Unexpected first: "+sql);},
+   async first(){calls.push({sql,args,op:"first"});if(sql.includes("bgr_ad_approve"))return {ok:true};if(sql.includes("bgr_ad_cancel"))return {ok:false};if(sql.startsWith("SELECT status FROM advertising_requests"))return current;if(sql.startsWith("SELECT COUNT(*) AS n FROM advertising_requests"))return {n:daily};if(sql.includes("WHERE g.slug = ?"))return game;if(sql.startsWith("SELECT 1 FROM game_owners"))return owned?{yes:1}:null;throw Error("Unexpected first: "+sql);},
    async run(){calls.push({sql,args,op:"run"});return {meta:{changes:inserted?1:0}};}
   };return stmt;
  }};
@@ -185,3 +185,22 @@ test("campaign dates are displayed day.month.year but date input stays ISO",asyn
  assert.match(await render(campaign),/Pay €9 securely with Stripe/);assert.match(await render({...campaign,payment_state:"open"}),/Resume Stripe Checkout/);
  for(const row of [{...campaign,status:"pending"},{...campaign,status:"active",payment_state:"paid"},{...campaign,payment_state:"review"}])assert.doesNotMatch(await render(row),/Pay €9 securely with Stripe/);
  });
+
+test("final-sale policy is explicit before checkout and paid campaigns are locked in member and admin interfaces",async()=>{
+ const {stripeAdConfig}=await import("../src/stripe-ads.ts");
+ const config=stripeAdConfig({BGR_AD_STRIPE_MODE:"live",BGR_AD_STRIPE_KEY:"rk_live_fixture",BGR_AD_STRIPE_PRICE:"price_fixture",BGR_AD_STRIPE_WEBHOOK:"whsec_fixture"},"https://www.browsergameradar.com",async()=>{throw Error("Rendering or unaccepted terms must not contact Stripe");});
+ const campaign={...game,id,game_id:game.id,account_id:account.id,status:"approved",reason:"",creative_url:"",message:form.message,billing_email:account.email,requested_start:date,starts_at:date,ends_at:new Date(Date.parse(date)+30*86400000).toISOString().slice(0,10),payment_state:null};
+ const db=fakeDb({ads:[campaign]});
+ const html=await (await advertisingMember(db,account,req("/advertise/request"),config)).text();
+ assert.match(html,/Final sale — no voluntary refunds\.[\s\S]*name="terms"[\s\S]*final sale with no voluntary refunds[\s\S]*Pay €9 securely with Stripe/);
+ assert.match(html,/Mandatory statutory rights remain unaffected/);
+ const missing=await advertisingMember(db,account,req("/advertise/request",{action:"checkout",id}),config);
+ assert.equal(missing.status,400);assert.match(await missing.text(),/final-sale policy/);
+ const paidDb=fakeDb({ads:[{...campaign,status:"active",payment_state:"paid",payment_intent:"pi_fixture",live_mode:true}]});
+ const member=await (await advertisingMember(paidDb,account,req("/advertise/request"),config)).text();
+ assert.match(member,/Paid campaign locked/);assert.doesNotMatch(member,/Pay €9 securely with Stripe|Resume Stripe Checkout|Check payment status/);
+ const admin=await (await advertisingAdmin(paidDb,req("/review-admin?section=ads"),config)).text();
+ assert.match(admin,/Paid campaign locked/);assert.doesNotMatch(admin,/Cancel request|manage refunds|Activate paid promotion/);
+ const denied=await advertisingAdmin(paidDb,req("/review-admin?section=ads",{id,action:"cancel",reason:"Change of mind"}),config);
+ assert.equal(denied.status,409);assert.match(await denied.text(),/Paid campaigns cannot be cancelled/);
+});
