@@ -24,6 +24,8 @@ jobs:
           node-version: "24"
       - name: Install locked dependencies
         run: npm ci
+      - name: Check sandbox diagnostic syntax
+        run: node --check scripts/stripe-sandbox-session-check.mjs
       - name: Typecheck and hosted regression suite
         run: npm run build:netlify
       - name: Isolated homepage and navigation regression
