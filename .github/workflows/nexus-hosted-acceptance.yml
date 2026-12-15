@@ -1,0 +1,30 @@
+name: Nexus hosted acceptance (no deployment)
+on:
+  push:
+    branches:
+      - fix/nexus-hosted-acceptance-dec14
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.ref == 'refs/heads/fix/nexus-hosted-acceptance-dec14'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      WRANGLER_SEND_METRICS: "false"
+      BGR_AD_STRIPE_MODE: disabled
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Typecheck and hosted regression suite
+        run: npm run build:netlify
+      - name: Isolated homepage and navigation regression
+        run: node --test test/homepage.test.mjs
