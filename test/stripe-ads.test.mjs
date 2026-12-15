@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHmac} from "node:crypto";
-import {stripeAdConfig,verifyAdvertisingPrice,checkoutUrl,checkoutParams,validSession,beginAdvertisingCheckout,reconcileExistingAdvertisingPayment,verifyStripeSignature,advertisingWebhook} from "../src/stripe-ads.ts";
+import {stripeAdConfig,stripeAdConfigurationIssues,verifyAdvertisingPrice,checkoutUrl,checkoutParams,validSession,beginAdvertisingCheckout,reconcileExistingAdvertisingPayment,verifyStripeSignature,advertisingWebhook} from "../src/stripe-ads.ts";
 const id="11111111-2222-4333-8444-555555555555",origin="http://127.0.0.1:8787";
 const env={BGR_AD_STRIPE_MODE:"test",BGR_AD_STRIPE_KEY:"sk_test_fixture",BGR_AD_STRIPE_PRICE:"price_fixture",BGR_AD_STRIPE_WEBHOOK:"whsec_fixture"};
 const p={request_id:id,stripe_price:"price_fixture",live_mode:false,return_origin:origin,billing_email:"test@example.com",checkout_expires:Math.floor(Date.now()/1000)+3600,session_id:null,state:"creating"};
@@ -160,4 +160,13 @@ test("published gateway and shared backend deliver authentic live Stripe events,
  assert.equal((await backendFetch(new Request("https://api.browsergameradar.com/stripe-advertising-webhook",{method:"POST",headers:{"stripe-signature":current.header},body:current.raw}),{...liveEnv,DB:db},provider)).status,404);
  assert.equal((await createGateway({...liveEnv,BGR_AD_STRIPE_MODE:"disabled"},async()=>{throw Error("Must not forward");})(request())).status,503);
  assert.equal(forwarded,2);
+});
+
+test("Stripe diagnostics identify invalid settings without exposing any supplied values",()=>{
+ const canonical="https://www.browsergameradar.com";
+ const good={BGR_AD_STRIPE_MODE:"live",BGR_AD_STRIPE_KEY:"rk_live_fixture",BGR_AD_STRIPE_PRICE:"price_fixture",BGR_AD_STRIPE_WEBHOOK:"whsec_fixture"};
+ assert.deepEqual(stripeAdConfigurationIssues(good,canonical),[]);
+ assert.deepEqual(stripeAdConfigurationIssues({...good,BGR_AD_STRIPE_KEY:"sk_test_fixture",BGR_AD_STRIPE_WEBHOOK:"sensitive-invalid-value"},canonical),["BGR_AD_STRIPE_KEY","BGR_AD_STRIPE_WEBHOOK"]);
+ assert.ok(stripeAdConfigurationIssues({...good,BGR_AD_STRIPE_MODE:"disabled"},canonical).includes("BGR_AD_STRIPE_MODE"));
+ assert.equal(stripeAdConfig({...good,BGR_AD_STRIPE_WEBHOOK:"sensitive-invalid-value"},canonical),null);
 });
