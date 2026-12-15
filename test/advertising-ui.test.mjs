@@ -204,3 +204,27 @@ test("final-sale policy is explicit before checkout and paid campaigns are locke
  const denied=await advertisingAdmin(paidDb,req("/review-admin?section=ads",{id,action:"cancel",reason:"Change of mind"}),config);
  assert.equal(denied.status,409);assert.match(await denied.text(),/Paid campaigns cannot be cancelled/);
 });
+
+test("promotion message shows a live 300-character limit and rejects excessive text clearly",async()=>{
+ const get=await advertisingMember(fakeDb(),account,req("/advertise/request"),null);
+ const html=await get.text();
+ assert.match(html,/Maximum 300 characters/);
+ assert.match(html,/name="message" maxlength="300"[^>]*aria-describedby="ad-message-count"/);
+ assert.match(html,/id="ad-message-count">0 \/ 300 characters/);
+ const tooLong="x".repeat(301),db=fakeDb();
+ const rejected=await advertisingMember(db,account,req("/advertise/request",{...form,message:tooLong}),null);
+ assert.equal(rejected.status,400);
+ const rejectedHtml=await rejected.text();
+ assert.match(rejectedHtml,/Promotion message must be 300 characters or fewer/);
+ assert.match(rejectedHtml,/301 \/ 300 characters/);
+ assert.ok(rejectedHtml.includes(tooLong));
+ assert.equal(db.calls.filter(x=>x.op==="run").length,0);
+ const acceptedDb=fakeDb();
+ const accepted=await advertisingMember(acceptedDb,account,req("/advertise/request",{...form,message:"x".repeat(298)+"\r\ny"}),null);
+ assert.equal(accepted.status,303);
+ assert.equal(acceptedDb.calls.find(x=>x.op==="run").args[4].length,300);
+ const {readFile}=await import("node:fs/promises");
+ const source=await readFile(new URL("../public/navigation.js",import.meta.url),"utf8");
+ assert.match(source,/message\.addEventListener\("input",updateCount\)/);
+ assert.match(source,/message\.setCustomValidity\(used>limit/);
+});
