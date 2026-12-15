@@ -73,6 +73,22 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    return secure(message("Use the configured BrowserGameRadar website.",421));
   }
   if(!["GET","HEAD","POST"].includes(request.method))return secure(message("Method not allowed",405));
+  // Stripe is a server-to-server sender, not a browser form. Only this exact
+  // canonical route bypasses the browser Origin gate; the backend verifies
+  // Stripe's HMAC over the untouched raw request bytes before any DB access.
+  if(path==="/stripe-advertising-webhook"){
+   if(url.origin!==CANONICAL)return secure(message("Not found",404));
+   if(request.method!=="POST")return secure(message("Method not allowed",405));
+   if(env.BGR_AD_STRIPE_MODE!=="live"||!/^[a-f0-9]{64}$/.test(env.BGR_GATEWAY_KEY??""))return secure(message("Advertising payments unavailable",503));
+   const signature=request.headers.get("stripe-signature");
+   if(!signature||signature.length>4096)return secure(message("Invalid signature",400));
+   let body;
+   try{body=await boundedBody(request,256000);}catch{return secure(message("Webhook too large",413));}
+   try{
+    const response=await upstreamFetch(BACKEND+path,{method:"POST",headers:new Headers({"x-bgr-gateway-key":env.BGR_GATEWAY_KEY,"stripe-signature":signature,"content-type":"application/json"}),body,redirect:"manual",signal:AbortSignal.timeout(25000)});
+    return secure(new Response(response.body,{status:response.status,headers:{"Content-Type":"text/plain; charset=utf-8"}}));
+   }catch{return secure(message("Advertising payment reconciliation pending",503));}
+  }
   if(request.method==="POST"&&request.headers.get("origin")!==url.origin)return secure(message("Request blocked.",403));
   const gatewayKey=env.BGR_GATEWAY_KEY, password=env.BGR_OWNER_PASSWORD;
   if(!/^[a-f0-9]{64}$/.test(gatewayKey??""))return secure(message("Website backend is not configured. Contact the administrator.",503));
@@ -271,7 +287,7 @@ const productionGateway=createGateway(productionEnv,async(input,init)=>{
  return productionNeonUpstream(productionEnv)(input,init);
 });
 export default function(request,context){
- if(new URL(request.url).pathname==="/advertise/request"&&request.method==="POST"&&productionEnv.BGR_AD_STRIPE_MODE==="live"&&context?.deploy?.published!==true)return secure(message("Advertising payments require the published deployment.",503));
+ if(["/advertise/request","/stripe-advertising-webhook"].includes(new URL(request.url).pathname.replace(/\/+$/,""))&&request.method==="POST"&&productionEnv.BGR_AD_STRIPE_MODE==="live"&&context?.deploy?.published!==true)return secure(message("Advertising payments require the published deployment.",503));
  return productionGateway(request,context);
 }
 export const config={path:"/*",preferStatic:true};
