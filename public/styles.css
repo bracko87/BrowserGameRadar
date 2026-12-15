@@ -762,3 +762,7 @@ p { overflow-wrap: anywhere; }
 @media(prefers-reduced-motion:reduce){.partner-card{transition:none}.partner-card:hover,.partner-card:focus-visible{transform:none}}
 
 .desktop-nav{flex-wrap:wrap;row-gap:6px;padding-block:4px}.google-auth-form .google-auth-button:disabled{opacity:.55;cursor:not-allowed;background:#fff;color:#1f1f1f}
+
+/* Advertising final-sale information is visible before a customer commits. */
+.ad-payment-policy{padding:12px 14px;border:1px solid #d5b77b;border-left:3px solid #a47725;border-radius:8px;background:#fff8e9;color:#513b19;line-height:1.55;margin:12px 0;}
+.ad-payment-policy strong{font-weight:750;}
