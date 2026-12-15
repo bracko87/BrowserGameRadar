@@ -100,3 +100,33 @@ test("payment status recovery retrieves only an owned existing session and never
  assert.equal(await reconcileExistingAdvertisingPayment(db,c,id,"owner"),true);assert.equal(calls.length,1);assert.equal(calls[0].method,"GET");assert.ok(calls[0].url.endsWith("/checkout/sessions/"+session.id));
  assert.deepEqual(queries.at(-1).args,[id,session.id,"pi_fixture","paid",false,""]);
 });
+
+test("cancelled browser checkout is resumable and an expired Stripe session never creates a replacement or activates a campaign",async()=>{
+ const row={...p,session_id:session.id,state:"open"};
+ const expired={...session,status:"expired",payment_status:"unpaid",url:null};
+ let posts=0;
+ const send=async(url,init)=>{if(init.method==="POST")posts++;return Response.json(url.includes("/prices/")?price:expired);};
+ const db=mockDb({row});
+ assert.equal(await beginAdvertisingCheckout(db,config(send),id,"owner"),null);
+ assert.equal(posts,0);
+ assert.deepEqual(db.calls.at(-1).args,[id,session.id,"","expired",false,""]);
+ const event={id:"evt_expired",type:"checkout.session.expired",livemode:false,data:{object:{id:session.id,metadata:session.metadata}}};
+ assert.equal((await advertisingWebhook(signed(event).request(),db,config(send))).status,204);
+ assert.deepEqual(db.calls.at(-1).args,[id,session.id,"","expired",false,"evt_expired"]);
+ assert.equal(posts,0);
+});
+test("partial and full refund events pass verified cumulative amounts; invalid or cross-mode charges are rejected",async()=>{
+ const db=mockDb();
+ const charge={id:"ch_fixture",livemode:false,currency:"eur",amount:900,amount_refunded:300,payment_intent:"pi_fixture",metadata:{bgr_product:"advertising-30d"}};
+ const event={id:"evt_partial",type:"charge.refunded",livemode:false,data:{object:{id:charge.id}}};
+ assert.equal((await advertisingWebhook(signed(event).request(),db,config(async()=>Response.json(charge)))).status,204);
+ assert.deepEqual(db.calls.at(-1).args,["pi_fixture",false,300,"evt_partial"]);
+ const full={...event,id:"evt_full"};
+ assert.equal((await advertisingWebhook(signed(full).request(),db,config(async()=>Response.json({...charge,amount_refunded:900})))).status,204);
+ assert.deepEqual(db.calls.at(-1).args,["pi_fixture",false,900,"evt_full"]);
+ const before=db.calls.length;
+ for(const patch of [{livemode:true},{amount_refunded:901},{currency:"usd"},{amount:1000}]){
+  assert.equal((await advertisingWebhook(signed(full).request(),db,config(async()=>Response.json({...charge,...patch})))).status,503);
+ }
+ assert.equal(db.calls.length,before);
+});
