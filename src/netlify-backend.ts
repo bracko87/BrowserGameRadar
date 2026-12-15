@@ -7,7 +7,7 @@ import { recordHomepageVisit } from "./homepage-activity";
 import { recordOutboundClick } from "./monitoring";
 import { sponsored } from "./marketplace";
 import { advertisingMedia } from "./advertising-media";
-import { stripeAdConfig, advertisingWebhook, type StripeAdEnv } from "./stripe-ads";
+import { stripeAdConfig, stripeAdConfigurationIssues, advertisingWebhook, type StripeAdEnv } from "./stripe-ads";
 import { hostedBeta } from "./hosted-beta";
 import { receiptDigest, receiveSubmission } from "./submissions";
 import { submissionPage } from "./public-pages";
@@ -93,7 +93,13 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   if((demoVotes||visitorAnalytics&&request.headers.get("x-bgr-analytics-consent")==="yes")&&request.method==="GET"&&request.headers.has("x-bgr-visitor-key")){try{await recordVisitor(env.DB,request.headers.get("x-bgr-visitor-key")??"");}catch{ /* Analytics must not block browsing. */ }}
   if(live&&guest&&hostedAuthPaths.has(route))return secure(await accountNavigation(await hostedAuth(internal,env.DB,guest,googleEnabled),account));
   if(live&&guest&&communityPaths.has(route))return secure(await accountNavigation(await communityRoute(internal,env.DB,account,guest,googleEnabled,adPayments,isOwner),account));
-  if(route==="/review-admin")return secure(await hostedReviewAdmin(internal,env.DB,guest??undefined,demoVotes,visitorAnalytics,adPayments));
+  if(route==="/review-admin"){
+   if(request.method==="GET"&&url.searchParams.get("section")==="ads"&&url.searchParams.get("stripe-check")==="1"){
+    const issues=stripeAdConfigurationIssues(env,env.BGR_AD_RETURN_ORIGIN??canonical);
+    return secure(new Response(issues.length?"Stripe checkout unavailable. Check these settings in Netlify Functions / Production:\n"+issues.join("\n"):"Stripe checkout configuration is present and valid in format. Live payments still require provider verification.",{headers:{"Content-Type":"text/plain; charset=utf-8"}}));
+   }
+   return secure(await hostedReviewAdmin(internal,env.DB,guest??undefined,demoVotes,visitorAnalytics,adPayments));
+  }
   const privateMedia=/^\/admin-media\/([a-f0-9-]{36})$/.exec(route);
   if(privateMedia&&request.method==="GET")return secure(await privateReviewMedia(env.DB,privateMedia[1]));
   if(route==="/submit"||route==="/verify-submission"){
