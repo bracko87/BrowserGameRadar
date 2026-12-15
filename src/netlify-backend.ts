@@ -7,7 +7,7 @@ import { recordHomepageVisit } from "./homepage-activity";
 import { recordOutboundClick } from "./monitoring";
 import { sponsored } from "./marketplace";
 import { advertisingMedia } from "./advertising-media";
-import { stripeAdConfig, type StripeAdEnv } from "./stripe-ads";
+import { stripeAdConfig, advertisingWebhook, type StripeAdEnv } from "./stripe-ads";
 import { hostedBeta } from "./hosted-beta";
 import { receiptDigest, receiveSubmission } from "./submissions";
 import { submissionPage } from "./public-pages";
@@ -41,6 +41,12 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
  const supplied=request.headers.get("x-bgr-gateway-key")??"";
  if(!/^[a-f0-9]{64}$/.test(supplied)||!await equal(supplied,key))return secure(new Response("Not found",{status:404}));
  const route=url.pathname.replace(/\/+$/,"");
+ // The gateway authenticates the internal hop; Stripe's signature authenticates the event.
+ if(route==="/stripe-advertising-webhook"){
+  if(env.BGR_AD_STRIPE_MODE!=="live")return secure(new Response("Advertising payments disabled",{status:503}));
+  const config=stripeAdConfig(env,canonical,providerFetch);
+  return secure(await advertisingWebhook(request,env.DB,config));
+ }
  const isOwner=request.headers.get("x-bgr-owner")==="1";
  if((route==="/review-admin"||route.startsWith("/admin-media/"))&&!isOwner)return secure(new Response("Owner login required",{status:403}));
  if(!["GET","HEAD","POST"].includes(request.method))return secure(new Response("Method not allowed",{status:405}));
