@@ -130,3 +130,34 @@ test("partial and full refund events pass verified cumulative amounts; invalid o
  }
  assert.equal(db.calls.length,before);
 });
+
+
+test("published gateway and shared backend deliver authentic live Stripe events, without browser Origin or session",async()=>{
+ const {build}=await import("esbuild");
+ const {createGateway}=await import("../netlify/functions/site.mjs");
+ const bundle=await build({entryPoints:["src/netlify-backend.ts"],bundle:true,platform:"node",target:"node24",format:"esm",write:false,logLevel:"silent"});
+ const {backendFetch}=await import("data:text/javascript;base64,"+Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
+ const canonical="https://www.browsergameradar.com",key="a".repeat(64);
+ const liveEnv={BGR_GATEWAY_KEY:key,BGR_AD_STRIPE_MODE:"live",BGR_AD_STRIPE_KEY:"rk_live_fixture",BGR_AD_STRIPE_PRICE:"price_fixture",BGR_AD_STRIPE_WEBHOOK:"whsec_fixture"};
+ const liveSession={...session,id:"cs_live_fixture",livemode:true,status:"complete",payment_status:"paid",payment_intent:"pi_fixture",url:null};
+ const db=mockDb({row:{...p,live_mode:true,return_origin:canonical,session_id:liveSession.id,state:"open"}});
+ let providerCalls=0,forwarded=0;
+ const provider=async(url)=>{providerCalls++;assert.ok(url.endsWith("/checkout/sessions/"+liveSession.id));return Response.json(liveSession);};
+ const gateway=createGateway(liveEnv,async(url,init)=>{forwarded++;return backendFetch(new Request(url,init),{...liveEnv,DB:db},provider);});
+ const event={id:"evt_live_fixture",type:"checkout.session.completed",livemode:true,data:{object:{id:liveSession.id,metadata:liveSession.metadata}}};
+ const current=signed(event);
+ const request=(body=current.raw,signature=current.header,host=canonical)=>new Request(host+"/stripe-advertising-webhook",{method:"POST",headers:{"stripe-signature":signature,"content-type":"application/json"},body});
+ assert.equal((await gateway(request())).status,204);
+ assert.deepEqual(db.calls.at(-1).args,[id,liveSession.id,"pi_fixture","paid",true,event.id]);
+ assert.equal(providerCalls,1);
+ assert.equal((await gateway(request(current.raw+" "))).status,400);
+ assert.equal(providerCalls,1);
+ assert.equal((await gateway(request(current.raw,""))).status,400);
+ assert.equal((await gateway(request("x".repeat(256001)))).status,413);
+ assert.equal((await gateway(new Request(canonical+"/stripe-advertising-webhook"))).status,405);
+ assert.equal((await gateway(new Request(canonical+"/advertise/request",{method:"POST",body:"x"}))).status,403);
+ assert.equal((await gateway(request(current.raw,current.header,"https://browsergameradar.netlify.app"))).status,405);
+ assert.equal((await backendFetch(new Request("https://api.browsergameradar.com/stripe-advertising-webhook",{method:"POST",headers:{"stripe-signature":current.header},body:current.raw}),{...liveEnv,DB:db},provider)).status,404);
+ assert.equal((await createGateway({...liveEnv,BGR_AD_STRIPE_MODE:"disabled"},async()=>{throw Error("Must not forward");})(request())).status,503);
+ assert.equal(forwarded,2);
+});
