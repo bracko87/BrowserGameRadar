@@ -5,14 +5,20 @@ type Row={request_id:string;stripe_price:string;live_mode:boolean;return_origin:
 type StripeSession={id:string;object:string;livemode:boolean;mode:string;currency:string;amount_total:number;status:string;payment_status:string;client_reference_id:string;metadata:Record<string,string>;payment_intent:string|null;url:string|null;expires_at:number};
 const canonical="https://www.browsergameradar.com";
 const prefix=(s:string,p:string)=>s.startsWith(p)&&/^[a-zA-Z0-9_]+$/.test(s);
-export function stripeAdConfig(env:StripeAdEnv,origin:string,send:typeof fetch=fetch):StripeAdConfig|null{
- const live=env.BGR_AD_STRIPE_MODE==="live",test=env.BGR_AD_STRIPE_MODE==="test";
- if(!live&&!test)return null;
- // Test credentials are accepted only in the isolated local runtime.
- if(live?origin!==canonical:!/^http:\/\/(?:localhost|127\.0\.0\.1):\d{1,5}$/.test(origin))return null;
+// Configuration diagnostics contain only fixed setting names, never values.
+export function stripeAdConfigurationIssues(env:StripeAdEnv,origin:string){
+ const live=env.BGR_AD_STRIPE_MODE==="live",test=env.BGR_AD_STRIPE_MODE==="test",issues:string[]=[];
+ if(!live&&!test)issues.push("BGR_AD_STRIPE_MODE");
+ if(live?origin!==canonical:test&&!/^http:\/\/(?:localhost|127\.0\.0\.1):\d{1,5}$/.test(origin))issues.push("Advertising return origin");
  const key=env.BGR_AD_STRIPE_KEY??"",price=env.BGR_AD_STRIPE_PRICE??"",webhook=env.BGR_AD_STRIPE_WEBHOOK??"";
- if(!(prefix(key,live?"sk_live_":"sk_test_")||prefix(key,live?"rk_live_":"rk_test_"))||!prefix(price,"price_")||!prefix(webhook,"whsec_"))return null;
- return {live,key,price,webhook,origin,send};
+ if(!(prefix(key,live?"sk_live_":"sk_test_")||prefix(key,live?"rk_live_":"rk_test_")))issues.push("BGR_AD_STRIPE_KEY");
+ if(!prefix(price,"price_"))issues.push("BGR_AD_STRIPE_PRICE");
+ if(!prefix(webhook,"whsec_"))issues.push("BGR_AD_STRIPE_WEBHOOK");
+ return issues;
+}
+export function stripeAdConfig(env:StripeAdEnv,origin:string,send:typeof fetch=fetch):StripeAdConfig|null{
+ if(stripeAdConfigurationIssues(env,origin).length)return null;
+ return {live:env.BGR_AD_STRIPE_MODE==="live",key:env.BGR_AD_STRIPE_KEY!,price:env.BGR_AD_STRIPE_PRICE!,webhook:env.BGR_AD_STRIPE_WEBHOOK!,origin,send};
 }
 export function checkoutUrl(value:unknown,sessionId:string){
  // Stripe may change its hosted Checkout path. Bind the destination to the
