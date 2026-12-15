@@ -519,6 +519,15 @@ if(stripeCheckoutContinue instanceof HTMLAnchorElement&&stripeCheckoutContinue.o
 
 const advertisingRequest=document.querySelector("#advertising-request-form");
 if(advertisingRequest instanceof HTMLFormElement){
+ const message=advertisingRequest.elements.namedItem("message"),count=advertisingRequest.querySelector("#ad-message-count");
+ if(message instanceof HTMLTextAreaElement&&count){
+  const updateCount=()=>{
+   const limit=message.maxLength,used=message.value.length;
+   count.textContent=used+" / "+limit+" characters";
+   message.setCustomValidity(used>limit?"Promotion message must be "+limit+" characters or fewer.":"");
+  };
+  message.addEventListener("input",updateCount);updateCount();
+ }
  const start=advertisingRequest.elements.namedItem("requested_start"),period=advertisingRequest.querySelector("#ad-campaign-period");
  if(start instanceof HTMLInputElement&&period){
   const updatePeriod=()=>{
