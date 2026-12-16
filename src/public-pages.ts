@@ -25,7 +25,6 @@ export function rankingsPage(categories: Category[], params: URLSearchParams, al
   return page("Rankings", `<div class="wrap interior">
     <h1>Game Rankings</h1>
     ${voteFeedback(params.get("vote")??undefined)}
-    <p>${demoVotes ? "Local test rankings." : "Combined ranking scores."} One accepted player vote (including guest votes where enabled) equals one point; each eligible game also receives 0–4 random platform points daily. Scores include both sources within the selected period. Annual Game Awards remain based on verified-account votes. <a href="/awards">Annual Game Awards and Hall of Fame</a>.</p>
     <nav class="tabs" aria-label="Ranking periods">${Object.entries(periods).map(([key, title]) =>
       `<a href="/rankings?period=${key}"${key === period ? ' aria-current="page"' : ""}>${title}</a>`).join("")}</nav>
     ${period === "category" ? `<form class="inline-filter" action="/rankings">
