@@ -37,7 +37,7 @@ async function stripeClipboardValue(name,pattern,hint){
   console.log(name+": clipboard does not contain the expected value. Copy ONLY the "+hint+" and try again. No secret printed.");
  }
 }
-export async function startNeonLocal({key,ownerEmail,ownerPassword,syntheticOrigin,localOrigin}){
+export async function startNeonLocal({key,ownerEmail,ownerPassword,syntheticOrigin,localOrigin,reviewMode=false}){
  const clipboardSetup=process.argv.includes("--stripe-sandbox");
  const requested=clipboardSetup||process.env.BGR_AD_STRIPE_MODE==="test";
  const testStripe={BGR_AD_STRIPE_MODE:"test",BGR_AD_STRIPE_KEY:process.env.BGR_AD_STRIPE_KEY,BGR_AD_STRIPE_PRICE:process.env.BGR_AD_STRIPE_PRICE,BGR_AD_STRIPE_WEBHOOK:process.env.BGR_AD_STRIPE_WEBHOOK,BGR_AD_RETURN_ORIGIN:localOrigin};
@@ -67,14 +67,14 @@ export async function startNeonLocal({key,ownerEmail,ownerPassword,syntheticOrig
   }
  }
  else console.log("Stripe sandbox checkout disabled for this local session.");
- const config=await connectionFromClipboard(); // importer pins the direct development endpoint
+ const config=await connectionFromClipboard(reviewMode?"review":"development"); // exact branch endpoint only
  const bundle=await build({entryPoints:["src/netlify-backend.ts"],bundle:true,platform:"node",target:"node24",format:"esm",write:false,logLevel:"silent"});
  const {backendFetch}=await import("data:text/javascript;base64,"+Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
  const pool=new pg.Pool({...config,max:3,idleTimeoutMillis:10000,statement_timeout:18000,query_timeout:22000});
  pool.on("error",error=>console.error("Local Neon idle connection error ("+String(error.code??"connection").replace(/[^a-zA-Z0-9_-]/g,"")+")"));
  try{
   const result=await pool.query("SELECT count(*)::int AS n FROM games");
-  console.log("Neon development catalogue: "+result.rows[0].n+" games (no seed or import run).");
+  console.log((reviewMode?"Neon isolated production-snapshot catalogue: ":"Neon development catalogue: ")+result.rows[0].n+" games (no seed or import run).");
   const messages=[];
 
   const providerFetch=async(input,init)=>{
