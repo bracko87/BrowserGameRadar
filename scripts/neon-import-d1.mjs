@@ -13,6 +13,8 @@ const devHost="ep-flat-cake-bh4l03wk.c-10.eu-central-1.aws.neon.tech";
 const allowedDevHosts=new Set([devHost,devHost.replace(".c-10","-pooler.c-10"),devHost.replace(".c-10","-kws.c-10"),devHost.replace(".c-10","-kws-pooler.c-10")]);
 const prodHost="ep-square-hall-bhib0clw.c-10.eu-central-1.aws.neon.tech";
 const allowedProdHosts=new Set([prodHost,prodHost.replace(".c-10","-pooler.c-10"),prodHost.replace(".c-10","-kws.c-10"),prodHost.replace(".c-10","-kws-pooler.c-10")]);
+const reviewHost="ep-sparkling-dawn-bhdzajew.c-10.eu-central-1.aws.neon.tech";
+const allowedReviewHosts=new Set([reviewHost,reviewHost.replace(".c-10","-pooler.c-10"),reviewHost.replace(".c-10","-kws.c-10"),reviewHost.replace(".c-10","-kws-pooler.c-10")]);
 const expectedTables=44;
 export async function assertSourceFrozen(){
  const response=await fetch("https://api.browsergameradar.com/health",{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
@@ -88,8 +90,8 @@ export function normalizeConnection(raw){
  return result;
 }
 export function validateConnection(raw,mode="development"){
- if(!["development","production"].includes(mode))throw Error("Invalid target mode");
- const production=mode==="production",hostExpected=production?prodHost:devHost,hosts=production?allowedProdHosts:allowedDevHosts;
+ if(!["development","production","review"].includes(mode))throw Error("Invalid target mode");
+ const production=mode==="production",hostExpected=production?prodHost:mode==="review"?reviewHost:devHost,hosts=production?allowedProdHosts:mode==="review"?allowedReviewHosts:allowedDevHosts;
  let u;
  try{u=new URL(normalizeConnection(raw));}catch{throw Error("Connection input invalid: copy the full connection URI for the requested branch, not a masked example.");}
  if(u.password.includes("*"))throw Error("Connection input invalid: copy the unmasked connection URI.");
@@ -120,13 +122,13 @@ async function promptSecret(){
  });
 }
 export async function connectionFromClipboard(mode="development"){
- if(!["development","production"].includes(mode))throw Error("Invalid target mode");
+ if(!["development","production","review"].includes(mode))throw Error("Invalid target mode");
  if(process.platform!=="win32")throw Error("Clipboard mode requires Windows.");
  const input=process.stdin;
  if(!input.isTTY)throw Error("Run in interactive CMD");
  emitKeypressEvents(input);
  for(;;){
-  process.stdout.write("Copy the "+mode.toUpperCase()+" URI in Neon ("+(mode==="production"?"ep-square-hall-bhib0clw":"ep-flat-cake-bh4l03wk")+"), return here, and press Enter only (Ctrl+C cancels): ");
+  process.stdout.write("Copy the "+mode.toUpperCase()+" URI in Neon ("+(mode==="production"?"ep-square-hall-bhib0clw":mode==="review"?"ep-sparkling-dawn-bhdzajew":"ep-flat-cake-bh4l03wk")+"), return here, and press Enter only (Ctrl+C cancels): ");
   await new Promise((ok,fail)=>{
    input.setRawMode(true);input.resume();
    const listener=(str,key)=>{
@@ -138,7 +140,7 @@ export async function connectionFromClipboard(mode="development"){
   });
   const result=spawnSync("powershell.exe",["-NoProfile","-NonInteractive","-Command","[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Clipboard -Raw"],{encoding:"utf8",windowsHide:true,timeout:10000,maxBuffer:16384});
   if(result.error||result.status!==0||!result.stdout.trim()){console.log("Clipboard could not be read. Copy the requested branch URI again.");continue;}
-  try{const config=validateConnection(result.stdout,mode);console.log((mode==="production"?"Production":"Development")+" endpoint verified: "+config.host);return config;}
+  try{const config=validateConnection(result.stdout,mode);console.log((mode==="production"?"Production":mode==="review"?"Isolated review":"Development")+" endpoint verified: "+config.host);return config;}
   catch(e){console.log(e.message+" No database connection made. Try again.");}
  }
 }
