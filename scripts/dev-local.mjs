@@ -190,7 +190,7 @@ try{
   for(const path of ["/health","/","/games","/login","/register","/news","/cross-promotion","/advertise","/awards","/vote/tennis-legacy-rise-to-glory"]){
     const response=await fetch(localOrigin+path,{signal:AbortSignal.timeout(15000)});
     const body=await response.text();
-    const valid=path==="/health"?body.includes('"ok"'):/<!doctype html|<html[\\s>]/i.test(body);
+    const valid=path==="/health"?body.includes('"ok"'):body.toLowerCase().includes("<html")||body.toLowerCase().includes("<!doctype html");
     if(!response.ok||!valid)throw new Error("Startup smoke check failed: "+path+" (HTTP "+response.status+")");
   }
   // Exercise the real loopback form and cookie forwarding, not a bypass.
