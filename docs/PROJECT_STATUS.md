@@ -292,3 +292,9 @@ The listing-date editor now has its own form and Save listing date action with r
 - Voting template uses a smaller heading, a concise game information section, neutral score styling, compact ballot feedback/rules and a responsive two-column layout. POST routes, eligibility checks, score calculation, anti-abuse rules and integration kit remain unchanged.
 - Local verification: nine assertions groups passed (eight actual server-rendered voting states using synthetic read-only fixture responses, plus shared stylesheet rule audit). Added a browser regression covering the same states at desktop and mobile widths; local Chromium launch was blocked by the missing browser executable, so browser verification and the complete dependency-based suite remain pending.
 - Prepared on an isolated Git branch; no production database access, Netlify deployment or main-branch change.
+
+
+### 2026-12-16 — isolated current-data visual review (review branch only)
+- The deployment candidate remains `ui/voting-refinement-20261216` based on published `372e851`. This separate local review branch adds only local runtime/test files; do not merge it for Netlify.
+- Neon review branch `ui-review-20261216` is a child snapshot of production; 34 catalogue rows verified by read-only SQL. Existing production and development were not changed. Start with `npm run dev:neon -- --review`, copying the review branch URI privately when prompted. The validator rejects production and development hosts, and the local provider stays synthetic. Use test accounts only; stop the server when finished.
+- Local runtime syntax and three cutover/host-pin tests passed. Windows startup and visual approval remain pending. No Netlify publish.
