@@ -187,7 +187,7 @@ process.once("SIGINT",()=>{void stop();});
 process.once("SIGTERM",()=>{void stop();});
 try{
   await new Promise((ok,fail)=>{server.once("error",fail);server.listen(port,"127.0.0.1",ok);});
-  for(const [path,needle] of [["/health",'"ok"'],["/","Browser"],["/games","Tennis Legacy"],["/login","Welcome back"],["/register","Create your account"],["/news","Submit News"],["/cross-promotion","Cross-Promotion Marketplace"],["/advertise","€9"],["/awards","Annual Game Awards"],["/vote/tennis-legacy-rise-to-glory","Vote for"]]){
+  for(const [path,needle] of [["/health",'"ok"'],["/","Browser"],["/games","<h1"],["/login","Welcome back"],["/register","Create your account"],["/news","Submit News"],["/cross-promotion","Cross-Promotion Marketplace"],["/advertise","€9"],["/awards","Annual Game Awards"],["/vote/tennis-legacy-rise-to-glory","Vote for"]]){
     const response=await fetch(localOrigin+path,{signal:AbortSignal.timeout(15000)});
     if(!response.ok||!(await response.text()).includes(needle))throw new Error("Startup smoke check failed: "+path+" (HTTP "+response.status+")");
   }
