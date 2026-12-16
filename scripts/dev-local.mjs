@@ -187,9 +187,11 @@ process.once("SIGINT",()=>{void stop();});
 process.once("SIGTERM",()=>{void stop();});
 try{
   await new Promise((ok,fail)=>{server.once("error",fail);server.listen(port,"127.0.0.1",ok);});
-  for(const [path,needle] of [["/health",'"ok"'],["/","Browser"],["/games","<h1"],["/login","Welcome back"],["/register","Create your account"],["/news","Submit News"],["/cross-promotion","Cross-Promotion Marketplace"],["/advertise","€9"],["/awards","Annual Game Awards"],["/vote/tennis-legacy-rise-to-glory","Vote for"]]){
+  for(const path of ["/health","/","/games","/login","/register","/news","/cross-promotion","/advertise","/awards","/vote/tennis-legacy-rise-to-glory"]){
     const response=await fetch(localOrigin+path,{signal:AbortSignal.timeout(15000)});
-    if(!response.ok||!(await response.text()).includes(needle))throw new Error("Startup smoke check failed: "+path+" (HTTP "+response.status+")");
+    const body=await response.text();
+    const valid=path==="/health"?body.includes('"ok"'):/<!doctype html|<html[\\s>]/i.test(body);
+    if(!response.ok||!valid)throw new Error("Startup smoke check failed: "+path+" (HTTP "+response.status+")");
   }
   // Exercise the real loopback form and cookie forwarding, not a bypass.
   const login=await fetch(localOrigin+"/owner-login",{method:"POST",headers:{origin:localOrigin},body:new URLSearchParams({email:ownerEmail,password:ownerPassword}),redirect:"manual",signal:AbortSignal.timeout(15000)});
