@@ -283,3 +283,12 @@ The listing-date editor now has its own form and Save listing date action with r
 
 ### Single CMD release path restored (2026-12-10)
 - Owner selected CMD publishing after a hosted build failed at the private hook guard. Removed the hosted coordination plugin and build-hook requirement. Hosted production builds fail closed with direct CMD instructions. Existing coordinated local release, commit-stamped gateway, safeguards and existing features retained. Added readable stale-lock guidance and PID/time metadata. No deployment or production data mutation by this commit; owner must confirm no active release before removing any old lock.
+
+
+## 2026-12-16 — Voting page design and decorative-line cleanup
+
+- Owner requested removal of decorative horizontal/vertical accents throughout the site, and a more professional voting page with restrained bold text.
+- Shared CSS removes accent strips from the ballot, hero and promotional bands, statistics, partner cards/headings, admin stats, action feedback and advertising policy. Existing functional boundaries and focus styles remain.
+- Voting template uses a smaller heading, a concise game information section, neutral score styling, compact ballot feedback/rules and a responsive two-column layout. POST routes, eligibility checks, score calculation, anti-abuse rules and integration kit remain unchanged.
+- Local verification: nine assertions groups passed (eight actual server-rendered voting states using synthetic read-only fixture responses, plus shared stylesheet rule audit). Added a browser regression covering the same states at desktop and mobile widths; local Chromium launch was blocked by the missing browser executable, so browser verification and the complete dependency-based suite remain pending.
+- Prepared on an isolated Git branch; no production database access, Netlify deployment or main-branch change.
