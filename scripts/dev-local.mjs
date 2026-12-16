@@ -18,7 +18,8 @@ const port=8787;
 const localOrigin="http://127.0.0.1:"+port;
 const syntheticOrigin="https://browsergameradar.netlify.app";
 const apiOrigin="https://api.browsergameradar.com";
-const neonMode=process.argv.includes("--neon");
+const reviewMode=process.argv.includes("--review");
+const neonMode=process.argv.includes("--neon")||reviewMode;
 const key=neonMode?randomBytes(32).toString("hex"):"a".repeat(64);
 const savedAdmin=await readLocalAdmin(root);
 const {email:ownerEmail,password:ownerPassword}=savedAdmin??{email:"administrator@example.com",password:"b".repeat(48)};
@@ -30,10 +31,10 @@ const contentTypes={".css":"text/css; charset=utf-8",".js":"text/javascript; cha
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let runtime;
 if(neonMode){
- console.log("Starting writable Neon DEVELOPMENT only. No Cloudflare, no real provider mail, no demo seed.");
+ console.log(reviewMode?"Starting isolated Neon REVIEW snapshot (NOT production). No Cloudflare, no real mail, no demo seed.":"Starting writable Neon DEVELOPMENT only. No Cloudflare, no real provider mail, no demo seed.");
  try{
   const {startNeonLocal}=await import("./neon-local-runtime.mjs");
-  runtime=await startNeonLocal({key,ownerEmail,ownerPassword,syntheticOrigin,localOrigin});
+  runtime=await startNeonLocal({key,ownerEmail,ownerPassword,syntheticOrigin,localOrigin,reviewMode});
  }catch(error){
   console.error("Neon local startup failed ("+String(error.code??error.name??"error").replace(/[^a-zA-Z0-9_-]/g,"")+")");
   process.exit(1);
@@ -73,7 +74,7 @@ runtime={env:{BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:ownerPassword,BGR_ADMIN_EMA
 }
 const gateway=createGateway(runtime.env,runtime.upstream,undefined,false);
 
-const localCookiePrefix=neonMode?"bgr-neon-":"bgr-dev-";
+const localCookiePrefix=reviewMode?"bgr-review-":neonMode?"bgr-neon-":"bgr-dev-";
 const localCookiePattern=new RegExp("^"+localCookiePrefix+"(user|owner|visitor|analytics|ballot)=");
 function localCookies(value){
  return value.split(";").map(s=>s.trim()).filter(s=>localCookiePattern.test(s)).map(s=>"__Host-bgr-"+s.slice(localCookiePrefix.length)).join("; ");
@@ -206,5 +207,5 @@ try{
   console.log("Local admin: "+localOrigin+"/owner-login ("+ownerEmail+")");
   console.log(savedAdmin?"Using your saved local password. Reset with npm run admin:reset.":"Default local password: "+"b".repeat(48)+" (change it using npm run admin:reset).");
   if(!neonMode)console.log("Local demo users: demo-developer / demo-partner / demo-player; initial password: "+demoPassword);
-  console.log(neonMode?"NEON LOCAL READY – development database only. Use synthetic test accounts; actual writes affect development. Ctrl+C stops the server.":"Use test accounts only. No live database or email provider is connected. Ctrl+C stops the local server.");
+  console.log(reviewMode?"NEON REVIEW READY – isolated production snapshot only. Use synthetic test accounts; actual writes affect only the review snapshot. Ctrl+C stops the server.":neonMode?"NEON LOCAL READY – development database only. Use synthetic test accounts; actual writes affect development. Ctrl+C stops the server.":"Use test accounts only. No live database or email provider is connected. Ctrl+C stops the local server.");
 }catch(e){console.error(e.message);await stop();process.exitCode=1;}
