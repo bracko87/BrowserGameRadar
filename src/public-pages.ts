@@ -24,6 +24,7 @@ export function rankingsPage(categories: Category[], params: URLSearchParams, al
 
   return page("Rankings", `<div class="wrap interior">
     <h1>Game Rankings</h1>
+    <p>Game rankings are based on player votes and daily platform points.</p>
     ${voteFeedback(params.get("vote")??undefined)}
     <nav class="tabs" aria-label="Ranking periods">${Object.entries(periods).map(([key, title]) =>
       `<a href="/rankings?period=${key}"${key === period ? ' aria-current="page"' : ""}>${title}</a>`).join("")}</nav>
