@@ -20,6 +20,19 @@ function publicCategories(db: D1Database, preview: boolean) {
   return value;
 }
 
+const languageCache = new WeakMap<D1Database, { expires: number; value: ReturnType<typeof listLanguages> }>();
+function publicLanguages(db: D1Database, preview: boolean) {
+  if (preview) return listLanguages(db, true);
+  const now = Date.now();
+  const cached = languageCache.get(db);
+  if (cached && cached.expires > now) return cached.value;
+  const value = listLanguages(db, false);
+  const entry = { expires: now + 60_000, value };
+  languageCache.set(db, entry);
+  void value.catch(() => { if (languageCache.get(db) === entry) languageCache.delete(db); });
+  return value;
+}
+
 const catalogRoutes = new Map<string, { title: string; scope: Scope }>([
   ["/games", { title: "Browse Games", scope: "all" }],
   ["/new-games", { title: "Recently Added Games", scope: "recent" }],
@@ -81,7 +94,7 @@ export default {
         const title = category?.name ?? catalogRoute?.title ?? "Browse Games";
         const filters = catalogFilters(searchParams, category?.slug);
         const [games, categories, languages] = await Promise.all([
-          listGames(env.DB, preview, filters, scope), publicCategories(env.DB, preview), listLanguages(env.DB, preview),
+          listGames(env.DB, preview, filters, scope), publicCategories(env.DB, preview), publicLanguages(env.DB, preview),
         ]);
         return directory(games, categories.results, languages.results, filters, { path: pathname, title, scope, category: category ?? undefined, voteEnabled: !preview && env.VOTES_LIVE==="enabled", voteStatus:searchParams.get("vote")??undefined });
       }
