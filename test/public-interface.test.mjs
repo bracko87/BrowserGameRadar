@@ -37,17 +37,36 @@ test("public catalog interface and publication isolation", { timeout: 90000 }, a
       return result.text();
     }
     const newest = await html("/games?q=Orbit");
-    assert.equal((newest.match(/class="card game-card"/g) ?? []).length, 25);
+    assert.equal((newest.match(/class="card game-card"/g) ?? []).length, 27);
     assert.ok(newest.indexOf("Orbit Test 27") < newest.indexOf("Orbit Test 26"));
-    assert.doesNotMatch(newest, /Orbit Test 28|Orbit Test 01|Tennis Legacy/);
-    assert.match(newest, /\/games\?q=Orbit&amp;page=2/);
-    const pageTwo = await html("/games?q=Orbit&page=2");
-    assert.match(pageTwo, /Orbit Test 02[\s\S]*Orbit Test 01/);
-    assert.doesNotMatch(pageTwo, /Next page|Orbit Test 03/);
-    const alphabetical = await html("/games?q=Orbit&sort=name&view=list");
-    assert.match(alphabetical, /catalog-results list/);
-    assert.ok(alphabetical.indexOf("Orbit Test 01") < alphabetical.indexOf("Orbit Test 02"));
-    assert.match(alphabetical, /q=Orbit&amp;sort=name&amp;view=list&amp;page=2/);
+    assert.doesNotMatch(newest, /Orbit Test 28|Tennis Legacy/);
+    assert.doesNotMatch(newest, /Next page/);
+    // Add isolated pagination fixtures without affecting Orbit rankings.
+    await pilot.withDatabase(async db => {
+      const ids = Array.from({length: 32}, (_, i) => String(i+1).padStart(2,"0"));
+      await db.batch(ids.map(id => db.prepare("INSERT INTO games (id,slug,title) VALUES (?,?,?)").bind("pagination-"+id,"pagination-"+id,"Pagination Fixture "+id)));
+      await db.batch(ids.map(id => db.prepare("INSERT INTO public_game_details (game_id,description,developer,business_model,artwork,logo,official_url,upcoming,published_at,listing_status,development_status) VALUES (?,?,?,?,?,?,?,0,?,'published','Released')").bind("pagination-"+id,"Pagination fixture","Test studio","Free to play","citadel","citadel","https://example.invalid/", "2025-02-01T00:"+id+":00Z")));
+    });
+    try {
+      const first = await html("/games?q=Pagination+Fixture");
+      assert.equal((first.match(/class="card game-card"/g) ?? []).length,30);
+      assert.match(first,/Pagination Fixture 32/);
+      assert.doesNotMatch(first,/Pagination Fixture 01|Pagination Fixture 02/);
+      assert.match(first,/page=2/);
+      const pageTwo = await html("/games?q=Pagination+Fixture&page=2");
+      assert.equal((pageTwo.match(/class="card game-card"/g) ?? []).length,2);
+      assert.match(pageTwo,/Pagination Fixture 02[\s\S]*Pagination Fixture 01/);
+      assert.doesNotMatch(pageTwo,/Next page|Pagination Fixture 03/);
+      const alphabetical = await html("/games?q=Pagination+Fixture&sort=name&view=list");
+      assert.match(alphabetical,/catalog-results list/);
+      assert.ok(alphabetical.indexOf("Pagination Fixture 01") < alphabetical.indexOf("Pagination Fixture 02"));
+      assert.match(alphabetical,/sort=name&amp;view=list&amp;page=2/);
+    } finally {
+      await pilot.withDatabase(async db => {
+        await db.prepare("DELETE FROM public_game_details WHERE game_id LIKE 'pagination-%'").run();
+        await db.prepare("DELETE FROM games WHERE id LIKE 'pagination-%'").run();
+      });
+    }
 
     const filter = await html("/games?q=exploration&category=strategy&language=de");
     assert.match(filter, /Orbit Test 02/);
