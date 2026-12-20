@@ -34,6 +34,8 @@
     "test:neon-runtime": "node --test test/neon-runtime.test.mjs",
     "dev:neon": "node scripts/dev-local.mjs --neon",
     "test:daily-points": "node --test test/neon-daily-points.test.mjs",
+    "prepare:neon-update": "node scripts/release-neon-update.mjs --check",
+    "release:neon-update": "node scripts/release-neon-update.mjs",
     "prepare:neon": "node scripts/release-neon.mjs --check",
     "release:neon": "node scripts/release-neon.mjs",
     "test:stripe-ads": "node --test test/stripe-ads.test.mjs",
