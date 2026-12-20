@@ -1,6 +1,22 @@
 // Node-side PostgreSQL adapter for the D1-shaped interface.
 // SQL dialect conversion is separate; only placeholders are translated here.
+import {createHash} from "node:crypto";
 const statements=new WeakMap();
+// Approximate returned payload, not Neon wire billing. Never log SQL, binds or row values.
+function observeTransfer(owner,compiled,result){
+ if(!owner.monitorTransfer)return;
+ try{
+  let bytes=0;
+  for(const row of result.rows??[])for(const value of Object.values(row)){
+   if(value==null)continue;
+   if(value instanceof Uint8Array)bytes+=value.byteLength;
+   else if(typeof value==="string")bytes+=Buffer.byteLength(value);
+   else bytes+=Buffer.byteLength(JSON.stringify(value)??"");
+  }
+  const key=createHash("sha256").update(compiled.text).digest("hex").slice(0,16);
+  console.info("BGR_DB_TRANSFER",JSON.stringify({query:key,rows:result.rows?.length??0,payloadBytes:bytes}));
+ }catch{/* Observability must never break a query. */}
+}
 
 export function compileSql(sql) {
  if(typeof sql!=="string"||!sql.trim())throw new TypeError("SQL must be nonempty");
@@ -107,6 +123,7 @@ async function queryPrepared(statement,client){
  if(values.length!==compiled.parameterCount)throw Error("SQL statement has unbound parameters");
  const started=performance.now();
  const result=await (client??owner.pool).query(compiled.text,values);
+ observeTransfer(owner,compiled,result);
  return {data:normalize(result),duration:performance.now()-started};
 }
 async function execute(statement,client){
@@ -116,7 +133,7 @@ async function execute(statement,client){
 export function createPostgresDatabase(pool,{translateSql=sql=>sql}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw TypeError("A PostgreSQL pool is required");
  if(typeof translateSql!=="function")throw TypeError("SQL translator must be a function");
- const owner={pool};
+ const owner={pool,monitorTransfer:process.env.BGR_DB_TRANSFER_MONITOR==="enabled"};
  return Object.freeze({
   prepare(sql){return new Prepared(owner,compileSql(translateSql(sql)),[]);},
   async batch(items){
