@@ -66,9 +66,9 @@ export type CatalogFilters = ReturnType<typeof catalogFilters>;
 const published = "d.listing_status = 'published' AND d.published_at IS NOT NULL AND d.published_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 const visible = (preview: boolean) => preview ? `(${published} OR p.game_id IS NOT NULL)` : `(${published})`;
 
-function gameRows(preview: boolean) {
+function gameRows(preview: boolean, includeMedia = true) {
   return `SELECT g.id, g.slug, g.title, ${preview ? "COALESCE(d.description, p.description)" : "d.description"} AS description,
-    d.short_description, d.release_period, d.media_links_json,
+    d.short_description, d.release_period, ${includeMedia ? "d.media_links_json" : "NULL"} AS media_links_json,
     ${preview ? "COALESCE(d.artwork, p.artwork)" : "d.artwork"} AS artwork,
     d.logo, ${preview ? "p.kind" : "NULL"} AS kind,
     ${preview ? "COALESCE(d.upcoming, p.upcoming)" : "d.upcoming"} AS upcoming,
@@ -114,7 +114,7 @@ export async function listGames(db: D1Database, preview: boolean, filters: Catal
     : scope === "released" ? "COALESCE(d.verified_release_date,d.auto_released_on) IS NULL, COALESCE(d.verified_release_date,d.auto_released_on) DESC, g.slug"
     : scope === "upcoming" || scope === "coming-soon" ? "d.planned_release_date IS NULL, d.planned_release_date, g.slug"
     : "listing_date DESC, g.slug";
-  const { results } = await db.prepare(`${gameRows(preview)}
+  const { results } = await db.prepare(`${gameRows(preview, false)}
     WHERE ${visible(preview)} AND ${scopeFilter}
     AND ${matchesKeyword(description)}
     AND (?2 = '' OR EXISTS (
