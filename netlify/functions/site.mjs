@@ -233,6 +233,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
     }
    }
    const response=await upstreamFetch(target.href,{method:request.method,headers,body,redirect:"manual",signal:AbortSignal.timeout(25000)});
+   if(request.method==="GET"&&path==="/"&&response.status===503)return maintenanceHomepage();
    const out=new Headers(response.headers);
    out.delete("x-bgr-gateway-release");
    if(/^[a-f0-9]{40}$/.test(env.BGR_RELEASE_COMMIT??""))out.set("x-bgr-gateway-release",env.BGR_RELEASE_COMMIT);
@@ -274,8 +275,14 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
     return secure(new Response(updated,{status:response.status,headers:out}));
    }
    return secure(new Response(response.body,{status:response.status,headers:out}));
-  }catch{return secure(message("Website backend temporarily unavailable.",503));}
+  }catch{
+   if(request.method==="GET"&&path==="/")return maintenanceHomepage();
+   return secure(message("Website backend temporarily unavailable.",503));
+  }
  };
+}
+function maintenanceHomepage(){
+ return secure(new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Temporarily unavailable | Browser Game Radar</title><link rel="stylesheet" href="/styles.css"></head><body><main class="wrap interior"><section class="card info-panel"><h1>Browser Game Radar</h1><h2>Temporarily unavailable</h2><p>Our game directory is currently experiencing a service interruption. Please try again later.</p><p>Game listings, voting and account services may be unavailable.</p><a class="button primary" href="/">Try again</a></section></main></body></html>',{status:503,headers:{"Content-Type":"text/html; charset=utf-8","Retry-After":"300"}}));
 }
 // Production serves only the canonical hostname, even if an old staging variable remains.
 const productionEnv={...process.env,BGR_PREVIEW_ORIGIN:undefined,BGR_AD_RETURN_ORIGIN:undefined,BGR_RELEASE_COMMIT:buildRelease||process.env.BGR_RELEASE_COMMIT};
