@@ -6,6 +6,20 @@ import { accountPaths, accountRoute } from "./accounts";
 import { developerPaths, developerRoute } from "./ownership";
 import { localReviewAdmin, reviewMedia } from "./review-admin";
 
+// Cache only public taxonomy reads; never cache account or voting state.
+const taxonomyCache = new WeakMap<D1Database, { expires: number; value: ReturnType<typeof listCategories> }>();
+function publicCategories(db: D1Database, preview: boolean) {
+  if (preview) return listCategories(db);
+  const now = Date.now();
+  const cached = taxonomyCache.get(db);
+  if (cached && cached.expires > now) return cached.value;
+  const value = listCategories(db);
+  const entry = { expires: now + 60_000, value };
+  taxonomyCache.set(db, entry);
+  void value.catch(() => { if (taxonomyCache.get(db) === entry) taxonomyCache.delete(db); });
+  return value;
+}
+
 const catalogRoutes = new Map<string, { title: string; scope: Scope }>([
   ["/games", { title: "Browse Games", scope: "all" }],
   ["/new-games", { title: "Recently Added Games", scope: "recent" }],
@@ -67,16 +81,16 @@ export default {
         const title = category?.name ?? catalogRoute?.title ?? "Browse Games";
         const filters = catalogFilters(searchParams, category?.slug);
         const [games, categories, languages] = await Promise.all([
-          listGames(env.DB, preview, filters, scope), listCategories(env.DB), listLanguages(env.DB, preview),
+          listGames(env.DB, preview, filters, scope), publicCategories(env.DB, preview), listLanguages(env.DB, preview),
         ]);
         return directory(games, categories.results, languages.results, filters, { path: pathname, title, scope, category: category ?? undefined, voteEnabled: !preview && env.VOTES_LIVE==="enabled", voteStatus:searchParams.get("vote")??undefined });
       }
-      if (pathname === "/categories") return categoriesPage((await listCategories(env.DB)).results);
-      if (pathname === "/rankings") return rankingsPage((await listCategories(env.DB)).results, searchParams, await rankingPageGames(env.DB,preview,searchParams));
+      if (pathname === "/categories") return categoriesPage((await publicCategories(env.DB, preview)).results);
+      if (pathname === "/rankings") return rankingsPage((await publicCategories(env.DB, preview)).results, searchParams, await rankingPageGames(env.DB,preview,searchParams));
       if (pathname === "/game-of-the-day") return new Response(null,{status:301,headers:{Location:"/#game-of-the-day"}});
       const query = catalogFilters(searchParams).query;
       const [categories, games] = await Promise.all([
-        listCategories(env.DB), homepageGames(env.DB, preview, query),
+        publicCategories(env.DB, preview), homepageGames(env.DB, preview, query),
       ]);
       return homepage(categories.results, games);
     } catch {
