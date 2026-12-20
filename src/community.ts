@@ -210,6 +210,16 @@ export async function communityRoute(request:Request,db:D1Database,account:Hoste
   return fail("Page not found.",404);
  }catch(e){const back=["/advertise/request","/developer/submit","/developer/edit","/developer/news","/news/submit","/cross-promotion/manage","/cross-promotion/apply","/account/settings"].includes(path)?path+new URL(request.url).search:"/account";if(e instanceof InvalidSubmission)return fail(e.message,400,back);return fail("This action could not be completed. Please try again.",503,back);}
 }
+// Public taxonomy only; never cache personalized or mutable voting data.
+const publicCategoryCache = new WeakMap<D1Database, { expires: number; value: ReturnType<typeof listCategories> }>();
+function cachedPublicCategories(db: D1Database) {
+ const now=Date.now(), cached=publicCategoryCache.get(db);
+ if(cached && cached.expires>now)return cached.value;
+ const value=listCategories(db), entry={expires:now+60_000,value};
+ publicCategoryCache.set(db,entry);
+ void value.catch(()=>{if(publicCategoryCache.get(db)===entry)publicCategoryCache.delete(db);});
+ return value;
+}
 export async function communityPublic(request:Request,db:D1Database,account:HostedAccount|null,demoVotes=false,visitorAnalytics=false,ballot?:GuestBallot):Promise<Response|null>{
  if(request.method!=="GET")return null;
  const url=new URL(request.url),path=url.pathname;
@@ -218,10 +228,10 @@ export async function communityPublic(request:Request,db:D1Database,account:Host
  if(path==="/awards")return awardsPublic(db,request,demoVotes);
  if(/^\/vote\/[a-z0-9-]{1,80}$/.test(path))return voteLanding(db,request,account,demoVotes,ballot);
  if(path==="/"){
-  const [categories,games,latest,members,activity]=await Promise.all([listCategories(db),homepageGames(db,false,catalogFilters(url.searchParams).query,demoVotes),latestNews(db,undefined,3),db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").first<{n:number}>(),homepageActivity(db,demoVotes).catch(()=>undefined)]);
+  const [categories,games,latest,members,activity]=await Promise.all([cachedPublicCategories(db),homepageGames(db,false,catalogFilters(url.searchParams).query,demoVotes),latestNews(db,undefined,3),db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").first<{n:number}>(),homepageActivity(db,demoVotes).catch(()=>undefined)]);
   return homepage(categories.results,{...games,members:members?.n??0},'<div class="home-news-grid">'+newsCards(latest,true)+'</div>',true,url.searchParams.get("vote")??undefined,activity);
  }
- if(path==="/rankings")return rankingsPage((await listCategories(db)).results,url.searchParams,await rankingPageGames(db,false,url.searchParams,demoVotes),demoVotes,true);
+ if(path==="/rankings")return rankingsPage((await cachedPublicCategories(db)).results,url.searchParams,await rankingPageGames(db,false,url.searchParams,demoVotes),demoVotes,true);
  if(path==="/news"){
   const articleId=url.searchParams.get("article");
   if(articleId!==null){
