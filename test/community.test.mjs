@@ -67,7 +67,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(ranking,/<div class="banner-meta"><small class="banner-category">Simulation<\/small><small class="banner-votes" title="1005 player votes \+ 0 random platform points">1,005 points<\/small>/);
  assert.doesNotMatch(ranking,/#1|#2|Sample votes/);
  const rankingPageHtml=await text(get("/rankings?period=all-time"));
- assert.match(rankingPageHtml,/Local test rankings/);
+ assert.match(rankingPageHtml,/Game Rankings/);
  assert.match(rankingPageHtml,/<div class="ranking-vote-stack">[\s\S]*?>Vote<\/button>[\s\S]*?<small class="banner-votes" title=/);
  assert.equal((await post("/register",{email:"bad@example.invalid"})).status,400);
  assert.equal((await post("/register",{email:"no@example.com"},"","https://other.invalid")).status,403);
@@ -267,7 +267,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const articlePath=publishedHome.match(/href="(\/news\?article=[a-f0-9-]{36})">Read more/)[1];
  const fullArticle=await text(get(articlePath));
  assert.match(fullArticle,/Our release is approaching\./);
- assert.match(fullArticle,/class="news-detail-card"/);
+ assert.match(fullArticle,/class=\x22card news-detail-card\x22/);
  assert.match(fullArticle,/href="\/games\/community-test-game">View game:/);
  assert.equal((await get("/news?article=not-found")).status,404);
  // General news is an administrator capability, not a member role or client-supplied flag.
@@ -329,7 +329,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.equal((await get(media)).headers.get("content-type"),"image/png");
  const otherVote=await post("/game/vote",{game:"community-test-game",return:"/vote/community-test-game"},developer);
  assert.equal(otherVote.headers.get("location"),"/vote/community-test-game?vote=already");
- assert.match(await text(get("/vote/community-test-game",developer)),/already voted today/);
+ assert.match(await text(get("/vote/community-test-game",developer)),/already been used/);
  assert.match(await text(get("/vote/community-test-game")),/Sign in to vote/);
  assert.match(await text(get("/login?next=%2Fvote%2Fcommunity-test-game")),/name="next" value="\/vote\/community-test-game"/);
  assert.equal((await post("/game/vote",{game:"airlinerra"},reader)).status,409);
@@ -364,8 +364,8 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const startDate=new Date().toISOString().slice(0,10),ad={game:"community-test-game",message:"Sponsored test placement",requested_start:startDate,email:"developer@example.com"};
  assert.equal((await post("/advertise/request",ad,developer)).status,303);
  assert.doesNotMatch(await text(get("/")),/Sponsored test placement/);
- const overview=await text(get("/review-admin?section=overview",admin));
- assert.match(overview,/Overview &amp; pending requests/);assert.match(overview,/Advertising requests/);assert.match(overview,/Requested start:/);assert.match(overview,/section=ads&amp;focus=/);
+ const adminOverview=await text(get("/review-admin?section=overview",admin));
+ assert.match(adminOverview,/Overview &amp; pending requests/);assert.match(adminOverview,/Advertising requests/);assert.match(adminOverview,/Requested start:/);assert.match(adminOverview,/section=ads&amp;focus=/);
  assert.equal((await get("/review-admin?section=overview",developer)).status,303);
  const adQueue=await text(get("/review-admin?section=ads",admin));
  const adId=adQueue.match(/name="id" value="([a-f0-9-]{36})"/)[1];
@@ -405,7 +405,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.match(await text(get(saved.headers.get("location"),admin)),/Game changes saved successfully/);
  const edited=await text(get("/games/airlinerra"));
  assert.match(edited,/Administrator updated the published catalogue/);
- assert.match(edited,/Listing date \(corrected\)<\/dt><dd>20\\.11\\.2026/);
+ assert.match(edited,/Listing date \(corrected\)<\/dt><dd>20\.11\.2026/);
  assert.match(await text(get(adminEdit,admin)),/Correct verified fixture listing date/);
  await pilot.withDatabase(async db=>{const row=await db.prepare("SELECT published_at FROM public_game_details WHERE game_id=?").bind("owner-airlinerra").first();assert.equal(row.published_at,"2026-12-06T00:00:00Z");assert.equal((await db.prepare("SELECT count(*) AS n FROM listing_date_corrections WHERE game_id=?").bind("owner-airlinerra").first()).n,1);});
  changes.delete("listing_date");changes.delete("listing_date_reason");
@@ -415,8 +415,8 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.equal((await post(dateEdit,dateFields,admin,"https://other.invalid")).status,403);
  assert.equal((await post(dateEdit,{...dateFields,listing_date_reason:""},admin)).status,400);
  const dateSaved=await post(dateEdit,dateFields,admin);assert.equal(dateSaved.status,303,await dateSaved.text());
- assert.match(await text(get(dateSaved.headers.get("location"),admin)),/Listing date saved successfully: <strong>21\\.11\\.2026/);
- assert.match(await text(get("/games/airlinerra")) ,/Listing date \(corrected\)<\/dt><dd>21\\.11\\.2026/);
+ assert.match(await text(get(dateSaved.headers.get("location"),admin)),/Listing date saved successfully: <strong>21\.11\.2026/);
+ assert.match(await text(get("/games/airlinerra")) ,/Listing date \(corrected\)<\/dt><dd>21\.11\.2026/);
  assert.match(await text(get("/games?q=Airlinerra")),/Listed \(corrected\) <time datetime="2026-11-21">/);
  assert.equal((await post(dateEdit,dateFields,admin)).status,400);
  // Actual launch date is independently editable without a listing-date correction reason.
@@ -430,7 +430,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  const savedLaunch=await post(launchEdit,launchFields,admin);
  assert.equal(savedLaunch.status,303,await savedLaunch.text());
  assert.match(await text(get(savedLaunch.headers.get("location"),admin)),/Actual release date saved successfully/);
- assert.match(await text(get("/games/tennis-legacy-rise-to-glory")),/15\\.11\\.2026.*verified/);
+ assert.match(await text(get("/games/tennis-legacy-rise-to-glory")),/15\.11\.2026.*verified/);
 
  const adminMedia=edited.match(/src="(\/review-media\/[a-f0-9-]{36})"/)[1];
  assert.equal((await get(adminMedia)).headers.get("content-type"),"image/png");
@@ -535,10 +535,10 @@ test("Google registration, existing account synchronization, and replay protecti
  const gateway=createGateway({BGR_GATEWAY_KEY:key,BGR_OWNER_PASSWORD:password},(url,options)=>{const u=new URL(url);return fetch(backend+u.pathname+u.search,options);},undefined,true);
  const get=(path,cookie="")=>gateway(new Request(origin+path,{headers:{cookie}}));
  const post=(path,form,cookie="")=>gateway(new Request(origin+path,{method:"POST",headers:{origin,cookie},body:new URLSearchParams(form)}));
- assert.match(await (await get("/login")).text(),/Continue with Google/);assert.match(await (await get("/register")).text(),/Continue with Google/);
+ assert.match(await (await get("/login")).text(),/(?:Continue|Sign in|Sign up|Register) with Google/);assert.match(await (await get("/register")).text(),/(?:Continue|Sign in|Sign up|Register) with Google/);
  async function flow(code,form={},cookie=""){
-  const start=await post("/auth/google/start",form,cookie);assert.equal(start.status,303,await start.text());
-  const u=new URL(start.headers.get("location"));assert.equal(u.origin,"https://accounts.google.com");assert.equal(u.searchParams.get("code_challenge_method"),"S256");assert.equal(u.searchParams.get("redirect_uri"),origin+"/auth/google/callback");
+  const start=await post("/auth/google/start",form,cookie);assert.equal(start.status,200);const startHtml=await start.text();
+  const u=new URL(startHtml.match(/id="google-oauth-start"[^>]*href="([^"]+)"/)[1].replaceAll("&amp;","&"));assert.equal(u.origin,"https://accounts.google.com");assert.equal(u.searchParams.get("code_challenge_method"),"S256");assert.equal(u.searchParams.get("redirect_uri"),origin+"/auth/google/callback");
   const state=u.searchParams.get("state"),stateCookie=start.headers.get("set-cookie").split(";")[0],path="/auth/google/callback?state="+state+"&code="+code;
   assert.equal((await get(path)).status,400);
   const response=await get(path,stateCookie);

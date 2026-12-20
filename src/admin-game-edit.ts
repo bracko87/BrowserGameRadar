@@ -75,8 +75,8 @@ export async function adminEditGame(request:Request,db:D1Database){
    const actual=value?validateDate(value):null;
    const previous=field(form,"previous_release_date",10,false);
    if(previous!==(game.verified_release_date??""))throw new InvalidSubmission("The release date has changed. Reload the editor and try again.");
-   const result=await db.prepare("UPDATE public_game_details SET verified_release_date=? WHERE game_id=? AND listing_status='published' AND development_status='Released' AND COALESCE(verified_release_date,'')=?").bind(actual,game.id,previous).run();
-   if(result.meta.changes!==1)throw new InvalidSubmission("The release date changed concurrently. Reload the editor.");
+   const result=await db.prepare("UPDATE public_game_details SET verified_release_date=? WHERE game_id=? AND listing_status='published' AND development_status='Released' AND COALESCE(verified_release_date,'')=? RETURNING game_id").bind(actual,game.id,previous).first<{game_id:string}>();
+   if(result?.game_id!==game.id)throw new InvalidSubmission("The release date changed concurrently. Reload the editor.");
    return new Response(null,{status:303,headers:{Location:editPath(slug)+"&release_saved=1"}});
   }catch(e){return screen("Release date not saved",'<p role="alert">'+esc(e instanceof InvalidSubmission?e.message:"The release date could not be saved. Check the listing before retrying.")+'</p><p><a href="'+editPath(slug)+'">Return to editor</a></p>',e instanceof InvalidSubmission?400:503);}
  }

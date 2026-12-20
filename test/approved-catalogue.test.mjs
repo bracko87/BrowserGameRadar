@@ -1,3 +1,4 @@
+
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { localWorker } from "./support/local-worker.mjs";
@@ -68,7 +69,13 @@ test("owner-approved catalogue import, lifecycle and Coming Soon routes", { time
     assert.match(airlinerra, /Development status[\s\S]*In Development[\s\S]*Official website[\s\S]*Unavailable/);
     assert.match(airlinerra, /Simulation/);
     assert.match(airlinerra, /Management/);
-    assert.doesNotMatch(airlinerra, /Play Now|href="https:\/\//);
+
+    // Check the game profile rather than unrelated navigation links.
+    const profileContent = airlinerra.match(/<article class="card">[\s\S]*?<\/article>/);
+    assert.ok(profileContent, "Airlinerra game profile must exist");
+    assert.doesNotMatch(profileContent[0], /Play Now|href="https:\/\//);
+    assert.match(profileContent[0], /No play link is available for this listing/);
+
     await html("/games/not-a-game", 404);
   } finally { await worker.stop(); }
 });
