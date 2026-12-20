@@ -167,7 +167,7 @@ export async function profileDetails(db: D1Database, preview: boolean, game: Gam
  // once every eligible game has appeared, the least recently selected is next.
  // The conditional insert/upsert is atomic, including concurrent first visits.
 export async function editorialGames(db: D1Database, preview: boolean) {
-  const rows = gameRows(preview).replace("SELECT g.id", "SELECT e.selected_on, g.id");
+  const rows = gameRows(preview, false).replace("SELECT g.id", "SELECT e.selected_on, g.id");
   const history = () => db.prepare(`${rows} JOIN editorial_picks e ON e.game_id = g.id
     WHERE ${visible(preview)} ${preview?"":"AND d.development_status='Released'"} AND e.selected_on <= date('now') ORDER BY e.selected_on DESC LIMIT 12`).all<Game>();
   let { results } = await history();
@@ -223,7 +223,7 @@ export async function gameRankingScore(db:D1Database,gameId:string,demoVotes=fal
 
 // Demo totals are never selected by production callers. Only the local test entry opts in.
 export async function rankedGames(db: D1Database, preview: boolean, demoVotes = false, limit = 5, offset = 0, period = "all-time", category = "") {
-  const rows = gameRows(preview).replace("SELECT g.id", "SELECT v.total_votes, v.platform_points, v.ranking_score, g.id");
+  const rows = gameRows(preview, false).replace("SELECT g.id", "SELECT v.total_votes, v.platform_points, v.ranking_score, g.id");
   const dates:Record<string,string> = {
     daily:"vote_day=date('now')",
     weekly:"vote_day>=date('now','-6 days') AND vote_day<=date('now')",
@@ -271,7 +271,7 @@ export async function rankingPageGames(db:D1Database,preview:boolean,params:URLS
 }
 
 export async function homepageGames(db: D1Database, preview: boolean, _query: string, demoVotes = false) {
-  const rows = gameRows(preview);
+  const rows = gameRows(preview, false);
   const lifecycle = preview ? "COALESCE(d.development_status, CASE WHEN p.upcoming = 1 THEN 'Coming Soon' ELSE 'Released' END)" : "d.development_status";
   const [editorial, released, comingSoon, recent, counts, members, ranked, housePromotions] = await Promise.all([
     editorialGames(db, preview),
