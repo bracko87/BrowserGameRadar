@@ -150,7 +150,7 @@ export async function profileDetails(db: D1Database, preview: boolean, game: Gam
       LEFT JOIN public_game_details d ON d.game_id = gc.game_id
       WHERE gc.game_id = ? AND c.slug <> 'idle-incremental' ORDER BY CASE WHEN c.id = d.primary_category_id THEN 1 ELSE 0 END DESC, c.name`).bind(game.id),
     db.prepare("SELECT code, name FROM game_languages WHERE game_id = ? ORDER BY name").bind(game.id),
-    db.prepare(`${gameRows(preview)} WHERE ${visible(preview)} AND g.id <> ?1 AND EXISTS (
+    db.prepare(`${gameRows(preview, false)} WHERE ${visible(preview)} AND g.id <> ?1 AND EXISTS (
       SELECT 1 FROM game_categories gc JOIN game_categories target ON target.category_id = gc.category_id JOIN categories c ON c.id=gc.category_id
       WHERE gc.game_id = g.id AND target.game_id = ?1 AND c.slug NOT IN ('other','idle-incremental')
     ) ORDER BY
@@ -166,10 +166,10 @@ export async function profileDetails(db: D1Database, preview: boolean, game: Gam
 // One persistent selection per UTC day. Unseen released games are chosen randomly;
  // once every eligible game has appeared, the least recently selected is next.
  // The conditional insert/upsert is atomic, including concurrent first visits.
-export async function editorialGames(db: D1Database, preview: boolean) {
+export async function editorialGames(db: D1Database, preview: boolean, currentOnly = false) {
   const rows = gameRows(preview, false).replace("SELECT g.id", "SELECT e.selected_on, g.id");
   const history = () => db.prepare(`${rows} JOIN editorial_picks e ON e.game_id = g.id
-    WHERE ${visible(preview)} ${preview?"":"AND d.development_status='Released'"} AND e.selected_on <= date('now') ORDER BY e.selected_on DESC LIMIT 12`).all<Game>();
+    WHERE ${visible(preview)} ${preview?"":"AND d.development_status='Released'"} AND e.selected_on <= date('now') ORDER BY e.selected_on DESC LIMIT ${currentOnly ? 1 : 12}`).all<Game>();
   let { results } = await history();
   const day = new Date().toISOString().slice(0,10);
   let current = results.find(game => game.selected_on === day);
@@ -198,7 +198,7 @@ export async function editorialGames(db: D1Database, preview: boolean) {
 // Do not create a listing or display an unapproved game simply to fill a slot.
 export async function homepageHousePromotions(db:D1Database,preview:boolean){
   if(preview)return {grepolis:null,propeloton:null};
-  const {results}=await db.prepare(`${gameRows(false)} WHERE ${visible(false)}
+  const {results}=await db.prepare(`${gameRows(false, false)} WHERE ${visible(false)}
     AND d.website_verification_status='verified' AND d.official_url IS NOT NULL
     AND ((lower(trim(g.title))='grepolis' AND d.development_status='Released')
       OR g.slug='propeloton-manager') ORDER BY g.slug LIMIT 10`).all<Game>();
@@ -285,7 +285,7 @@ export async function homepageGames(db: D1Database, preview: boolean, _query: st
   const rows = gameRows(preview, false);
   const lifecycle = preview ? "COALESCE(d.development_status, CASE WHEN p.upcoming = 1 THEN 'Coming Soon' ELSE 'Released' END)" : "d.development_status";
   const [editorial, released, comingSoon, recent, counts, members, ranked, housePromotions] = await Promise.all([
-    editorialGames(db, preview),
+    editorialGames(db, preview, true),
     db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} = 'Released' ORDER BY COALESCE(d.auto_released_on,substr(COALESCE(d.published_at,g.created_at),1,10)) DESC, listing_date DESC, g.slug LIMIT 3`).all<Game>(),
     db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} IN ('Coming Soon', 'In Development', 'Alpha', 'Beta', 'Early Access') ORDER BY d.planned_release_date IS NULL, d.planned_release_date, g.slug LIMIT 10`).all<Game>(),
     db.prepare(`${rows} WHERE ${visible(preview)} ORDER BY listing_date DESC, g.slug LIMIT 10`).all<Game>(),
