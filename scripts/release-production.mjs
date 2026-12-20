@@ -63,6 +63,7 @@ export async function verifyLive(sha) {
  for(let n=0;n<12;n++){
   try{
    const response=await fetch(website+"/health?release="+sha,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
+   if(!response.ok)throw Error("Health HTTP "+response.status);
    if(matchesRelease(response,await response.json(),sha)){
     for(const path of ["/","/games","/rankings","/news","/submit","/login","/register"]){
      const page=await fetch(website+path,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
@@ -74,7 +75,8 @@ export async function verifyLive(sha) {
       const article=html.match(/href="(\/news\?article=[a-f0-9-]{36})">Read more/);
       if(article){
        const detail=await fetch(website+article[1],{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
-       if(detail.status!==200||detail.headers.get("x-bgr-gateway-release")!==sha||detail.headers.get("x-bgr-backend-release")!==sha||!(await detail.text()).includes("View game:"))throw Error("Live news article navigation verification failed.");
+       const articleHtml=await detail.text();
+       if(detail.status!==200||detail.headers.get("x-bgr-gateway-release")!==sha||detail.headers.get("x-bgr-backend-release")!==sha||!articleHtml.includes("news-detail-card")||!(articleHtml.includes("View game:")||articleHtml.includes("Platform news")))throw Error("Live news article navigation verification failed.");
       }
      }else if(path==="/rankings"){
       if(!(await page.text()).includes("Game rankings are based on player votes and daily platform points."))throw Error("Live ranking score disclosure missing.");
@@ -85,7 +87,7 @@ export async function verifyLive(sha) {
     await css.body?.cancel();
     return;
    }
-  }catch{ /* retry brief propagation or transient failures */ }
+  }catch(error){ console.warn("Live verification attempt "+(n+1)+": "+error.message); }
   if(n<11)await delay(5000);
  }
  throw Error("Live verification failed. Both services must report the same commit and all public pages must load. Check deploy output and /health before declaring success.");
