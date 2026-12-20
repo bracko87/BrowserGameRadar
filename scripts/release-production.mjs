@@ -77,7 +77,7 @@ export async function verifyLive(sha) {
        if(detail.status!==200||detail.headers.get("x-bgr-gateway-release")!==sha||detail.headers.get("x-bgr-backend-release")!==sha||!(await detail.text()).includes("View game:"))throw Error("Live news article navigation verification failed.");
       }
      }else if(path==="/rankings"){
-      if(!(await page.text()).includes("random platform points daily"))throw Error("Live ranking score disclosure missing.");
+      if(!(await page.text()).includes("Game rankings are based on player votes and daily platform points."))throw Error("Live ranking score disclosure missing.");
      }else await page.body?.cancel();
     }
     const css=await fetch(website+"/styles.css",{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
