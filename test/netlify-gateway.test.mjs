@@ -259,3 +259,16 @@ test("aggregate homepage navigation counts repeat visits without tracking cookie
  for(let i=0;i<2;i++){const res=await gateway(req("/",{headers}));assert.equal(calls.at(-1).get("x-bgr-home-visit"),"1");assert.equal(res.headers.get("set-cookie"),null);}
  for(const [path,h] of [["/games",headers],["/",{...headers,"user-agent":"Googlebot"}],["/",{...headers,purpose:"prefetch"}],["/",{...headers,"sec-fetch-mode":"cors"}],["/",{accept:"text/html","x-bgr-home-visit":"1"}]]){await gateway(req(path,{headers:h}));assert.equal(calls.at(-1).has("x-bgr-home-visit"),false);}
 });
+
+test("homepage outage fallback preserves HTTP failure and private cache policy",async()=>{
+ for(const upstream of [async()=>new Response("Backend temporarily unavailable",{status:503}),async()=>{throw Error("synthetic outage");}]){
+  const gateway=createGateway(env,upstream);
+  const response=await gateway(req("/"));
+  assert.equal(response.status,503);
+  assert.equal(response.headers.get("retry-after"),"300");
+  assert.equal(response.headers.get("cache-control"),"private, no-store");
+  assert.match(await response.text(),/Browser Game Radar[\s\S]*Temporarily unavailable/);
+  const other=await gateway(req("/games"));
+  assert.equal(other.status,503);
+ }
+});
