@@ -49,7 +49,7 @@ try{
   const stamp=resolve(root,"netlify/release-stamp.mjs"),original=readFileSync(stamp);
   try{
    writeFileSync(stamp,"export const buildRelease = "+JSON.stringify(sha)+";\n");
-   nf(["deploy","--prod","--site",site,"--context","production","--no-build","--skip-functions-cache","--message","BGR-Neon-Update-"+sha]);
+   nf(["deploy","--prod","--site",site,"--no-build","--skip-functions-cache","--message","BGR-Neon-Update-"+sha]);
   }finally{writeFileSync(stamp,original);}
   await verifyLive(sha);
   console.log("NEON UPDATE VERIFIED: "+sha);
