@@ -67,7 +67,7 @@ const published = "d.listing_status = 'published' AND d.published_at IS NOT NULL
 const visible = (preview: boolean) => preview ? `(${published} OR p.game_id IS NOT NULL)` : `(${published})`;
 
 function gameRows(preview: boolean, includeMedia = true) {
-  return `SELECT g.id, g.slug, g.title, ${preview ? "COALESCE(d.description, p.description)" : "d.description"} AS description,
+  return `SELECT g.id, g.slug, g.title, ${preview ? "COALESCE(d.description, p.description)" : includeMedia ? "d.description" : "COALESCE(NULLIF(d.short_description, ''), d.description)"} AS description,
     d.short_description, d.release_period, ${includeMedia ? "d.media_links_json" : "NULL"} AS media_links_json,
     ${preview ? "COALESCE(d.artwork, p.artwork)" : "d.artwork"} AS artwork,
     d.logo, ${preview ? "p.kind" : "NULL"} AS kind,
