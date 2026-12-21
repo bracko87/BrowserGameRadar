@@ -31,3 +31,15 @@ test("advertising HEAD retrieves length only",async()=>{
  assert.equal((await r.arrayBuffer()).byteLength,0);
  assert.match(state.calls[0].sql,/length\(m.data\) AS byte_length/);
 });
+
+test("expired media cache retrieves fresh bytes even when length is unchanged",async(t)=>{
+ t.mock.method(Date,"now",()=>100000);
+ const {db,state}=fixture();
+ await advertisingMedia(db,"test",null,false);
+ await reviewMedia(db,"test",true);
+ state.data=[7,8,9];
+ Date.now.mock.mockImplementation(()=>160001);
+ for(const read of [()=>advertisingMedia(db,"test",null,false),()=>reviewMedia(db,"test",true)]){
+  assert.deepEqual([...new Uint8Array(await (await read()).arrayBuffer())],[7,8,9]);
+ }
+});
