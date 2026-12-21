@@ -197,6 +197,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
   }
   const target=new URL(BACKEND);target.pathname=url.pathname;target.search=url.search;
   const headers=new Headers({"x-bgr-gateway-key":gatewayKey,"x-bgr-owner":owner?"1":"0","x-bgr-public-origin":url.origin});
+  headers.set("x-bgr-traffic-class",browserRequest?"browser-like":"other");
   if(guestVoteEnabled&&guestNetwork)headers.set("x-bgr-guest-enabled","1");
   if(guestBrowser&&guestNetwork){headers.set("x-bgr-guest-browser",guestBrowser);headers.set("x-bgr-guest-network",guestNetwork);headers.set("x-bgr-guest-day",day);}
   if(countHomepageVisit)headers.set("x-bgr-home-visit","1");
