@@ -40,9 +40,10 @@ function safeLink(value:string){
  try{const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.port||!u.hostname.includes(".")||u.hostname.endsWith(".")||/^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(u.hostname))throw Error();return u.href;}catch{throw new InvalidSubmission("Use a public HTTPS media link.");}
 }
 type News={id:string;slug:string;game_title:string;title:string;body:string;published_at:string;updated_at:string;image_url:string;source_url:string;article_type:string;artwork:string|null};
-async function latestNews(db:D1Database,gameId?:string,limit=20,offset=0,articleId?:string){
- const games="SELECT n.id,g.slug,g.title AS game_title,n.title,n.body,n.published_at,n.updated_at,n.image_url,n.source_url,n.article_type,d.artwork FROM game_news n JOIN games g ON g.id=n.game_id JOIN public_game_details d ON d.game_id=g.id WHERE "+visible+(gameId?" AND g.id=?":"");
- const platform="SELECT id,'' AS slug,'Browser Game Radar' AS game_title,title,body,published_at,updated_at,image_url,source_url,'platform' AS article_type,NULL AS artwork FROM platform_news WHERE published_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now')";
+async function latestNews(db:D1Database,gameId?:string,limit=20,offset=0,articleId?:string,compact=false){
+ const body=(column:string)=>compact?`CASE WHEN length(${column})>220 THEN substr(${column},1,220)||'…' ELSE ${column} END AS body`:column;
+ const games="SELECT n.id,g.slug,g.title AS game_title,n.title,"+body("n.body")+",n.published_at,n.updated_at,n.image_url,n.source_url,n.article_type,d.artwork FROM game_news n JOIN games g ON g.id=n.game_id JOIN public_game_details d ON d.game_id=g.id WHERE "+visible+(gameId?" AND g.id=?":"");
+ const platform="SELECT id,'' AS slug,'Browser Game Radar' AS game_title,title,"+body("body")+",published_at,updated_at,image_url,source_url,'platform' AS article_type,NULL AS artwork FROM platform_news WHERE published_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now')";
  const q="SELECT * FROM ("+games+(gameId?"":" UNION ALL "+platform)+") AS articles"+(articleId?" WHERE id=?":"")+" ORDER BY published_at DESC,id LIMIT ? OFFSET ?";
  return (await db.prepare(q).bind(...(gameId?[gameId]:[]),...(articleId?[articleId]:[]),limit,offset).all<News>()).results;
 }
@@ -228,7 +229,7 @@ export async function communityPublic(request:Request,db:D1Database,account:Host
  if(path==="/awards")return awardsPublic(db,request,demoVotes);
  if(/^\/vote\/[a-z0-9-]{1,80}$/.test(path))return voteLanding(db,request,account,demoVotes,ballot);
  if(path==="/"){
-  const [categories,games,latest,members,activity]=await Promise.all([cachedPublicCategories(db),homepageGames(db,false,catalogFilters(url.searchParams).query,demoVotes),latestNews(db,undefined,3),db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").first<{n:number}>(),homepageActivity(db,demoVotes).catch(()=>undefined)]);
+  const [categories,games,latest,members,activity]=await Promise.all([cachedPublicCategories(db),homepageGames(db,false,catalogFilters(url.searchParams).query,demoVotes),latestNews(db,undefined,3,0,undefined,true),db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").first<{n:number}>(),homepageActivity(db,demoVotes).catch(()=>undefined)]);
   return homepage(categories.results,{...games,members:members?.n??0},'<div class="home-news-grid">'+newsCards(latest,true)+'</div>',true,url.searchParams.get("vote")??undefined,activity);
  }
  if(path==="/rankings")return rankingsPage((await cachedPublicCategories(db)).results,url.searchParams,await rankingPageGames(db,false,url.searchParams,demoVotes),demoVotes,true);
