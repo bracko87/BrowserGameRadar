@@ -1,5 +1,5 @@
 // Shared Node runtime. No Cloudflare fetch, no public SQL route.
-import {createPostgresDatabase} from "./postgres-d1.mjs";
+import {createPostgresDatabase,monitorRequest} from "./postgres-d1.mjs";
 import {postgresApplicationSql} from "./postgres-application-sql.mjs";
 const apiOrigin="https://api.browsergameradar.com";
 const endpointBase={development:"ep-flat-cake-bh4l03wk",production:"ep-square-hall-bhib0clw"};
@@ -25,7 +25,7 @@ export function createNeonUpstream({pool,env,backendFetch,providerFetch=fetch,de
   if(u.origin!==apiOrigin||u.username||u.password||u.hash)throw Error("Unexpected backend target");
   const request=new Request(u.href,init);
   if(request.signal.aborted)throw new Error("Request cancelled");
-  const response=await backendFetch(request,backendEnv,providerFetch,demoVotes);
+  const response=await monitorRequest(request,()=>backendFetch(request,backendEnv,providerFetch,demoVotes));
   const commit=backendEnv.BGR_RELEASE_COMMIT??"";
   if(!/^[a-f0-9]{40}$/.test(commit))return response;
   const headers=new Headers(response.headers);headers.set("x-bgr-backend-release",commit);
