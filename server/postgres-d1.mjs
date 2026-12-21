@@ -7,8 +7,8 @@ export async function monitorRequest(request,handler){
  if(process.env.BGR_DB_TRANSFER_MONITOR!=="enabled")return handler();
  const path=new URL(request.url).pathname;
  const route=/^\/(review-media|ad-media|admin-media)\//.test(path)?"/"+path.split("/")[1]+"/:id":/^\/games\//.test(path)?"/games/:slug":/^\/categories\//.test(path)?"/categories/:slug":/^\/(?:[a-z-]+(?:\/[a-z-]+)?)?$/.test(path)?path:"other";
- const state={route,method:request.method,queries:0,payloadBytes:0,binaryBytes:0,queryMs:0};
- return transferContext.run(state,async()=>{const start=performance.now();try{return await handler();}finally{console.info("BGR_DB_REQUEST",JSON.stringify({...state,durationMs:Math.round(performance.now()-start)}));}});
+ const state={route,traffic:request.headers.get("x-bgr-traffic-class")==="browser-like"?"browser-like":"other",method:request.method,queries:0,payloadBytes:0,binaryBytes:0,queryMs:0};
+ return transferContext.run(state,async()=>{const start=performance.now();try{return await handler();}finally{console.info("BGR_DB_REQUEST",JSON.stringify({...state,estimatedTextWirePayloadBytes:state.payloadBytes+state.binaryBytes,durationMs:Math.round(performance.now()-start)}));}});
 }
 const statements=new WeakMap();
 // Approximate returned payload, not Neon wire billing. Never log SQL, binds or row values.
