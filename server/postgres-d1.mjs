@@ -1,20 +1,31 @@
 // Node-side PostgreSQL adapter for the D1-shaped interface.
 // SQL dialect conversion is separate; only placeholders are translated here.
 import {createHash} from "node:crypto";
+import {AsyncLocalStorage} from "node:async_hooks";
+const transferContext=new AsyncLocalStorage();
+export async function monitorRequest(request,handler){
+ if(process.env.BGR_DB_TRANSFER_MONITOR!=="enabled")return handler();
+ const path=new URL(request.url).pathname;
+ const route=/^\/(review-media|ad-media|admin-media)\//.test(path)?"/"+path.split("/")[1]+"/:id":/^\/games\//.test(path)?"/games/:slug":/^\/categories\//.test(path)?"/categories/:slug":/^\/(?:[a-z-]+(?:\/[a-z-]+)?)?$/.test(path)?path:"other";
+ const state={route,method:request.method,queries:0,payloadBytes:0,binaryBytes:0,queryMs:0};
+ return transferContext.run(state,async()=>{const start=performance.now();try{return await handler();}finally{console.info("BGR_DB_REQUEST",JSON.stringify({...state,durationMs:Math.round(performance.now()-start)}));}});
+}
 const statements=new WeakMap();
 // Approximate returned payload, not Neon wire billing. Never log SQL, binds or row values.
-function observeTransfer(owner,compiled,result){
+function observeTransfer(owner,compiled,result,duration){
  if(!owner.monitorTransfer)return;
  try{
-  let bytes=0;
+  let bytes=0,binaryBytes=0;
   for(const row of result.rows??[])for(const value of Object.values(row)){
    if(value==null)continue;
-   if(value instanceof Uint8Array)bytes+=value.byteLength;
+   if(value instanceof Uint8Array){bytes+=value.byteLength;binaryBytes+=value.byteLength;}
    else if(typeof value==="string")bytes+=Buffer.byteLength(value);
    else bytes+=Buffer.byteLength(JSON.stringify(value)??"");
   }
   const key=createHash("sha256").update(compiled.text).digest("hex").slice(0,16);
-  console.info("BGR_DB_TRANSFER",JSON.stringify({query:key,rows:result.rows?.length??0,payloadBytes:bytes}));
+  const state=transferContext.getStore();
+  if(state){state.queries++;state.payloadBytes+=bytes;state.binaryBytes+=binaryBytes;state.queryMs+=Math.round(duration);}
+  console.info("BGR_DB_TRANSFER",JSON.stringify({query:key,rows:result.rows?.length??0,payloadBytes:bytes,binaryBytes,queryMs:Math.round(duration)}));
  }catch{/* Observability must never break a query. */}
 }
 
@@ -123,7 +134,7 @@ async function queryPrepared(statement,client){
  if(values.length!==compiled.parameterCount)throw Error("SQL statement has unbound parameters");
  const started=performance.now();
  const result=await (client??owner.pool).query(compiled.text,values);
- observeTransfer(owner,compiled,result);
+ observeTransfer(owner,compiled,result,performance.now()-started);
  return {data:normalize(result),duration:performance.now()-started};
 }
 async function execute(statement,client){
