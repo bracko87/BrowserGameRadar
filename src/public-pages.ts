@@ -1,11 +1,10 @@
 import { scheduledReleaseField } from "./automatic-releases";
-import { rankingPageNumber, type Category, type Game, type RankedGame } from "./catalog";
+import { publicRankingPeriod, rankingPageNumber, type Category, type Game, type RankedGame } from "./catalog";
 import { escapeHtml, gameCard, gameHref, page, homeGameBanners, voteFeedback } from "./pages";
 import { hasSiteInformation, siteInformationPage } from "./site-information";
 import { submissionGenres, submissionPlatforms, submissionStatuses, submissionModels, submissionModes } from "./submissions";
 
 const periods = {
-  daily: "Daily rankings",
   weekly: "Weekly rankings",
   monthly: "Monthly rankings",
   annual: "Annual rankings",
@@ -15,8 +14,7 @@ const periods = {
 } as const;
 
 export function rankingsPage(categories: Category[], params: URLSearchParams, allTime: RankedGame[] = [], demoVotes = false,voteEnabled=false) {
-  const request = params.get("period") ?? "all-time";
-  const period = Object.hasOwn(periods, request) ? request as keyof typeof periods : "all-time";
+  const period = publicRankingPeriod(params) as keyof typeof periods;
   const category = categories.find(item => item.slug === params.get("category"));
   const heading = period === "category" && category ? `${category.name} rankings` : periods[period];
   const pageNumber=rankingPageNumber(params), hasNext=allTime.length>15&&pageNumber<1000;
