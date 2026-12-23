@@ -11,7 +11,7 @@ import { stripeAdConfig, stripeAdConfigurationIssues, advertisingWebhook, type S
 import { hostedBeta } from "./hosted-beta";
 import { receiptDigest, receiveSubmission } from "./submissions";
 import { submissionPage } from "./public-pages";
-import { hostedReviewAdmin, privateReviewMedia } from "./review-admin";
+import { hostedReviewAdmin, privateReviewMedia, reviewMedia } from "./review-admin";
 import { guestConfig, guestPage, verifyGuest, type GuestEnv } from "./guest-intake";
 import { hostedAuthPaths, hostedAuth, hostedAccount, userSession, credentialPreflight } from "./hosted-accounts";
 import { communityPaths, communityPostPaths, communityRoute, communityPublic, accountNavigation } from "./community";
@@ -76,6 +76,9 @@ export async function backendFetch(request:Request,env:BackendEnv,providerFetch:
   const adPayments=env.BGR_AD_STRIPE_MODE===undefined?undefined:stripeAdConfig(env,env.BGR_AD_RETURN_ORIGIN??canonical,providerFetch);
   const live=env.BGR_ACCOUNTS_LIVE==="enabled"&&!!guest;
   if(route==="/internal/credential-preflight")return secure(live&&request.method==="POST"?await credentialPreflight(internal,env.DB):new Response("Not found",{status:404}));
+  // Published review media is independent of account identity; private media retains its owner checks.
+  const publicMedia=/^\/review-media\/([a-f0-9-]{36})$/.exec(route);
+  if(publicMedia&&request.method==="GET")return secure(await reviewMedia(env.DB,publicMedia[1],true));
   const account=live?await hostedAccount(internal,env.DB):null;
   const adMedia=/^\/ad-media\/([a-f0-9-]{36})$/.exec(route);
   if(adMedia)return secure(request.method==="GET"||request.method==="HEAD"?await advertisingMedia(env.DB,adMedia[1],account?.id??null,isOwner,request.method==="HEAD"):new Response(null,{status:405}));
