@@ -272,3 +272,29 @@ test("homepage outage fallback preserves HTTP failure and private cache policy",
   assert.equal(other.status,503);
  }
 });
+
+test("shared CDN caching is restricted to successful canonical published raster images",async()=>{
+ const id="12345678-1234-1234-1234-123456789abc",path="/review-media/"+id;
+ const make=(status=200,mime="image/png",extra={})=>createGateway(env,async()=>new Response(new Uint8Array([1,2,3]),{status,headers:{"Content-Type":mime,"Netlify-CDN-Cache-Control":"public, s-maxage=99999","CDN-Cache-Control":"public, s-maxage=99999",...extra}}));
+ const response=await make()(req(path));
+ assert.equal(response.headers.get("Netlify-CDN-Cache-Control"),"public, s-maxage=300");
+ assert.equal(response.headers.get("Cache-Control"),"private, no-store");
+ assert.equal(response.headers.get("CDN-Cache-Control"),null);
+ for(const [gateway,request] of [
+  [make(),req("/ad-media/"+id)],
+  [make(),req("/games")],
+  [make(),req("/admin-media/"+id)],
+  [make(),req(path+"?x=1")],
+  [make(),req(path,{},preview)],
+  [make(),req(path,{method:"HEAD"})],
+  [make(404),req(path)],
+  [make(503),req(path)],
+  [make(200,"image/svg+xml"),req(path)],
+  [make(200,"image/png",{"Set-Cookie":"private=1"}),req(path)]
+ ]){
+  const result=await gateway(request);
+  assert.equal(result.headers.get("Netlify-CDN-Cache-Control"),null,request.url);
+  assert.equal(result.headers.get("CDN-Cache-Control"),null,request.url);
+  assert.equal(result.headers.get("Cache-Control"),"private, no-store");
+ }
+});
