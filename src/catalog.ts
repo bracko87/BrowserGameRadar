@@ -100,7 +100,21 @@ export function findCategory(db: D1Database, slug: string) {
 const matchesKeyword = (description: string) => `(?1 = '' OR instr(lower(g.title), lower(?1)) > 0
   OR instr(lower(${description}), lower(?1)) > 0)`;
 
-export async function listGames(db: D1Database, preview: boolean, filters: CatalogFilters, scope: Scope) {
+// Cache only common public catalogue queries, not arbitrary searches or preview data.
+const publicCatalogueCache=new WeakMap<D1Database,Map<string,{expires:number;value:Promise<{games:Game[];hasNext:boolean}>}>>();
+export function listGames(db:D1Database,preview:boolean,filters:CatalogFilters,scope:Scope){
+ if(preview||filters.query||filters.category||filters.language||filters.platform||filters.status||filters.release||filters.page!==1)return loadGames(db,preview,filters,scope);
+ let cache=publicCatalogueCache.get(db);
+ if(!cache){cache=new Map();publicCatalogueCache.set(db,cache);}
+ const key=scope+":"+filters.sort;
+ const now=Date.now(),existing=cache.get(key);
+ if(existing&&existing.expires>now)return existing.value;
+ const value=loadGames(db,preview,filters,scope),entry={expires:now+60_000,value};
+ cache.set(key,entry);
+ void value.catch(()=>{if(cache.get(key)===entry)cache.delete(key);});
+ return value;
+}
+async function loadGames(db: D1Database, preview: boolean, filters: CatalogFilters, scope: Scope) {
   const description = preview ? "COALESCE(d.description, p.description)" : "d.description";
   const lifecycle = preview ? "COALESCE(d.development_status, CASE WHEN p.upcoming = 1 THEN 'Coming Soon' ELSE 'Released' END)" : "d.development_status";
   const scopeFilter = {
