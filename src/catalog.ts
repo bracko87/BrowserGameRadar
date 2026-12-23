@@ -292,9 +292,13 @@ export function rankingPageNumber(params:URLSearchParams) {
   const raw=params.get("page")??"";
   return /^[1-9]\d{0,3}$/.test(raw)?Math.min(Number(raw),1000):1;
 }
+export function publicRankingPeriod(params:URLSearchParams) {
+  const requested=params.get("period")??"weekly";
+  return ["weekly","monthly","annual","all-time","category","winners"].includes(requested)?requested:"weekly";
+}
+
 export async function rankingPageGames(db:D1Database,preview:boolean,params:URLSearchParams,demoVotes=false) {
-  const requested=params.get("period")??"all-time";
-  const period=["daily","weekly","monthly","annual","all-time","category","winners"].includes(requested)?requested:"all-time";
+  const period=publicRankingPeriod(params);
   const category=params.get("category")??"";
   return rankedGames(db,preview,demoVotes,16,(rankingPageNumber(params)-1)*15,period,category==="idle-incremental"?"":category);
 }

@@ -122,6 +122,11 @@ test("public catalog interface and publication isolation", { timeout: 90000 }, a
     assert.equal(landing.status, 200);
     assert.match(await landing.text(), /id="game-of-the-day"/);
 
+    for (const path of ["/rankings", "/rankings?period=daily"]) {
+      const ranking = await html(path);
+      assert.match(ranking, /<h2>Weekly rankings<\/h2>/);
+      assert.doesNotMatch(ranking, /Daily rankings|period=daily/);
+    }
     for (const [period, heading] of [["weekly", "Weekly rankings"], ["monthly", "Monthly rankings"],
       ["all-time", "All-time rankings"], ["category&category=strategy", "Strategy rankings"], ["winners", "Previous monthly winners"]]) {
       assert.ok((await html("/rankings?period=" + period)).includes(heading));
