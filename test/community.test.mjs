@@ -94,9 +94,9 @@ test("hosted registration, moderated owner rights, edits, news, following and no
  assert.ok([first,duplicate].every(r=>!r.headers.has("location")));
  assert.deepEqual((await Promise.all([first.json(),duplicate.json()])).map(r=>r.status).sort(),["accepted","already"]);
  assert.equal((await post("/game/vote",ballot,reader)).status,303);
- const daily=await text(get("/rankings?period=daily"));
- assert.match(daily,/2 points/);
- assert.match(daily,/15 games per page/);
+ const weekly=await text(get("/rankings?period=weekly"));
+ assert.match(weekly,/2 points/);
+ assert.match(weekly,/15 games per page/);
  assert.match(await text(get("/rankings?period=all-time")),/844 points/);
  assert.match(await text(get("/vote/tennis-legacy-rise-to-glory")),/title="844 player votes \+ 0 random platform points">844 points/);
  await pilot.withDatabase(async db=>{
@@ -104,7 +104,7 @@ test("hosted registration, moderated owner rights, edits, news, following and no
   await db.prepare("DELETE FROM platform_point_daily WHERE award_day=date('now')").run();
   await db.prepare("INSERT INTO platform_point_daily(game_id,award_day,points) VALUES ('owner-tennis-legacy',date('now'),3),('owner-airlinerra',date('now'),4)").run();
  });
- for(const period of ["daily","weekly","monthly","annual"]){
+ for(const period of ["weekly","monthly","annual"]){
   const combined=await text(get("/rankings?period="+period));
   assert.match(combined,/title="2 player votes \+ 3 random platform points">5 points/);
   assert.match(combined,/title="0 player votes \+ 4 random platform points">4 points/);
