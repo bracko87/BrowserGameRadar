@@ -157,7 +157,22 @@ export function getGame(db: D1Database, preview: boolean, slug: string) {
   return db.prepare(`${gameRows(preview)} WHERE g.slug = ? AND ${visible(preview)}`).bind(slug).first<Game>();
 }
 
-export async function profileDetails(db: D1Database, preview: boolean, game: Game) {
+type ProfileDetails={categories:Category[];languages:GameLanguage[];related:Game[];platforms:GamePlatform[]};
+const profileMetadataCache=new WeakMap<D1Database,Map<string,{expires:number;value:Promise<ProfileDetails>}>>();
+export async function profileDetails(db:D1Database,preview:boolean,game:Game):Promise<ProfileDetails>{
+ if(preview)return loadProfileDetails(db,preview,game);
+ let cache=profileMetadataCache.get(db);
+ if(!cache){cache=new Map();profileMetadataCache.set(db,cache);}
+ const now=Date.now(),existing=cache.get(game.id);
+ if(existing&&existing.expires>now)return existing.value;
+ cache.delete(game.id);
+ while(cache.size>=100){const oldest=cache.keys().next().value;if(oldest===undefined)break;cache.delete(oldest);}
+ const value=loadProfileDetails(db,preview,game),entry={expires:now+60_000,value};
+ cache.set(game.id,entry);
+ void value.catch(()=>{if(cache.get(game.id)===entry)cache.delete(game.id);});
+ return value;
+}
+async function loadProfileDetails(db: D1Database, preview: boolean, game: Game) {
   const [categories, languages, related, platforms] = await db.batch<Category | GameLanguage | Game | GamePlatform>([
     db.prepare(`SELECT c.slug, c.name, CASE WHEN c.id = d.primary_category_id THEN 1 ELSE 0 END AS is_primary
       FROM categories c JOIN game_categories gc ON c.id = gc.category_id
