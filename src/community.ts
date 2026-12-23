@@ -47,6 +47,15 @@ async function latestNews(db:D1Database,gameId?:string,limit=20,offset=0,article
  const q="SELECT * FROM ("+games+(gameId?"":" UNION ALL "+platform)+") AS articles"+(articleId?" WHERE id=?":"")+" ORDER BY published_at DESC,id LIMIT ? OFFSET ?";
  return (await db.prepare(q).bind(...(gameId?[gameId]:[]),...(articleId?[articleId]:[]),limit,offset).all<News>()).results;
 }
+const homepageNewsCache=new WeakMap<D1Database,{expires:number;value:Promise<News[]>}>();
+function homepageNews(db:D1Database){
+ const now=Date.now(),existing=homepageNewsCache.get(db);
+ if(existing&&existing.expires>now)return existing.value;
+ const value=latestNews(db,undefined,3,0,undefined,true),entry={expires:now+60_000,value};
+ homepageNewsCache.set(db,entry);
+ void value.catch(()=>{if(homepageNewsCache.get(db)===entry)homepageNewsCache.delete(db);});
+ return value;
+}
 const articleLink=(id:string)=>"/news?article="+encodeURIComponent(id);
 const newsType=(n:News)=>n.article_type==="platform"?"Platform news":n.article_type==="official"?"Official developer update":"Community news";
 function newsCards(items:News[],compact=false){
@@ -229,7 +238,7 @@ export async function communityPublic(request:Request,db:D1Database,account:Host
  if(path==="/awards")return awardsPublic(db,request,demoVotes);
  if(/^\/vote\/[a-z0-9-]{1,80}$/.test(path))return voteLanding(db,request,account,demoVotes,ballot);
  if(path==="/"){
-  const [categories,games,latest,members,activity]=await Promise.all([cachedPublicCategories(db),homepageGames(db,false,catalogFilters(url.searchParams).query,demoVotes),latestNews(db,undefined,3,0,undefined,true),db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").first<{n:number}>(),homepageActivity(db,demoVotes).catch(()=>undefined)]);
+  const [categories,games,latest,members,activity]=await Promise.all([cachedPublicCategories(db),homepageGames(db,false,catalogFilters(url.searchParams).query,demoVotes),homepageNews(db),db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE disabled_at IS NULL AND email_verified_at IS NOT NULL AND role IN ('player','developer')").first<{n:number}>(),homepageActivity(db,demoVotes).catch(()=>undefined)]);
   return homepage(categories.results,{...games,members:members?.n??0},'<div class="home-news-grid">'+newsCards(latest,true)+'</div>',true,url.searchParams.get("vote")??undefined,activity);
  }
  if(path==="/rankings")return rankingsPage((await cachedPublicCategories(db)).results,url.searchParams,await rankingPageGames(db,false,url.searchParams,demoVotes),demoVotes,true);
