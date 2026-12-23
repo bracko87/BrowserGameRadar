@@ -18,6 +18,8 @@ function equal(a,b){
 function secure(response){
  const headers=new Headers(response.headers);
  headers.set("Cache-Control","private, no-store");
+ headers.delete("Netlify-CDN-Cache-Control");
+ headers.delete("CDN-Cache-Control");
  // Native HTML form POSTs send Origin: null under no-referrer. Use only the
  // HTTPS origin, never the path/query (which may contain verification tokens).
  // Preserve the strict same-origin POST gate; do not allow null origins.
@@ -275,7 +277,12 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
     const updated=html.replace('<footer class="site-footer">',(path==="/privacy"?preferences:"")+footer);
     return secure(new Response(updated,{status:response.status,headers:out}));
    }
-   return secure(new Response(response.body,{status:response.status,headers:out}));
+   const result=secure(new Response(response.body,{status:response.status,headers:out}));
+   // Only account-independent published raster images may enter the shared CDN.
+   if(url.origin===CANONICAL&&request.method==="GET"&&!url.search&&/^\/review-media\/[a-f0-9-]{36}$/.test(url.pathname)&&response.status===200&&!response.headers.has("set-cookie")&&!result.headers.has("set-cookie")&&!result.headers.has("location")&&["image/png","image/jpeg","image/webp"].includes(result.headers.get("content-type"))){
+    result.headers.set("Netlify-CDN-Cache-Control","public, s-maxage=300");
+   }
+   return result;
   }catch{
    if(request.method==="GET"&&path==="/")return maintenanceHomepage();
    return secure(message("Website backend temporarily unavailable.",503));
