@@ -295,14 +295,26 @@ function homepageCounts(db:D1Database,preview:boolean,load:()=>Promise<Catalogue
  void value.catch(()=>{if(homepageCountCache.get(db)===entry)homepageCountCache.delete(db);});
  return value;
 }
+const homepageSelectionCache=new WeakMap<D1Database,Map<string,{expires:number;value:Promise<D1Result<Game>>}>>();
+function homepageSelection(db:D1Database,preview:boolean,key:string,load:()=>Promise<D1Result<Game>>){
+ if(preview)return load();
+ let cache=homepageSelectionCache.get(db);
+ if(!cache){cache=new Map();homepageSelectionCache.set(db,cache);}
+ const now=Date.now(),existing=cache.get(key);
+ if(existing&&existing.expires>now)return existing.value;
+ const value=load(),entry={expires:now+60_000,value};
+ cache.set(key,entry);
+ void value.catch(()=>{if(cache.get(key)===entry)cache.delete(key);});
+ return value;
+}
 export async function homepageGames(db: D1Database, preview: boolean, _query: string, demoVotes = false) {
   const rows = gameRows(preview, false);
   const lifecycle = preview ? "COALESCE(d.development_status, CASE WHEN p.upcoming = 1 THEN 'Coming Soon' ELSE 'Released' END)" : "d.development_status";
   const [editorial, released, comingSoon, recent, counts, members, ranked, housePromotions] = await Promise.all([
     editorialGames(db, preview, true),
-    db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} = 'Released' ORDER BY COALESCE(d.auto_released_on,substr(COALESCE(d.published_at,g.created_at),1,10)) DESC, listing_date DESC, g.slug LIMIT 3`).all<Game>(),
-    db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} IN ('Coming Soon', 'In Development', 'Alpha', 'Beta', 'Early Access') ORDER BY d.planned_release_date IS NULL, d.planned_release_date, g.slug LIMIT 10`).all<Game>(),
-    db.prepare(`${rows} WHERE ${visible(preview)} ORDER BY listing_date DESC, g.slug LIMIT 10`).all<Game>(),
+    homepageSelection(db,preview,"released",()=>db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} = 'Released' ORDER BY COALESCE(d.auto_released_on,substr(COALESCE(d.published_at,g.created_at),1,10)) DESC, listing_date DESC, g.slug LIMIT 3`).all<Game>()),
+    homepageSelection(db,preview,"upcoming",()=>db.prepare(`${rows} WHERE ${visible(preview)} AND ${lifecycle} IN ('Coming Soon', 'In Development', 'Alpha', 'Beta', 'Early Access') ORDER BY d.planned_release_date IS NULL, d.planned_release_date, g.slug LIMIT 10`).all<Game>()),
+    homepageSelection(db,preview,"recent",()=>db.prepare(`${rows} WHERE ${visible(preview)} ORDER BY listing_date DESC, g.slug LIMIT 10`).all<Game>()),
     homepageCounts(db,preview,()=>db.prepare(`SELECT count(*) AS total, count(CASE WHEN ${lifecycle}='Released' THEN 1 END) AS released, count(CASE WHEN ${lifecycle} IN ('Coming Soon','In Development','Alpha','Beta','Early Access') THEN 1 END) AS upcoming FROM games g LEFT JOIN public_game_details d ON g.id=d.game_id ${preview ? "LEFT JOIN game_preview_details p ON g.id=p.game_id" : ""} WHERE ${visible(preview)}`).first<{total:number;released:number;upcoming:number}>()),
     preview ? db.prepare("SELECT count(*) AS n FROM accounts WHERE disabled_at IS NULL AND role IN ('player','developer')").first<{n:number}>() : null,
     rankedGames(db, preview, demoVotes, 5),
