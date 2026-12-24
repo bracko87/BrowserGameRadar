@@ -226,12 +226,16 @@ CREATE TABLE platform_point_daily (
 CREATE INDEX platform_point_daily_day ON platform_point_daily(award_day);
 
 CREATE FUNCTION bgr_trigger_platform_point_award() RETURNS trigger LANGUAGE plpgsql AS $bgr$
+DECLARE daily_budget integer := 30 + floor(random()*21)::integer;
 BEGIN
 INSERT INTO platform_point_daily(game_id,award_day,points)
- SELECT d.game_id,NEW.award_day,floor(random()*5)::bigint
- FROM public_game_details d
+ WITH eligible AS MATERIALIZED (
+ SELECT d.game_id FROM public_game_details d
  WHERE d.listing_status='published' AND d.development_status='Released'
-   AND bgr_julianday(d.published_at)<bgr_julianday(NEW.award_day);
+ AND bgr_julianday(d.published_at)<bgr_julianday(NEW.award_day)),
+ selected AS (SELECT e.game_id FROM eligible e CROSS JOIN generate_series(1,4) s ORDER BY random() LIMIT daily_budget),
+ totals AS (SELECT game_id,count(*) AS points FROM selected GROUP BY game_id)
+ SELECT e.game_id,NEW.award_day,coalesce(t.points,0) FROM eligible e LEFT JOIN totals t USING(game_id);
 RETURN NEW;
 END;
 $bgr$;
