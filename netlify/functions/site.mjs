@@ -280,7 +280,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    const result=secure(new Response(response.body,{status:response.status,headers:out}));
    // Only account-independent published raster images may enter the shared CDN.
    if(url.origin===CANONICAL&&request.method==="GET"&&!url.search&&/^\/review-media\/[a-f0-9-]{36}$/.test(url.pathname)&&response.status===200&&!response.headers.has("set-cookie")&&!result.headers.has("set-cookie")&&!result.headers.has("location")&&["image/png","image/jpeg","image/webp"].includes(result.headers.get("content-type"))){
-    result.headers.set("Netlify-CDN-Cache-Control","public, s-maxage=300");
+    result.headers.set("Netlify-CDN-Cache-Control","public, durable, s-maxage=300");
    }
    return result;
   }catch{
