@@ -119,6 +119,16 @@ async function publish(db:D1Database,id:string,hosted=false,decision?:{subject:s
   ...(decision?[db.prepare("UPDATE game_submissions SET decision_subject=?,decision_body=? WHERE id=?").bind(decision.subject,decision.body,id)]:[]),
   ...(hosted&&row.submitted_by_account_id&&!community?[db.prepare("INSERT INTO game_owners(game_id,account_id,verified_at,verification_note) VALUES (?,?,?,?)").bind(gameId,row.submitted_by_account_id,stamp,"Administrator approved developer submission")]:[])
  ];
+ if(replaceOwner){
+  const previous=await db.prepare("SELECT artwork,logo,media_links_json FROM public_game_details WHERE game_id=?").bind(gameId).first<{artwork:string|null;logo:string|null;media_links_json:string|null}>();
+  if(previous){
+   let previousScreens:string[]=[];
+   try{const parsed=JSON.parse(previous.media_links_json??"{}");if(Array.isArray(parsed.screenshots))previousScreens=parsed.screenshots;}catch{}
+   const retained=new Set([asset("cover")||d.coverUrl||previous.artwork,asset("logo")||d.logoUrl||previous.logo,...screenshots]);
+   const removed=[...new Set([previous.artwork,previous.logo,...previousScreens].filter((value):value is string=>typeof value==="string"&&/^\/review-media\/[a-f0-9-]{36}$/.test(value)&&!retained.has(value)))];
+   for(const value of removed)statements.push(db.prepare("INSERT INTO public_media_purge_queue(id,cache_tag,created_at,next_attempt_at,attempts) VALUES (?,?,?,?,0)").bind(crypto.randomUUID(),"bgr-review-media-"+value.split("/").pop(),stamp,stamp));
+  }
+ }
  await db.batch(statements);
  const delivery=decision?(config&&await sendDecision(db,config,id)?"<p>Decision email accepted by the email provider.</p>":"<p>Game published. Decision email pending; retry in the administrator queue.</p>"):"";
  return show('<h2>Game published successfully</h2>'+delivery+'<p><a class="button primary" href="/games/'+escapeHtml(slug)+'">Open game profile</a> <a class="button secondary" href="/review-admin">Review another submission</a></p>'+ (hosted?voteKit(slug):""),201);
