@@ -275,11 +275,14 @@ test("homepage outage fallback preserves HTTP failure and private cache policy",
 
 test("shared CDN caching is restricted to successful canonical published raster images",async()=>{
  const id="12345678-1234-1234-1234-123456789abc",path="/review-media/"+id;
- const make=(status=200,mime="image/png",extra={})=>createGateway(env,async()=>new Response(new Uint8Array([1,2,3]),{status,headers:{"Content-Type":mime,"Netlify-CDN-Cache-Control":"public, s-maxage=99999","CDN-Cache-Control":"public, s-maxage=99999",...extra}}));
+ const make=(status=200,mime="image/png",extra={})=>createGateway(env,async()=>new Response(new Uint8Array([1,2,3]),{status,headers:{"Content-Type":mime,"Netlify-CDN-Cache-Control":"public, s-maxage=99999","CDN-Cache-Control":"public, s-maxage=99999","Netlify-Cache-Tag":"untrusted","Cache-Tag":"untrusted","Netlify-Cache-ID":"untrusted",...extra}}));
  const response=await make()(req(path));
  assert.equal(response.headers.get("Netlify-CDN-Cache-Control"),"public, durable, s-maxage=300");
  assert.equal(response.headers.get("Cache-Control"),"private, no-store");
  assert.equal(response.headers.get("CDN-Cache-Control"),null);
+ assert.equal(response.headers.get("Netlify-Cache-Tag"),"bgr-public-review-media,bgr-review-media-"+id);
+ assert.equal(response.headers.get("Cache-Tag"),null);
+ assert.equal(response.headers.get("Netlify-Cache-ID"),null);
  for(const [gateway,request] of [
   [make(),req("/ad-media/"+id)],
   [make(),req("/games")],
@@ -295,6 +298,7 @@ test("shared CDN caching is restricted to successful canonical published raster 
   const result=await gateway(request);
   assert.equal(result.headers.get("Netlify-CDN-Cache-Control"),null,request.url);
   assert.equal(result.headers.get("CDN-Cache-Control"),null,request.url);
+  for(const name of ["Netlify-Cache-Tag","Cache-Tag","Netlify-Cache-ID"])assert.equal(result.headers.get(name),null,request.url);
   assert.equal(result.headers.get("Cache-Control"),"private, no-store");
  }
 });
