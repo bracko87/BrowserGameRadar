@@ -164,8 +164,9 @@ export async function adminEditGame(request:Request,db:D1Database){
   const retained=new Set(Object.values(next));
   const removed=[...new Set(Object.values(current).filter((value):value is string=>typeof value==="string"&&/^\/review-media\/[a-f0-9-]{36}$/.test(value)&&!retained.has(value)))].map(value=>value.split("/").pop()!);
   const queuedAt=new Date().toISOString();
-  for(const id of removed)steps.push(db.prepare("INSERT INTO public_media_purge_queue(id,cache_tag,created_at,next_attempt_at,attempts) VALUES (?,?,?,?,0)").bind(crypto.randomUUID(),"bgr-review-media-"+id,queuedAt,queuedAt));
+  const purgeRecords=removed.map(id=>({id:crypto.randomUUID(),tag:"bgr-review-media-"+id}));
+  for(const record of purgeRecords)steps.push(db.prepare("INSERT INTO public_media_purge_queue(id,cache_tag,created_at,next_attempt_at,attempts) VALUES (?,?,?,?,0)").bind(record.id,record.tag,queuedAt,queuedAt));
   await db.batch(steps);
-  return new Response(null,{status:303,headers:{Location:editPath(slug)+"&saved=1","X-Bgr-Removed-Media":removed.join(",")}});
+  return new Response(null,{status:303,headers:{Location:editPath(slug)+"&saved=1","X-Bgr-Removed-Media":removed.join(","),"X-Bgr-Purge-Records":purgeRecords.map(record=>record.id).join(",")}});
  }catch(e){return screen("Game changes not saved",'<p role="alert">'+esc(e instanceof InvalidSubmission?e.message:"The update could not be completed. Check the listing before retrying.")+'</p><p><a href="'+editPath(slug)+'">Return to editor</a></p>',e instanceof InvalidSubmission?400:503);}
 }
