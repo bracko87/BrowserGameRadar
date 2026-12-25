@@ -20,6 +20,9 @@ function secure(response){
  headers.set("Cache-Control","private, no-store");
  headers.delete("Netlify-CDN-Cache-Control");
  headers.delete("CDN-Cache-Control");
+ headers.delete("Netlify-Cache-Tag");
+ headers.delete("Cache-Tag");
+ headers.delete("Netlify-Cache-ID");
  // Native HTML form POSTs send Origin: null under no-referrer. Use only the
  // HTTPS origin, never the path/query (which may contain verification tokens).
  // Preserve the strict same-origin POST gate; do not allow null origins.
@@ -281,6 +284,7 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    // Only account-independent published raster images may enter the shared CDN.
    if(url.origin===CANONICAL&&request.method==="GET"&&!url.search&&/^\/review-media\/[a-f0-9-]{36}$/.test(url.pathname)&&response.status===200&&!response.headers.has("set-cookie")&&!result.headers.has("set-cookie")&&!result.headers.has("location")&&["image/png","image/jpeg","image/webp"].includes(result.headers.get("content-type"))){
     result.headers.set("Netlify-CDN-Cache-Control","public, durable, s-maxage=300");
+    result.headers.set("Netlify-Cache-Tag","bgr-public-review-media,bgr-review-media-"+url.pathname.split("/").pop());
    }
    return result;
   }catch{
