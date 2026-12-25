@@ -42,12 +42,13 @@
     "test:advertising-ui": "node --test test/advertising-ui.test.mjs"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "playwright": "1.65.2",
     "typescript": "7.0.2",
-    "wrangler": "4.171.0",
-    "esbuild": "0.28.2"
+    "wrangler": "4.171.0"
   },
   "dependencies": {
+    "@netlify/cache": "4.2.5",
     "pg": "8.23.1"
   }
 }
