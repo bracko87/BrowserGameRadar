@@ -20,3 +20,5 @@ jobs:
       - run: npm ci
       - run: npm run build:netlify
       - run: node --check netlify/functions/control-center-sync.mjs
+
+      - run: node --test test/control-center-transport.test.mjs
