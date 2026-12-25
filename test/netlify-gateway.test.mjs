@@ -335,3 +335,21 @@ test("admin edits purge only removed image tags and never expose internal metada
  removed="invalid";await edit();assert.deepEqual(calls[2],["bgr-public-review-media"]);
  removed=null;await edit();assert.deepEqual(calls[3],["bgr-public-review-media"]);
 });
+
+test("successful media purge acknowledges exact queue records and failure retains them",async()=>{
+ const id="1551f4f1-6587-485b-b099-529f947790fe",record="12345678-1234-4234-8234-123456789abc";
+ const calls=[],acks=[];let fail=false,ackFail=false,metadata=record;
+ const gateway=createGateway(env,async()=>new Response(null,{status:303,headers:{Location:"/review-admin?saved=1","X-Bgr-Removed-Media":id,"X-Bgr-Purge-Records":metadata}}),()=>1000000,false,async tags=>{calls.push(tags);if(fail)throw Error("synthetic purge failure");},async ids=>{if(ackFail)throw Error("synthetic acknowledgement failure");acks.push(ids);});
+ const login=await gateway(post("/owner-login",{email:"administrator@example.com",password}));
+ const session=login.headers.get("set-cookie").split(";")[0];
+ const edit=()=>gateway(post("/review-admin",{},session));
+ const result=await edit();
+ assert.equal(result.status,303);
+ assert.equal(result.headers.get("X-Bgr-Purge-Records"),null);
+ assert.deepEqual(calls,[["bgr-review-media-"+id]]);
+ assert.deepEqual(acks,[[record]]);
+ fail=true;assert.equal((await edit()).status,303);assert.equal(acks.length,1);
+ fail=false;ackFail=true;assert.equal((await edit()).status,303);assert.equal(acks.length,1);
+ ackFail=false;metadata="invalid";assert.equal((await edit()).status,303);assert.equal(acks.length,1);
+ metadata="";assert.equal((await edit()).status,303);assert.equal(acks.length,1);
+});
