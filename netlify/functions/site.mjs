@@ -245,7 +245,8 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    if(owner&&path==="/review-admin"&&request.method==="POST"&&response.status===303){
     const removed=response.headers.get("X-Bgr-Removed-Media");
     const ids=removed===null?null:removed.split(",").filter(Boolean);
-    const tags=ids===null||ids.some(id=>!/^[a-f0-9-]{36}$/.test(id))?["bgr-public-review-media"]:[...new Set(ids)].map(id=>"bgr-review-media-"+id);
+    // Missing metadata means no immediate media mutation; queued paths recover separately.
+    const tags=ids===null?[]:ids.some(id=>!/^[a-f0-9-]{36}$/.test(id))?["bgr-public-review-media"]:[...new Set(ids)].map(id=>"bgr-review-media-"+id);
     const records=(response.headers.get("X-Bgr-Purge-Records")??"").split(",").filter(Boolean);
     if(tags.length)try{
      await purgePublicMedia(tags);
