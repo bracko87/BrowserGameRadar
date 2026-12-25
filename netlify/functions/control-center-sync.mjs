@@ -15,6 +15,19 @@ export async function syncControlCenter(env=process.env, dependencies={}) {
       const db = dependencies.db ?? createPostgresDatabase(productionNeonPool(env), {translateSql:postgresApplicationSql});
       modules = await buildControlCenterSnapshots(db,true);
       healthChecks.push({key:"neon-admin-read",label:"Neon administrative reads",status:"healthy",durationMs:Date.now()-start});
+      try {
+        const rows = await db.prepare("SELECT visit_day, visits FROM homepage_visit_daily ORDER BY visit_day DESC LIMIT 30").all();
+        const daily = rows.results.map(row=>({date:String(row.visit_day).slice(0,10),homepage_visits:Number(row.visits)}));
+        modules.push({moduleKey:"analytics",status:"healthy",payload:{daily,total_homepage_visits:daily.reduce((sum,row)=>sum+row.homepage_visits,0),scope:"latest 30 recorded days"}});
+      } catch {
+        healthChecks.push({key:"analytics-read",label:"Visitor analytics",status:"warning",message:"Analytics collection unavailable"});
+      }
+      try {
+        const size = await db.prepare("SELECT pg_database_size(current_database()) AS bytes").first();
+        healthChecks.push({key:"neon-database-size",label:"PostgreSQL database size",status:"healthy",value:Number(size.bytes),unit:"bytes"});
+      } catch {
+        healthChecks.push({key:"neon-database-size",label:"PostgreSQL database size",status:"pending",message:"Size measurement unavailable"});
+      }
     } catch {
       healthChecks.push({key:"neon-admin-read",label:"Neon administrative reads",status:"critical",message:"Administrative snapshot collection failed"});
     }
@@ -30,7 +43,7 @@ export async function syncControlCenter(env=process.env, dependencies={}) {
       endpoint:"https://ucfnpprswwdsirvwoqzk.supabase.co/functions/v1/ingest-game-telemetry",
       token:env.BGR_CONTROL_CENTER_TOKEN,
       apiKey:env.BGR_CONTROL_CENTER_API_KEY,
-      healthChecks,projectStatus:healthChecks.every(check=>check.status === 'healthy')?'healthy':'critical'
+      healthChecks,projectStatus:healthChecks.some(check=>check.status === 'critical')?'critical':healthChecks.some(check=>check.status === 'warning')?'warning':'healthy'
     },modules) ? "sent" : "failed";
   } catch {
     return "failed";
