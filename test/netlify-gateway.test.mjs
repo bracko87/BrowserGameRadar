@@ -302,3 +302,21 @@ test("shared CDN caching is restricted to successful canonical published raster 
   assert.equal(result.headers.get("Cache-Control"),"private, no-store");
  }
 });
+
+test("owner media purge runs only after successful canonical admin POST and preserves saved response on failure",async()=>{
+ let status=303,purges=0,fail=false;
+ const gateway=createGateway(env,async()=>new Response(null,{status,headers:{Location:"/review-admin?saved=1"}}),()=>1000000,false,async()=>{purges++;if(fail)throw Error("synthetic purge failure");});
+ const login=await gateway(post("/owner-login",{email:"administrator@example.com",password}));
+ const session=login.headers.get("set-cookie").split(";")[0];
+ assert.equal((await gateway(post("/review-admin",{}))).status,401);
+ assert.equal((await gateway(post("/review-admin",{},session,origin,"https://other.invalid"))).status,403);
+ await gateway(req("/review-admin",{headers:{cookie:session}}));
+ status=400;await gateway(post("/review-admin",{},session));
+ status=503;await gateway(post("/review-admin",{},session));
+ assert.equal(purges,0);
+ status=303;assert.equal((await gateway(post("/review-admin",{},session))).status,303);
+ assert.equal(purges,1);
+ fail=true;const saved=await gateway(post("/review-admin",{},session));
+ assert.equal(saved.status,303);assert.equal(saved.headers.get("location"),"/review-admin?saved=1");
+ assert.equal(purges,2);
+});
