@@ -320,3 +320,18 @@ test("owner media purge runs only after successful canonical admin POST and pres
  assert.equal(saved.status,303);assert.equal(saved.headers.get("location"),"/review-admin?saved=1");
  assert.equal(purges,2);
 });
+
+test("admin edits purge only removed image tags and never expose internal metadata",async()=>{
+ const id="1551f4f1-6587-485b-b099-529f947790fe",calls=[];
+ let removed=id;
+ const gateway=createGateway(env,async()=>new Response(null,{status:303,headers:{Location:"/review-admin?saved=1",...(removed===null?{}:{"X-Bgr-Removed-Media":removed})}}),()=>1000000,false,async tags=>calls.push(tags));
+ const login=await gateway(post("/owner-login",{email:"administrator@example.com",password}));
+ const session=login.headers.get("set-cookie").split(";")[0];
+ const edit=()=>gateway(post("/review-admin",{},session));
+ assert.equal((await edit()).headers.get("X-Bgr-Removed-Media"),null);
+ assert.deepEqual(calls, [["bgr-review-media-"+id]]);
+ removed="";await edit();assert.equal(calls.length,1);
+ removed=id+","+id;await edit();assert.deepEqual(calls[1],["bgr-review-media-"+id]);
+ removed="invalid";await edit();assert.deepEqual(calls[2],["bgr-public-review-media"]);
+ removed=null;await edit();assert.deepEqual(calls[3],["bgr-public-review-media"]);
+});
