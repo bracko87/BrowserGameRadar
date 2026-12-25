@@ -61,7 +61,7 @@ async function boundedBody(request,limit){
  const body=new Uint8Array(total);let offset=0;for(const chunk of chunks){body.set(chunk,offset);offset+=chunk.length;}return body;
 }
 
-export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math.floor(Date.now()/1000),localVisitorTesting=false){
+export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math.floor(Date.now()/1000),localVisitorTesting=false,purgePublicMedia=async()=>{const {purgeCache}=await import("@netlify/cache");await purgeCache({tags:["bgr-public-review-media"]});}){
  return async (request,context)=>{
   const url=new URL(request.url),path=url.pathname.replace(/\/+$/,"")||"/";
   // A single explicitly configured Netlify staging origin may access the same
@@ -240,6 +240,9 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
    }
    const response=await upstreamFetch(target.href,{method:request.method,headers,body,redirect:"manual",signal:AbortSignal.timeout(25000)});
    if(request.method==="GET"&&path==="/"&&response.status===503)return maintenanceHomepage();
+   if(owner&&path==="/review-admin"&&request.method==="POST"&&response.status===303){
+    try{await purgePublicMedia();}catch{console.error("BGR_PUBLIC_MEDIA_PURGE_FAILED");}
+   }
    const out=new Headers(response.headers);
    out.delete("x-bgr-gateway-release");
    if(/^[a-f0-9]{40}$/.test(env.BGR_RELEASE_COMMIT??""))out.set("x-bgr-gateway-release",env.BGR_RELEASE_COMMIT);
