@@ -18,6 +18,7 @@ function equal(a,b){
 function secure(response){
  const headers=new Headers(response.headers);
  headers.delete("X-Bgr-Removed-Media");
+ headers.delete("X-Bgr-Purge-Records");
  headers.set("Cache-Control","private, no-store");
  headers.delete("Netlify-CDN-Cache-Control");
  headers.delete("CDN-Cache-Control");
@@ -62,7 +63,7 @@ async function boundedBody(request,limit){
  const body=new Uint8Array(total);let offset=0;for(const chunk of chunks){body.set(chunk,offset);offset+=chunk.length;}return body;
 }
 
-export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math.floor(Date.now()/1000),localVisitorTesting=false,purgePublicMedia=async(tags)=>{const {purgeCache}=await import("@netlify/cache");await purgeCache({tags});}){
+export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math.floor(Date.now()/1000),localVisitorTesting=false,purgePublicMedia=async(tags)=>{const {purgeCache}=await import("@netlify/cache");await purgeCache({tags});},acknowledgePurges=async()=>{}){
  return async (request,context)=>{
   const url=new URL(request.url),path=url.pathname.replace(/\/+$/,"")||"/";
   // A single explicitly configured Netlify staging origin may access the same
@@ -245,10 +246,15 @@ export function createGateway(env=process.env,upstreamFetch=fetch,clock=()=>Math
     const removed=response.headers.get("X-Bgr-Removed-Media");
     const ids=removed===null?null:removed.split(",").filter(Boolean);
     const tags=ids===null||ids.some(id=>!/^[a-f0-9-]{36}$/.test(id))?["bgr-public-review-media"]:[...new Set(ids)].map(id=>"bgr-review-media-"+id);
-    if(tags.length)try{await purgePublicMedia(tags);}catch{console.error("BGR_PUBLIC_MEDIA_PURGE_FAILED");}
+    const records=(response.headers.get("X-Bgr-Purge-Records")??"").split(",").filter(Boolean);
+    if(tags.length)try{
+     await purgePublicMedia(tags);
+     if(ids&&ids.length===records.length&&records.length&&ids.every(id=>/^[a-f0-9-]{36}$/.test(id))&&records.every(id=>/^[a-f0-9-]{36}$/.test(id)))await acknowledgePurges(records);
+    }catch{console.error("BGR_PUBLIC_MEDIA_PURGE_FAILED");}
    }
    const out=new Headers(response.headers);
    out.delete("X-Bgr-Removed-Media");
+   out.delete("X-Bgr-Purge-Records");
    out.delete("x-bgr-gateway-release");
    if(/^[a-f0-9]{40}$/.test(env.BGR_RELEASE_COMMIT??""))out.set("x-bgr-gateway-release",env.BGR_RELEASE_COMMIT);
    // Never forward upstream cookies, transport encoding, or authentication challenges.
@@ -312,6 +318,9 @@ const productionGateway=createGateway(productionEnv,async(input,init)=>{
  if(productionEnv.BGR_NEON_CUTOVER!=="approved")return message("Neon production cutover is not enabled.",503);
  const {productionNeonUpstream}=await import("../../server/netlify-neon.mjs");
  return productionNeonUpstream(productionEnv)(input,init);
+},undefined,false,undefined,async ids=>{
+ const {productionNeonPool}=await import("../../server/netlify-neon.mjs");
+ await productionNeonPool(productionEnv).query("DELETE FROM public_media_purge_queue WHERE id=ANY($1::text[])",[ids]);
 });
 export default function(request,context){
  if(["/advertise/request","/stripe-advertising-webhook"].includes(new URL(request.url).pathname.replace(/\/+$/,""))&&request.method==="POST"&&productionEnv.BGR_AD_STRIPE_MODE==="live"&&context?.deploy?.published!==true)return secure(message("Advertising payments require the published deployment.",503));
