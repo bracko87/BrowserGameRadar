@@ -6,4 +6,6 @@ export default async function(_request,context){
  const result=await recoverPublicMediaPurges(productionNeonPool(process.env),tags=>purgeCache({tags}));
  return new Response(JSON.stringify(result),{status:result.failed?503:200,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 }
-export const config={schedule:"*/5 * * * *"};
+// Allow idle database compute to suspend between recovery polls.
+// Keep public image TTL at five minutes until live invalidation is verified.
+export const config={schedule:"7,22,37,52 * * * *"};
