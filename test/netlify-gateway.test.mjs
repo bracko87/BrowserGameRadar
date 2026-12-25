@@ -305,7 +305,7 @@ test("shared CDN caching is restricted to successful canonical published raster 
 
 test("owner media purge runs only after successful canonical admin POST and preserves saved response on failure",async()=>{
  let status=303,purges=0,fail=false;
- const gateway=createGateway(env,async()=>new Response(null,{status,headers:{Location:"/review-admin?saved=1"}}),()=>1000000,false,async()=>{purges++;if(fail)throw Error("synthetic purge failure");});
+ const gateway=createGateway(env,async()=>new Response(null,{status,headers:{Location:"/review-admin?saved=1","X-Bgr-Removed-Media":"1551f4f1-6587-485b-b099-529f947790fe"}}),()=>1000000,false,async()=>{purges++;if(fail)throw Error("synthetic purge failure");});
  const login=await gateway(post("/owner-login",{email:"administrator@example.com",password}));
  const session=login.headers.get("set-cookie").split(";")[0];
  assert.equal((await gateway(post("/review-admin",{}))).status,401);
@@ -333,7 +333,7 @@ test("admin edits purge only removed image tags and never expose internal metada
  removed="";await edit();assert.equal(calls.length,1);
  removed=id+","+id;await edit();assert.deepEqual(calls[1],["bgr-review-media-"+id]);
  removed="invalid";await edit();assert.deepEqual(calls[2],["bgr-public-review-media"]);
- removed=null;await edit();assert.deepEqual(calls[3],["bgr-public-review-media"]);
+ removed=null;await edit();assert.equal(calls.length,3);
 });
 
 test("successful media purge acknowledges exact queue records and failure retains them",async()=>{
