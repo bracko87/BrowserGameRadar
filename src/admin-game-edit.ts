@@ -162,6 +162,8 @@ export async function adminEditGame(request:Request,db:D1Database){
   if(categoryChanged||platformChanged)steps.push(db.prepare("INSERT INTO game_activity(id,game_id,kind,message,created_at) VALUES (?,?, 'update',?,?)").bind(crypto.randomUUID(),game.id,categoryChanged&&platformChanged?"Game genres and platforms updated.":categoryChanged?"Game genres updated.":"Supported platforms updated.",new Date().toISOString()));
   if(proposedDate!==listingDate)steps.push(db.prepare("INSERT INTO listing_date_corrections(game_id,previous_date,corrected_date,reason) VALUES (?,?,?,?)").bind(game.id,listingDate,proposedDate,correctionReason));
   await db.batch(steps);
-  return new Response(null,{status:303,headers:{Location:editPath(slug)+"&saved=1"}});
+  const retained=new Set(Object.values(next));
+  const removed=[...new Set(Object.values(current).filter((value):value is string=>typeof value==="string"&&/^\/review-media\/[a-f0-9-]{36}$/.test(value)&&!retained.has(value)))].map(value=>value.split("/").pop()!);
+  return new Response(null,{status:303,headers:{Location:editPath(slug)+"&saved=1","X-Bgr-Removed-Media":removed.join(",")}});
  }catch(e){return screen("Game changes not saved",'<p role="alert">'+esc(e instanceof InvalidSubmission?e.message:"The update could not be completed. Check the listing before retrying.")+'</p><p><a href="'+editPath(slug)+'">Return to editor</a></p>',e instanceof InvalidSubmission?400:503);}
 }
