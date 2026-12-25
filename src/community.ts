@@ -146,6 +146,10 @@ async function editGame(db:D1Database,a:HostedAccount,request:Request){
  const effectivePeriod=schedule||period;
  const date=/^\d{4}-\d{2}-\d{2}$/.test(effectivePeriod)?effectivePeriod:null;
  steps.push(db.prepare("UPDATE public_game_details SET short_description=?,description=?,development_status=?,upcoming=?,planned_release_date=?,release_period=?,auto_release_date=?,auto_release_eligible=CASE WHEN ?='Released' THEN 0 ELSE auto_release_eligible END,media_links_json=?,artwork=?,logo=?,verified_release_date=CASE WHEN ?='Released' THEN verified_release_date ELSE NULL END WHERE game_id=? AND EXISTS(SELECT 1 FROM game_owners WHERE game_id=? AND account_id=?)").bind(short,description,status,status==="Released"?0:1,status==="Released"?null:date,effectivePeriod||null,schedule||null,status,JSON.stringify({...media,videoUrl:video,logoUrl:logo,coverUrl:cover,screenshots}),asset("cover")||cover||game.artwork,asset("logo")||logo||game.logo,status,game.id,game.id,a.id));
+ const retained=new Set([asset("cover")||cover||game.artwork,asset("logo")||logo||game.logo,...screenshots]);
+ const removed=[...new Set([game.artwork,game.logo,...(media.screenshots??[])].filter((value):value is string=>typeof value==="string"&&/^\/review-media\/[a-f0-9-]{36}$/.test(value)&&!retained.has(value)))].map(value=>value.split("/").pop()!);
+ const queuedAt=new Date().toISOString();
+ for(const id of removed)steps.push(db.prepare("INSERT INTO public_media_purge_queue(id,cache_tag,created_at,next_attempt_at,attempts) VALUES (?,?,?,?,0)").bind(crypto.randomUUID(),"bgr-review-media-"+id,queuedAt,queuedAt));
  await db.batch(steps);
  return go(link(slug));
 }
