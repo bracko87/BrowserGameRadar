@@ -277,7 +277,7 @@ test("shared CDN caching is restricted to successful canonical published raster 
  const id="12345678-1234-1234-1234-123456789abc",path="/review-media/"+id;
  const make=(status=200,mime="image/png",extra={})=>createGateway(env,async()=>new Response(new Uint8Array([1,2,3]),{status,headers:{"Content-Type":mime,"Netlify-CDN-Cache-Control":"public, s-maxage=99999","CDN-Cache-Control":"public, s-maxage=99999","Netlify-Cache-Tag":"untrusted","Cache-Tag":"untrusted","Netlify-Cache-ID":"untrusted",...extra}}));
  const response=await make()(req(path));
- assert.equal(response.headers.get("Netlify-CDN-Cache-Control"),"public, durable, s-maxage=300");
+ assert.equal(response.headers.get("Netlify-CDN-Cache-Control"),"public, durable, s-maxage=86400");
  assert.equal(response.headers.get("Cache-Control"),"private, no-store");
  assert.equal(response.headers.get("CDN-Cache-Control"),null);
  assert.equal(response.headers.get("Netlify-Cache-Tag"),"bgr-public-review-media,bgr-review-media-"+id);
