@@ -16,8 +16,10 @@ export async function sendControlCenterTelemetry(config: TelemetryConfig, adminM
       signal: AbortSignal.timeout(8000),
       body: JSON.stringify({sourceProjectRef:"browser-game-radar",adminModules,healthChecks:config.healthChecks,projectStatus:config.projectStatus})
     });
+    console.info("Control Centre receiver HTTP status", response.status);
     return response.ok;
   } catch {
+    console.warn("Control Centre transport exception");
     // A telemetry outage must not break public requests or expose credentials.
     return false;
   }
