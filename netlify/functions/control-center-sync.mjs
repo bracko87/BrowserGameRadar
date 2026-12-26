@@ -5,8 +5,8 @@ import { buildControlCenterSnapshots } from "../../src/control-center-telemetry.
 import { sendControlCenterTelemetry } from "../../src/control-center-transport.ts";
 
 export async function syncControlCenter(env=process.env, dependencies={}) {
-  if (env.BGR_CONTROL_CENTER_SYNC !== "enabled" || env.CONTEXT !== "production") {
-    console.info("Control Centre skipped", { syncEnabled: env.BGR_CONTROL_CENTER_SYNC === "enabled", productionContext: env.CONTEXT === "production", contextPresent: Boolean(env.CONTEXT) });
+  if (env.BGR_CONTROL_CENTER_SYNC !== "enabled" || env.BGR_CONTROL_CENTER_ENV !== "production") {
+    console.info("Control Centre skipped", { syncEnabled: env.BGR_CONTROL_CENTER_SYNC === "enabled", productionContext: env.BGR_CONTROL_CENTER_ENV === "production", contextPresent: Boolean(env.BGR_CONTROL_CENTER_ENV) });
     return "disabled";
   }
   if (!env.BGR_CONTROL_CENTER_TOKEN || env.BGR_CONTROL_CENTER_TOKEN.length < 32) {
