@@ -5,8 +5,14 @@ import { buildControlCenterSnapshots } from "../../src/control-center-telemetry.
 import { sendControlCenterTelemetry } from "../../src/control-center-transport.ts";
 
 export async function syncControlCenter(env=process.env, dependencies={}) {
-  if (env.BGR_CONTROL_CENTER_SYNC !== "enabled" || env.CONTEXT !== "production") return "disabled";
-  if (!env.BGR_CONTROL_CENTER_TOKEN || env.BGR_CONTROL_CENTER_TOKEN.length < 32) return "unconfigured";
+  if (env.BGR_CONTROL_CENTER_SYNC !== "enabled" || env.CONTEXT !== "production") {
+    console.info("Control Centre skipped", { syncEnabled: env.BGR_CONTROL_CENTER_SYNC === "enabled", productionContext: env.CONTEXT === "production", contextPresent: Boolean(env.CONTEXT) });
+    return "disabled";
+  }
+  if (!env.BGR_CONTROL_CENTER_TOKEN || env.BGR_CONTROL_CENTER_TOKEN.length < 32) {
+    console.warn("Control Centre token missing or invalid length");
+    return "unconfigured";
+  }
   try {
     const healthChecks = [];
     let modules = [];
@@ -38,6 +44,7 @@ export async function syncControlCenter(env=process.env, dependencies={}) {
     } catch {
       healthChecks.push({key:"website-health",label:"Website health endpoint",status:"critical",message:"Health endpoint unavailable"});
     }
+    console.info("Control Centre collection", { modules: modules.length, checks: healthChecks.map(({key,status})=>({key,status})) });
     const send = dependencies.send ?? sendControlCenterTelemetry;
     return await send({
       endpoint:"https://ucfnpprswwdsirvwoqzk.supabase.co/functions/v1/ingest-game-telemetry",
@@ -51,6 +58,7 @@ export async function syncControlCenter(env=process.env, dependencies={}) {
 }
 export default async function handler() {
   const status = await syncControlCenter();
+  console.info("Control Centre synchronization result", status);
   if(status === "failed") console.warn("Control Centre synchronization failed");
   return new Response(null,{status:status === "failed" ? 503 : 204});
 }
