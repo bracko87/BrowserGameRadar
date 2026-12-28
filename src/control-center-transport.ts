@@ -1,4 +1,4 @@
-type TelemetryConfig = { endpoint: string; token: string; apiKey?: string; healthChecks?: unknown[]; projectStatus?: string };
+type TelemetryConfig = { endpoint: string; token: string; apiKey?: string; healthChecks?: unknown[]; metrics?: unknown[]; projectStatus?: string };
 export async function sendControlCenterTelemetry(config: TelemetryConfig, adminModules: unknown[], fetcher: typeof fetch = fetch): Promise<boolean> {
   try {
     const endpoint = new URL(config.endpoint);
@@ -14,7 +14,7 @@ export async function sendControlCenterTelemetry(config: TelemetryConfig, adminM
     const response = await fetcher(endpoint.href, {
       method: "POST", headers, redirect: "error",
       signal: AbortSignal.timeout(8000),
-      body: JSON.stringify({sourceProjectRef:"browser-game-radar",adminModules,healthChecks:config.healthChecks,projectStatus:config.projectStatus})
+      body: JSON.stringify({sourceProjectRef:"browser-game-radar",adminModules,healthChecks:config.healthChecks,metrics:config.metrics,projectStatus:config.projectStatus})
     });
     console.info("Control Centre receiver HTTP status", response.status);
     return response.ok;
