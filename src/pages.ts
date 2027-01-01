@@ -396,8 +396,8 @@ export function profile(game: Game, details: { categories: Category[]; languages
       ${image(game, "profile-art")}
       <div class="card-body">
         ${label ? `<p class="eyebrow">${label}</p>` : ""}
-        <div class="profile-heading">${game.logo ? image(game, "profile-logo", game.logo) : '<img class="profile-logo" src="/brand/radar.svg" alt="" width="44" height="44">'}
-        <h1>${escapeHtml(game.title)}</h1></div>${community?.awards??""}
+        <div class="profile-title-row"><div class="profile-heading">${game.logo ? image(game, "profile-logo", game.logo) : '<img class="profile-logo" src="/brand/radar.svg" alt="" width="44" height="44">'}
+        <h1>${escapeHtml(game.title)}</h1></div>${community?.awards??""}</div>
         <p>${escapeHtml(game.description)}</p>
         <dl class="profile-facts">
           <dt>Developer</dt><dd>${escapeHtml(game.developer ?? "Unavailable")}</dd>
