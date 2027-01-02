@@ -14,10 +14,9 @@ export async function buildControlCenterSnapshots(db: D1Database, managed: boole
     const kind = activeKinds[i];
     const group = groups.get(modules[kinds.indexOf(kind)])!;
     const sql = queries[i];
-    const count = await db.prepare("SELECT COUNT(*) AS n FROM (" + sql + ") AS tasks").first<{n:number}>();
-    const total = Number(count?.n ?? 0);
-    group.total += total;
-    const rows = await db.prepare("SELECT kind,id,title,received FROM (" + sql + ") AS tasks ORDER BY received DESC,id LIMIT 100").all<Task>();
+    // Window count is evaluated before LIMIT; an empty result has zero pending tasks.
+    const rows = await db.prepare("SELECT kind,id,title,received,COUNT(*) OVER () AS total_count FROM (" + sql + ") AS tasks ORDER BY received DESC,id LIMIT 100").all<Task & {total_count:number|string}>();
+    group.total += Number(rows.results[0]?.total_count ?? 0);
     for (const row of rows.results) {
       group.requests.push({ id: kind + ":" + row.id, title: row.title, status: "pending", created_at: row.received, kind, url: "https://www.browsergameradar.com" + focusedAdminLink(kind,row.id) });
     }
