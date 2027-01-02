@@ -66,4 +66,4 @@ export default async function handler() {
   if(status === "failed") console.warn("Control Centre synchronization failed");
   return new Response(null,{status:status === "failed" ? 503 : 204});
 }
-export const config = { schedule: "*/15 * * * *" };
+export const config = { schedule: "0 * * * *" };
